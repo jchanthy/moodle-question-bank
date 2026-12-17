@@ -1,268 +1,337 @@
-<div class="min-h-screen bg-slate-50 text-slate-800 flex flex-col font-sans">
+<div class="min-h-screen bg-[#f2f2f2] text-[#13284c] flex flex-col font-sans">
+  <!-- Official CADT IDG Top Brand Strip -->
+  <div class="idg-brand-strip w-full sticky top-0 z-40"></div>
+
   <!-- Top Navigation Header -->
-  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-      <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white font-black text-lg shadow-md shadow-blue-500/20">
-          Q
+  <header class="bg-white border-b border-[#e6e6e6] sticky top-[4px] z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3.5 min-w-0">
+        <div class="pr-3.5 border-r border-[#e6e6e6] shrink-0">
+          <a routerLink="/test" (click)="goHome()" title="Back to Homepage" class="inline-flex items-center hover:opacity-85 transition cursor-pointer">
+            <img
+              src="images/cadt-idg-logo.png"
+              alt="CADT - Institute of Digital Governance"
+              class="h-8 sm:h-9 w-auto object-contain select-none" />
+          </a>
         </div>
-        <div>
-          <h1 class="text-base font-black text-slate-900 tracking-tight leading-tight">
-            Moodle Question Bank
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base font-black text-[#13284c] tracking-tight leading-tight truncate">
+            Question Bank
           </h1>
-          <p class="text-xs font-semibold text-blue-600 flex items-center gap-1">
-            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            Practice &amp; Pre-Testing Portal
+          <p class="text-[11px] font-bold text-[#3db5e6] flex items-center gap-1.5 truncate">
+            <span class="w-1.5 h-1.5 bg-[#76bd22] shrink-0 animate-pulse"></span>
+            <span>Practice &amp; Pre-Testing Portal</span>
           </p>
         </div>
       </div>
 
-      <div class="flex items-center gap-3">
+      <div class="flex items-center gap-2.5 shrink-0">
         <!-- Live Timer (visible during active exam) -->
-        <div *ngIf="stage() === 'taking_test'" class="flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold"
-          [ngClass]="isTimeUrgent() ? 'bg-rose-50 border-rose-300 text-rose-700 animate-pulse' : 'bg-slate-100 border-slate-200 text-slate-700'">
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" [ngClass]="isTimeUrgent() ? 'text-rose-600' : 'text-blue-600'" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <div *ngIf="stage() === 'taking_test'"
+          class="flex items-center gap-2 px-3 py-1.5 border text-xs font-bold"
+          [ngClass]="isTimeUrgent() ? 'bg-[#fff2f1] border-[#ff4539] text-[#c22015] animate-pulse' : 'bg-[#eef9fe] border-[#b9e5fb] text-[#13284c]'">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" [ngClass]="isTimeUrgent() ? 'text-[#ff4539]' : 'text-[#3db5e6]'" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
           <span class="font-mono text-sm font-black">{{ formattedTime() }}</span>
-          <span *ngIf="timeLimitMinutes()" class="text-[10px] text-slate-400">left</span>
+          <span *ngIf="timeLimitMinutes()" class="text-[10px] text-[#666666] uppercase">left</span>
         </div>
 
-        <a routerLink="/auth" class="text-xs font-bold text-slate-500 hover:text-slate-800 px-3 py-1.5 rounded-lg hover:bg-slate-100 transition">
-          Teacher / Admin Login &rarr;
+        <a routerLink="/auth"
+          class="bg-[#13284c] hover:bg-[#3db5e6] text-white text-xs font-black uppercase tracking-wider px-4 py-2.5 transition-colors shadow-sm flex items-center gap-2 shrink-0 cursor-pointer">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
+          </svg>
+          <span class="hidden sm:inline">Teacher / Admin Login</span>
+          <span class="sm:hidden">Login</span>
         </a>
       </div>
     </div>
   </header>
 
   <!-- Main Body Content -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
 
     <!-- Global Error Alert -->
-    <div *ngIf="errorMessage()" class="mb-6 p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 flex items-start gap-3 shadow-sm animate-fade-in">
-      <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-rose-500 shrink-0 mt-0.5" viewBox="0 0 20 20" fill="currentColor">
+    <div *ngIf="errorMessage()" class="max-w-2xl mx-auto mb-6 p-4 bg-[#fff2f1] border-l-4 border-[#ff4539] text-[#a01d15] flex items-start gap-3 shadow-sm animate-fade-in">
+      <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-[#ff4539] shrink-0 mt-0.5" viewBox="0 0 20 20" fill="currentColor">
         <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd" />
       </svg>
-      <div class="flex-1 text-sm font-medium">
+      <div class="flex-1 text-sm font-bold">
         {{ errorMessage() }}
       </div>
-      <button (click)="errorMessage.set(null)" class="text-rose-400 hover:text-rose-600 font-bold">&times;</button>
+      <button (click)="errorMessage.set(null)" class="text-[#ff4539] hover:text-[#a01d15] font-black text-lg leading-none">&times;</button>
     </div>
 
     <!-- ========================================================================= -->
-    <!-- STAGE 1: SLIDO-STYLE ENTRY & LOBBY -->
+    <!-- STAGE 1: ENTRY & LOBBY -->
     <!-- ========================================================================= -->
     <div *ngIf="stage() === 'select_subject'" class="max-w-2xl mx-auto space-y-6 animate-fade-in">
-      
-      <!-- Mode Toggle Pill -->
-      <div class="text-center space-y-3">
-        <div class="inline-flex items-center p-1 bg-slate-200/80 rounded-full shadow-inner gap-1">
+
+      <!-- Main CADT IDG Portal Card -->
+      <div class="bg-white border border-[#e6e6e6] shadow-[0_20px_50px_-18px_rgba(19,40,76,0.14)] cadt-chamfer-tr overflow-hidden">
+        <!-- Segmented Mode Switcher Tabs -->
+        <div class="grid grid-cols-2 border-b border-[#e6e6e6] bg-[#f8fafb]">
           <button type="button" (click)="switchToRoom()"
-            class="px-5 py-2 rounded-full text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2"
-            [ngClass]="mode() === 'room' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'">
-            <span class="font-mono text-sm leading-none">#</span>
+            class="py-4 px-4 text-xs sm:text-sm font-black uppercase tracking-wider transition-all flex items-center justify-center gap-2 border-b-[3px]"
+            [ngClass]="mode() === 'room'
+              ? 'bg-white text-[#13284c] border-[#3db5e6]'
+              : 'text-[#808080] border-transparent hover:text-[#13284c] hover:bg-white/60'">
+            <span class="w-5 h-5 flex items-center justify-center text-xs font-mono font-black"
+              [ngClass]="mode() === 'room' ? 'bg-[#3db5e6] text-white' : 'bg-[#e6e6e6] text-[#666666]'">#</span>
             <span>Join with Room Code</span>
           </button>
+
           <button type="button" (click)="switchToPractice()"
-            class="px-5 py-2 rounded-full text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2"
-            [ngClass]="mode() === 'practice' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            class="py-4 px-4 text-xs sm:text-sm font-black uppercase tracking-wider transition-all flex items-center justify-center gap-2 border-b-[3px]"
+            [ngClass]="mode() === 'practice'
+              ? 'bg-white text-[#13284c] border-[#3db5e6]'
+              : 'text-[#808080] border-transparent hover:text-[#13284c] hover:bg-white/60'">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" [ngClass]="mode() === 'practice' ? 'text-[#3db5e6]' : 'text-[#808080]'" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
             </svg>
             <span>Free Practice</span>
           </button>
         </div>
 
-        <h2 class="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight pt-2">
-          {{ mode() === 'room' ? 'Joining as a participant?' : 'Free Practice Mode' }}
-        </h2>
-        <p class="text-sm text-slate-500 max-w-md mx-auto">
-          {{ mode() === 'room' 
-              ? 'Enter the 6-digit PIN code or open the direct link shared by your instructor. No account or login needed!'
-              : 'Select any available subject below to practice and help calibrate candidate questions.' }}
-        </p>
-      </div>
-
-      <!-- MODE A: SLIDO-STYLE ROOM ENTRY & LOBBY -->
-      <div *ngIf="mode() === 'room'" class="space-y-6">
-        
-        <!-- Signature Slido # Code Input Bar (shown when no room loaded yet, or compact when loaded) -->
-        <div *ngIf="!roomInfo()" class="bg-gradient-to-r from-indigo-700 via-indigo-600 to-blue-600 p-2 sm:p-2.5 rounded-full shadow-xl shadow-indigo-500/20 flex items-center gap-2">
-          <div class="w-12 h-12 rounded-full bg-white/15 text-white flex items-center justify-center font-mono font-black text-2xl shrink-0 select-none">
-            #
-          </div>
-          <input type="text" [ngModel]="roomCodeInput()" (ngModelChange)="roomCodeInput.set($event)"
-            (keydown.enter)="lookupRoom()"
-            placeholder="Enter code here (e.g. 582914)"
-            maxlength="20"
-            inputmode="numeric"
-            autofocus
-            class="flex-1 bg-transparent text-white placeholder-indigo-200 font-mono font-black text-lg sm:text-2xl tracking-widest focus:outline-none px-2">
-          <button type="button" (click)="lookupRoom()" [disabled]="verifyingRoom() || !roomCodeInput().trim()"
-            class="h-12 px-6 sm:px-8 bg-white hover:bg-indigo-50 text-indigo-700 font-black text-xs sm:text-sm uppercase tracking-wider rounded-full shadow-md transition disabled:opacity-50 flex items-center gap-2 shrink-0">
-            <span *ngIf="verifyingRoom()" class="w-4 h-4 border-2 border-indigo-700 border-t-transparent rounded-full animate-spin"></span>
-            <span>Join</span>
-            <svg *ngIf="!verifyingRoom()" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
-              <path fill-rule="evenodd" d="M10.293 3.293a1 1 0 011.414 0l6 6a1 1 0 010 1.414l-6 6a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-4.293-4.293a1 1 0 010-1.414z" clip-rule="evenodd" />
-            </svg>
-          </button>
-        </div>
-
-        <!-- Live Room Lobby Card (shown immediately when room is found or opened via ?room=CODE) -->
-        <div *ngIf="roomInfo() as info" class="bg-white rounded-3xl border border-slate-200 shadow-lg overflow-hidden animate-fade-in">
-          <!-- Slido Dark Room Banner -->
-          <div class="bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-6 sm:p-7 space-y-4">
-            <div class="flex items-center justify-between flex-wrap gap-2">
-              <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-200 text-xs font-mono font-black">
-                <span>#{{ info.room_code }}</span>
-              </div>
-
-              <div class="flex items-center gap-2">
-                <span *ngIf="info.status === 'open'" class="px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5">
-                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                  Live Session
-                </span>
-                <span *ngIf="info.status !== 'open'" class="px-2.5 py-1 rounded-full bg-rose-500/20 border border-rose-400/30 text-rose-300 text-[10px] font-black uppercase tracking-wider">
-                  {{ info.status | uppercase }}
-                </span>
-                <button type="button" (click)="changeRoom()"
-                  class="text-[11px] font-bold text-slate-300 hover:text-white underline ml-2">
-                  Change code
-                </button>
-              </div>
-            </div>
-
-            <div>
-              <h3 class="text-2xl font-black tracking-tight text-white">{{ info.title }}</h3>
-              <p class="text-xs font-bold text-indigo-300 mt-1">{{ info.subject_name }}</p>
-            </div>
-
-            <div class="flex items-center gap-3 flex-wrap pt-1 text-xs text-slate-300">
-              <span class="px-3 py-1 rounded-lg bg-white/10 font-bold">
-                📝 {{ info.question_count }} Questions
+        <!-- MODE A: ROOM CODE ENTRY & LOBBY -->
+        <div *ngIf="mode() === 'room'" class="p-6 sm:p-10 space-y-7">
+          <!-- Room Code Lookup View -->
+          <div *ngIf="!roomInfo()" class="space-y-6">
+            <div class="text-center space-y-2">
+              <span class="inline-flex items-center gap-1.5 px-3 py-1 bg-[#eef9fe] border border-[#b9e5fb] text-[#13284c] text-[10px] font-black uppercase tracking-widest">
+                <span class="w-1.5 h-1.5 bg-[#3db5e6]"></span>
+                Live Assessment Session
               </span>
-              <span class="px-3 py-1 rounded-lg bg-white/10 font-bold">
-                ⏱️ {{ info.time_limit_minutes ? info.time_limit_minutes + ' Minutes' : 'No Time Limit' }}
-              </span>
-              <span class="px-3 py-1 rounded-lg bg-white/10 font-bold">
-                ⚡ Instant Results
-              </span>
-            </div>
-          </div>
-
-          <!-- Participant Name & Start Button -->
-          <div class="p-6 sm:p-8 space-y-5">
-            <div>
-              <label class="block text-xs font-black uppercase tracking-wider text-slate-600 mb-2">
-                Your Name <span class="text-rose-500">*</span>
-              </label>
-              <input type="text" [ngModel]="participantName()" (ngModelChange)="participantName.set($event)"
-                (keydown.enter)="startRoomExam()"
-                placeholder="Type your name to start (e.g. Sok Chantha)"
-                maxlength="80"
-                autofocus
-                class="w-full px-4 py-3.5 bg-slate-50 border-2 border-slate-200 rounded-2xl text-slate-900 font-bold text-base focus:bg-white focus:border-indigo-600 focus:outline-none transition">
+              <h2 class="text-2xl sm:text-3xl font-black text-[#13284c] tracking-tight pt-1">
+                Joining as a participant?
+              </h2>
+              <p class="text-xs sm:text-sm text-[#666666] max-w-md mx-auto leading-relaxed">
+                Enter the 6-digit PIN code or open the direct link shared by your instructor. No account or login needed.
+              </p>
             </div>
 
-            <!-- Role picker only if audience = any -->
-            <div *ngIf="info.audience === 'any'">
-              <label class="block text-xs font-black uppercase tracking-wider text-slate-500 mb-2">
-                Joining as
-              </label>
-              <div class="grid grid-cols-2 gap-3">
-                <button type="button" (click)="participantRole.set('student')"
-                  class="p-3 rounded-xl border-2 text-xs font-black uppercase tracking-wider transition flex items-center justify-center gap-2"
-                  [ngClass]="participantRole() === 'student' ? 'border-indigo-600 bg-indigo-50 text-indigo-900 shadow-sm' : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'">
-                  <span>🎓 Student</span>
-                </button>
-                <button type="button" (click)="participantRole.set('teacher')"
-                  class="p-3 rounded-xl border-2 text-xs font-black uppercase tracking-wider transition flex items-center justify-center gap-2"
-                  [ngClass]="participantRole() === 'teacher' ? 'border-indigo-600 bg-indigo-50 text-indigo-900 shadow-sm' : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'">
-                  <span>👨‍🏫 Teacher</span>
-                </button>
+            <!-- Crisp CADT IDG PIN Code Entry Bar -->
+            <div class="flex flex-col sm:flex-row items-stretch border-2 border-[#13284c] bg-white shadow-[0_12px_30px_-12px_rgba(19,40,76,0.2)] focus-within:border-[#3db5e6] transition-colors">
+              <div class="flex items-center flex-1">
+                <div class="w-14 h-14 bg-[#13284c] text-[#3db5e6] flex items-center justify-center font-mono font-black text-2xl shrink-0 select-none">
+                  #
+                </div>
+                <input type="text"
+                  [ngModel]="roomCodeInput()"
+                  (ngModelChange)="roomCodeInput.set($event)"
+                  (keydown.enter)="lookupRoom()"
+                  placeholder="Enter 6-digit code (e.g. 582914)"
+                  maxlength="20"
+                  inputmode="numeric"
+                  autofocus
+                  class="flex-1 h-14 bg-white text-[#13284c] placeholder-[#999999] font-mono font-black text-base sm:text-xl tracking-widest focus:outline-none px-4" />
               </div>
-            </div>
-
-            <button type="button" (click)="startRoomExam()"
-              [disabled]="loading() || info.status !== 'open' || !participantName().trim()"
-              class="w-full py-4 px-6 bg-indigo-600 hover:bg-indigo-700 text-white font-black text-base rounded-2xl shadow-lg shadow-indigo-600/25 transition-all flex items-center justify-center gap-3 disabled:opacity-50 disabled:cursor-not-allowed">
-              <span *ngIf="loading()" class="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
-              <span>Start Test Now</span>
-              <svg *ngIf="!loading()" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-                <path fill-rule="evenodd" d="M10.293 3.293a1 1 0 011.414 0l6 6a1 1 0 010 1.414l-6 6a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-4.293-4.293a1 1 0 010-1.414z" clip-rule="evenodd" />
-              </svg>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- MODE B: FREE PRACTICE SUBJECT SELECTOR -->
-      <div *ngIf="mode() === 'practice'" class="bg-white rounded-3xl p-8 border border-slate-200 shadow-sm space-y-6">
-        <div>
-          <label class="block text-xs font-black uppercase tracking-wider text-slate-500 mb-2">
-            Available Testing Subjects
-          </label>
-          <div *ngIf="loading()" class="py-12 flex flex-col items-center justify-center gap-3">
-            <div class="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
-            <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">Loading testing subjects...</p>
-          </div>
-
-          <div *ngIf="!loading() && activeSubjects().length === 0" class="py-10 text-center space-y-3">
-            <div class="w-12 h-12 mx-auto rounded-full bg-slate-100 flex items-center justify-center text-slate-400">
-              <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" />
-              </svg>
-            </div>
-            <h3 class="text-base font-bold text-slate-700">No Active Testing Pools</h3>
-            <p class="text-sm text-slate-500 max-w-md mx-auto">
-              There are currently no questions marked as <strong>'Testing'</strong> in the question bank. Administrators can move questions to the test pool from the admin dashboard.
-            </p>
-            <button (click)="loadSubjects()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition">
-              Refresh Subjects
-            </button>
-          </div>
-
-          <div *ngIf="!loading() && activeSubjects().length > 0" class="space-y-4">
-            <select [ngModel]="selectedSubjectId()" (ngModelChange)="selectedSubjectId.set($event)"
-              class="w-full px-4 py-3.5 bg-slate-50 border-2 border-slate-200 rounded-2xl text-slate-800 font-bold text-base focus:bg-white focus:border-blue-500 focus:outline-none transition shadow-inner">
-              <option *ngFor="let sub of activeSubjects()" [value]="sub.id">
-                {{ sub.name }} ({{ sub.testing_questions_count }} questions ready)
-              </option>
-            </select>
-
-            <!-- Subject Detail Card -->
-            <div *ngIf="selectedSubject()" class="p-5 rounded-2xl bg-gradient-to-r from-blue-50/60 to-indigo-50/60 border border-blue-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-              <div class="space-y-1">
-                <span class="text-[10px] font-black uppercase tracking-wider text-blue-600 bg-blue-100 px-2 py-0.5 rounded">Selected Subject</span>
-                <h4 class="text-lg font-bold text-slate-900">{{ selectedSubject()?.name }}</h4>
-                <p *ngIf="selectedSubject()?.description" class="text-xs text-slate-500 max-w-md">{{ selectedSubject()?.description }}</p>
-              </div>
-              <div class="text-right shrink-0">
-                <span class="text-2xl font-black text-blue-600">{{ selectedSubject()?.testing_questions_count }}</span>
-                <span class="text-xs font-bold text-slate-500 block">Questions</span>
-              </div>
-            </div>
-
-            <!-- Pre-test Guidelines -->
-            <div class="border-t border-slate-100 pt-5 space-y-3">
-              <h5 class="text-xs font-black uppercase tracking-wider text-slate-400">Exam Guidelines</h5>
-              <ul class="text-xs text-slate-600 space-y-2 list-disc pl-5">
-                <li>This test is <strong>100% anonymous</strong>. No personal data or credentials are required.</li>
-                <li>Questions and answer options are randomly shuffled for each attempt.</li>
-                <li>You can flag questions to review before submitting.</li>
-                <li>Upon submission, your answers will instantly be graded and feedback will be displayed.</li>
-              </ul>
-            </div>
-
-            <!-- Start Action Button -->
-            <div class="pt-4">
-              <button (click)="startExam()" [disabled]="loading() || !selectedSubjectId()"
-                class="w-full py-4 px-6 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-black text-base rounded-2xl shadow-lg shadow-blue-500/25 transition-all flex items-center justify-center gap-3 disabled:opacity-50 disabled:cursor-not-allowed">
-                <span>Start Practice Exam</span>
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+              <button type="button"
+                (click)="lookupRoom()"
+                [disabled]="verifyingRoom() || !roomCodeInput().trim()"
+                class="h-14 px-8 bg-[#3db5e6] hover:bg-[#2696cc] text-white font-black text-sm uppercase tracking-wider transition disabled:opacity-50 flex items-center justify-center gap-2 shrink-0 cursor-pointer">
+                <span *ngIf="verifyingRoom()" class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+                <span>Join Room</span>
+                <svg *ngIf="!verifyingRoom()" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
                   <path fill-rule="evenodd" d="M10.293 3.293a1 1 0 011.414 0l6 6a1 1 0 010 1.414l-6 6a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-4.293-4.293a1 1 0 010-1.414z" clip-rule="evenodd" />
                 </svg>
               </button>
+            </div>
+
+            <!-- Subtle Helper Feature Row -->
+            <div class="grid grid-cols-3 gap-3 pt-2 border-t border-[#f2f2f2] text-center">
+              <div class="p-3 bg-[#f8fafb] border border-[#e6e6e6]">
+                <div class="text-xs font-black text-[#13284c]">No Login</div>
+                <div class="text-[11px] text-[#808080] mt-0.5">Instant PIN entry</div>
+              </div>
+              <div class="p-3 bg-[#f8fafb] border border-[#e6e6e6]">
+                <div class="text-xs font-black text-[#13284c]">Auto-Graded</div>
+                <div class="text-[11px] text-[#808080] mt-0.5">Immediate score</div>
+              </div>
+              <div class="p-3 bg-[#f8fafb] border border-[#e6e6e6]">
+                <div class="text-xs font-black text-[#13284c]">QA Calibration</div>
+                <div class="text-[11px] text-[#808080] mt-0.5">Improves bank quality</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Live Room Lobby View (shown when room is found or opened via ?room=CODE) -->
+          <div *ngIf="roomInfo() as info" class="space-y-6 animate-fade-in">
+            <!-- CADT Navy Room Header Banner -->
+            <div class="bg-[#13284c] text-white p-6 space-y-4 border-l-4 border-[#3db5e6]">
+              <div class="flex items-center justify-between flex-wrap gap-2">
+                <div class="inline-flex items-center gap-2 px-3 py-1 bg-[#3db5e6] text-white text-xs font-mono font-black tracking-wider">
+                  <span>#{{ info.room_code }}</span>
+                </div>
+
+                <div class="flex items-center gap-2.5">
+                  <span *ngIf="info.status === 'open'" class="px-2.5 py-1 bg-[#76bd22]/20 border border-[#76bd22] text-[#c7ea9f] text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5">
+                    <span class="w-1.5 h-1.5 rounded-full bg-[#76bd22] animate-pulse"></span>
+                    Live Session
+                  </span>
+                  <span *ngIf="info.status !== 'open'" class="px-2.5 py-1 bg-[#ff4539]/20 border border-[#ff4539] text-[#ffc7c3] text-[10px] font-black uppercase tracking-wider">
+                    {{ info.status | uppercase }}
+                  </span>
+                  <button type="button" (click)="changeRoom()"
+                    class="text-[11px] font-bold text-[#88d4f8] hover:text-white underline cursor-pointer">
+                    Change code
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <h3 class="text-xl sm:text-2xl font-black tracking-tight text-white">{{ info.title }}</h3>
+                <p class="text-xs font-bold text-[#3db5e6] mt-1 uppercase tracking-wider">{{ info.subject_name }}</p>
+              </div>
+
+              <div class="flex items-center gap-2.5 flex-wrap pt-1 text-xs text-white/90">
+                <span class="px-3 py-1 bg-white/10 border border-white/15 font-bold">
+                  📝 {{ info.question_count }} Questions
+                </span>
+                <span class="px-3 py-1 bg-white/10 border border-white/15 font-bold">
+                  ⏱️ {{ info.time_limit_minutes ? info.time_limit_minutes + ' Minutes' : 'No Time Limit' }}
+                </span>
+                <span class="px-3 py-1 bg-white/10 border border-white/15 font-bold">
+                  ⚡ Instant Results
+                </span>
+              </div>
+            </div>
+
+            <!-- Participant Name & Start Button -->
+            <div class="space-y-5">
+              <div>
+                <label class="block text-xs font-black uppercase tracking-wider text-[#13284c] mb-2">
+                  Your Name <span class="text-[#ff4539]">*</span>
+                </label>
+                <input type="text"
+                  [ngModel]="participantName()"
+                  (ngModelChange)="participantName.set($event)"
+                  (keydown.enter)="startRoomExam()"
+                  placeholder="Type your name to start (e.g. Sok Chantha)"
+                  maxlength="80"
+                  autofocus
+                  class="w-full px-4 py-3.5 bg-[#f8fafb] border-2 border-[#cccccc] text-[#13284c] font-bold text-base focus:bg-white focus:border-[#3db5e6] focus:outline-none transition" />
+              </div>
+
+              <!-- Role picker only if audience = any -->
+              <div *ngIf="info.audience === 'any'">
+                <label class="block text-xs font-black uppercase tracking-wider text-[#666666] mb-2">
+                  Joining as
+                </label>
+                <div class="grid grid-cols-2 gap-3">
+                  <button type="button" (click)="participantRole.set('student')"
+                    class="p-3.5 border-2 text-xs font-black uppercase tracking-wider transition flex items-center justify-center gap-2 cursor-pointer"
+                    [ngClass]="participantRole() === 'student'
+                      ? 'border-[#3db5e6] bg-[#eef9fe] text-[#13284c]'
+                      : 'border-[#e6e6e6] bg-[#f8fafb] text-[#666666] hover:border-[#cccccc]'">
+                    <span>🎓 Student</span>
+                  </button>
+                  <button type="button" (click)="participantRole.set('teacher')"
+                    class="p-3.5 border-2 text-xs font-black uppercase tracking-wider transition flex items-center justify-center gap-2 cursor-pointer"
+                    [ngClass]="participantRole() === 'teacher'
+                      ? 'border-[#3db5e6] bg-[#eef9fe] text-[#13284c]'
+                      : 'border-[#e6e6e6] bg-[#f8fafb] text-[#666666] hover:border-[#cccccc]'">
+                    <span>👨‍🏫 Teacher</span>
+                  </button>
+                </div>
+              </div>
+
+              <button type="button" (click)="startRoomExam()"
+                [disabled]="loading() || info.status !== 'open' || !participantName().trim()"
+                class="w-full py-4 px-6 bg-[#3db5e6] hover:bg-[#2696cc] text-white font-black text-sm sm:text-base uppercase tracking-wider shadow-[0_10px_24px_-8px_rgba(61,181,230,0.6)] transition-all flex items-center justify-center gap-3 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer">
+                <span *ngIf="loading()" class="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+                <span>Start Test Now</span>
+                <svg *ngIf="!loading()" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                  <path fill-rule="evenodd" d="M10.293 3.293a1 1 0 011.414 0l6 6a1 1 0 010 1.414l-6 6a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-4.293-4.293a1 1 0 010-1.414z" clip-rule="evenodd" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- MODE B: FREE PRACTICE SUBJECT SELECTOR -->
+        <div *ngIf="mode() === 'practice'" class="p-6 sm:p-10 space-y-6">
+          <div class="text-center space-y-2">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 bg-[#eef9fe] border border-[#b9e5fb] text-[#13284c] text-[10px] font-black uppercase tracking-widest">
+              <span class="w-1.5 h-1.5 bg-[#3db5e6]"></span>
+              Open Calibration Pool
+            </span>
+            <h2 class="text-2xl sm:text-3xl font-black text-[#13284c] tracking-tight pt-1">
+              Free Practice Mode
+            </h2>
+            <p class="text-xs sm:text-sm text-[#666666] max-w-md mx-auto leading-relaxed">
+              Select any available subject below to practice and help calibrate candidate questions.
+            </p>
+          </div>
+
+          <div>
+            <label class="block text-xs font-black uppercase tracking-wider text-[#13284c] mb-2">
+              Available Testing Subjects
+            </label>
+
+            <div *ngIf="loading()" class="py-12 flex flex-col items-center justify-center gap-3">
+              <div class="w-8 h-8 border-4 border-[#3db5e6] border-t-transparent rounded-full animate-spin"></div>
+              <p class="text-xs font-bold text-[#808080] uppercase tracking-wider">Loading testing subjects...</p>
+            </div>
+
+            <div *ngIf="!loading() && activeSubjects().length === 0" class="py-10 text-center space-y-3 bg-[#f8fafb] border border-[#e6e6e6] p-6">
+              <div class="w-12 h-12 mx-auto bg-[#eef9fe] border border-[#b9e5fb] flex items-center justify-center text-[#3db5e6]">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" />
+                </svg>
+              </div>
+              <h3 class="text-base font-black text-[#13284c]">No Active Testing Pools</h3>
+              <p class="text-xs sm:text-sm text-[#666666] max-w-md mx-auto">
+                There are currently no questions marked as <strong>'Testing'</strong> in the question bank. Administrators can move questions to the test pool from the admin dashboard.
+              </p>
+              <button (click)="loadSubjects()" class="px-5 py-2.5 bg-[#13284c] hover:bg-[#0c1b36] text-white font-bold text-xs uppercase tracking-wider transition cursor-pointer">
+                Refresh Subjects
+              </button>
+            </div>
+
+            <div *ngIf="!loading() && activeSubjects().length > 0" class="space-y-5">
+              <select [ngModel]="selectedSubjectId()" (ngModelChange)="selectedSubjectId.set($event)"
+                class="w-full px-4 py-3.5 bg-[#f8fafb] border-2 border-[#cccccc] text-[#13284c] font-bold text-base focus:bg-white focus:border-[#3db5e6] focus:outline-none transition">
+                <option *ngFor="let sub of activeSubjects()" [value]="sub.id">
+                  {{ sub.name }} ({{ sub.testing_questions_count }} questions ready)
+                </option>
+              </select>
+
+              <!-- Selected Subject Detail Card -->
+              <div *ngIf="selectedSubject()" class="p-5 bg-[#eef9fe] border-l-4 border-[#3db5e6] border-y border-r border-[#b9e5fb] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div class="space-y-1">
+                  <span class="text-[10px] font-black uppercase tracking-wider text-white bg-[#13284c] px-2 py-0.5 inline-block">Selected Subject</span>
+                  <h4 class="text-lg font-black text-[#13284c]">{{ selectedSubject()?.name }}</h4>
+                  <p *ngIf="selectedSubject()?.description" class="text-xs text-[#4d4d4d] max-w-md">{{ selectedSubject()?.description }}</p>
+                </div>
+                <div class="text-left sm:text-right shrink-0">
+                  <span class="text-3xl font-black text-[#3db5e6] font-mono">{{ selectedSubject()?.testing_questions_count }}</span>
+                  <span class="text-[11px] font-bold text-[#13284c] uppercase tracking-wider block">Questions</span>
+                </div>
+              </div>
+
+              <!-- Pre-test Guidelines -->
+              <div class="border-t border-[#e6e6e6] pt-5 space-y-2.5">
+                <h5 class="text-[11px] font-black uppercase tracking-wider text-[#13284c]">Exam Guidelines</h5>
+                <ul class="text-xs text-[#4d4d4d] space-y-1.5 list-disc pl-5">
+                  <li>This test is <strong>100% anonymous</strong>. No personal data or credentials are required.</li>
+                  <li>Questions and answer options are randomly shuffled for each attempt.</li>
+                  <li>You can flag questions to review before submitting.</li>
+                  <li>Upon submission, your answers will instantly be graded and feedback will be displayed.</li>
+                </ul>
+              </div>
+
+              <!-- Start Action Button -->
+              <div class="pt-2">
+                <button (click)="startExam()" [disabled]="loading() || !selectedSubjectId()"
+                  class="w-full py-4 px-6 bg-[#3db5e6] hover:bg-[#2696cc] text-white font-black text-sm sm:text-base uppercase tracking-wider shadow-[0_10px_24px_-8px_rgba(61,181,230,0.6)] transition-all flex items-center justify-center gap-3 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer">
+                  <span>Start Practice Exam</span>
+                  <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                    <path fill-rule="evenodd" d="M10.293 3.293a1 1 0 011.414 0l6 6a1 1 0 010 1.414l-6 6a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-4.293-4.293a1 1 0 010-1.414z" clip-rule="evenodd" />
+                  </svg>
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -272,33 +341,30 @@
     <!-- ========================================================================= -->
     <!-- STAGE 2: ACTIVE EXAM RUNNER -->
     <!-- ========================================================================= -->
-    <div *ngIf="stage() === 'taking_test' && currentQuestion()" class="grid grid-cols-1 lg:grid-cols-4 gap-8 animate-fade-in">
-      
+    <div *ngIf="stage() === 'taking_test' && currentQuestion()" class="grid grid-cols-1 lg:grid-cols-4 gap-6 lg:gap-8 animate-fade-in">
+
       <!-- Left Column: Question Content & Choices (3 cols) -->
       <div class="lg:col-span-3 space-y-6">
-        <div class="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
-          
+        <div class="bg-white border border-[#e6e6e6] border-t-4 border-t-[#3db5e6] p-6 sm:p-8 shadow-sm space-y-6">
+
           <!-- Question Header Row -->
-          <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+          <div class="flex items-center justify-between flex-wrap gap-3 border-b border-[#e6e6e6] pb-4">
             <div class="flex items-center gap-3">
-              <span class="px-3 py-1 rounded-xl bg-blue-100 text-blue-800 font-mono font-black text-xs">
+              <span class="px-3 py-1 bg-[#13284c] text-white font-mono font-black text-xs tracking-wider">
                 Question {{ currentIndex() + 1 }} of {{ questions().length }}
               </span>
-              <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">
-                Type: {{ currentQuestion()!.qtype }}
+              <span class="px-2.5 py-1 bg-[#eef9fe] border border-[#b9e5fb] text-[11px] font-black text-[#13284c] uppercase tracking-wider">
+                {{ currentQuestion()!.qtype }}
               </span>
             </div>
 
             <!-- Flag Button -->
             <button (click)="toggleFlag(currentQuestion()!.id)"
-              class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition border"
-              [class.bg-amber-50]="isFlagged(currentQuestion()!.id)"
-              [class.border-amber-300]="isFlagged(currentQuestion()!.id)"
-              [class.text-amber-700]="isFlagged(currentQuestion()!.id)"
-              [class.bg-slate-50]="!isFlagged(currentQuestion()!.id)"
-              [class.border-slate-200]="!isFlagged(currentQuestion()!.id)"
-              [class.text-slate-500]="!isFlagged(currentQuestion()!.id)">
-              <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" [class.fill-amber-500]="isFlagged(currentQuestion()!.id)" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-black uppercase tracking-wider transition border cursor-pointer"
+              [ngClass]="isFlagged(currentQuestion()!.id)
+                ? 'bg-[#fffbeb] border-[#ffc600] text-[#996b00]'
+                : 'bg-[#f8fafb] border-[#e6e6e6] text-[#666666] hover:border-[#cccccc]'">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" [class.fill-[#ffc600]]="isFlagged(currentQuestion()!.id)" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9" />
               </svg>
               <span>{{ isFlagged(currentQuestion()!.id) ? 'Flagged' : 'Flag' }}</span>
@@ -306,7 +372,7 @@
           </div>
 
           <!-- Question Prompt / Text -->
-          <div class="prose max-w-none text-slate-900 font-medium text-base sm:text-lg leading-relaxed"
+          <div class="question-content prose max-w-none text-[#13284c] font-bold text-base sm:text-lg leading-relaxed"
             [innerHTML]="currentQuestion()!.question_text">
           </div>
 
@@ -314,42 +380,39 @@
           <div class="space-y-3 pt-2">
             <div *ngFor="let opt of currentQuestion()!.options; let optIdx = index"
               (click)="selectOption(currentQuestion()!.id, opt.id)"
-              class="flex items-start gap-4 p-4 rounded-2xl border-2 transition-all cursor-pointer group"
-              [class.border-blue-500]="selectedAnswers()[currentQuestion()!.id] === opt.id"
-              [class.bg-blue-50]="selectedAnswers()[currentQuestion()!.id] === opt.id"
-              [class.border-slate-200]="selectedAnswers()[currentQuestion()!.id] !== opt.id"
-              [class.bg-white]="selectedAnswers()[currentQuestion()!.id] !== opt.id"
-              [class.hover:border-slate-300]="selectedAnswers()[currentQuestion()!.id] !== opt.id"
-              [class.hover:bg-slate-50]="selectedAnswers()[currentQuestion()!.id] !== opt.id">
-              
+              class="flex items-start gap-4 p-4 border-2 transition-all cursor-pointer group"
+              [ngClass]="selectedAnswers()[currentQuestion()!.id] === opt.id
+                ? 'border-[#3db5e6] bg-[#eef9fe]'
+                : 'border-[#e6e6e6] bg-white hover:border-[#3db5e6]/60 hover:bg-[#f8fafb]'">
+
               <div class="w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 mt-0.5 transition"
-                [class.border-blue-600]="selectedAnswers()[currentQuestion()!.id] === opt.id"
-                [class.bg-blue-600]="selectedAnswers()[currentQuestion()!.id] === opt.id"
-                [class.border-slate-300]="selectedAnswers()[currentQuestion()!.id] !== opt.id">
+                [ngClass]="selectedAnswers()[currentQuestion()!.id] === opt.id
+                  ? 'border-[#3db5e6] bg-[#3db5e6]'
+                  : 'border-[#cccccc] group-hover:border-[#3db5e6]'">
                 <div *ngIf="selectedAnswers()[currentQuestion()!.id] === opt.id" class="w-2 h-2 rounded-full bg-white"></div>
               </div>
 
-              <div class="flex-1 text-sm sm:text-base font-medium text-slate-800 leading-snug"
+              <div class="flex-1 text-sm sm:text-base font-medium text-[#13284c] leading-snug"
                 [innerHTML]="opt.answer_text">
               </div>
             </div>
 
-            <div *ngIf="!currentQuestion()!.options || currentQuestion()!.options.length === 0" class="p-6 text-center text-slate-400 text-sm">
+            <div *ngIf="!currentQuestion()!.options || currentQuestion()!.options.length === 0" class="p-6 text-center text-[#808080] text-sm bg-[#f8fafb] border border-[#e6e6e6]">
               No multiple choice options configured for this question.
             </div>
           </div>
 
           <!-- Clear Choice Button -->
-          <div *ngIf="selectedAnswers()[currentQuestion()!.id]" class="pt-2">
-            <button (click)="clearSelection(currentQuestion()!.id)" class="text-xs text-slate-400 hover:text-slate-600 underline font-semibold">
+          <div *ngIf="selectedAnswers()[currentQuestion()!.id]" class="pt-1">
+            <button (click)="clearSelection(currentQuestion()!.id)" class="text-xs text-[#808080] hover:text-[#13284c] underline font-bold cursor-pointer">
               Clear my choice
             </button>
           </div>
 
           <!-- Bottom Navigation Controls -->
-          <div class="flex items-center justify-between pt-6 border-t border-slate-100">
+          <div class="flex items-center justify-between pt-6 border-t border-[#e6e6e6]">
             <button (click)="prevQuestion()" [disabled]="currentIndex() === 0"
-              class="px-5 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed transition flex items-center gap-2">
+              class="px-5 py-2.5 border border-[#cccccc] bg-white text-xs font-black uppercase tracking-wider text-[#13284c] hover:bg-[#f2f2f2] disabled:opacity-35 disabled:cursor-not-allowed transition flex items-center gap-2 cursor-pointer">
               <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
               </svg>
@@ -358,7 +421,7 @@
 
             <div class="flex items-center gap-3">
               <button *ngIf="currentIndex() < questions().length - 1" (click)="nextQuestion()"
-                class="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black transition shadow-md flex items-center gap-2">
+                class="px-6 py-2.5 bg-[#3db5e6] hover:bg-[#2696cc] text-white text-xs font-black uppercase tracking-wider transition shadow-sm flex items-center gap-2 cursor-pointer">
                 <span>Next</span>
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
@@ -366,7 +429,7 @@
               </button>
 
               <button *ngIf="currentIndex() === questions().length - 1" (click)="promptSubmit()"
-                class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black transition shadow-md flex items-center gap-2">
+                class="px-6 py-2.5 bg-[#76bd22] hover:bg-[#629f1b] text-white text-xs font-black uppercase tracking-wider transition shadow-sm flex items-center gap-2 cursor-pointer">
                 <span>Finish &amp; Submit</span>
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
@@ -379,61 +442,61 @@
 
       <!-- Right Column: Question Navigator Palette (1 col) -->
       <div class="space-y-6">
-        <div class="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-5">
+        <div class="bg-white border border-[#e6e6e6] border-t-4 border-t-[#13284c] p-6 shadow-sm space-y-5 lg:sticky lg:top-24">
           <div class="space-y-1">
-            <h3 class="text-sm font-black uppercase tracking-wider text-slate-800">
+            <h3 class="text-sm font-black uppercase tracking-wider text-[#13284c]">
               Exam Navigator
             </h3>
-            <p class="text-xs text-slate-400">
+            <p class="text-xs font-bold text-[#666666]">
               {{ answeredCount() }} of {{ questions().length }} answered ({{ progressPercentage() }}%)
             </p>
           </div>
 
           <!-- Progress Bar -->
-          <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
-            <div class="bg-blue-600 h-2 rounded-full transition-all duration-300"
+          <div class="w-full bg-[#e6e6e6] h-2 overflow-hidden">
+            <div class="bg-[#3db5e6] h-2 transition-all duration-300"
               [style.width.%]="progressPercentage()"></div>
           </div>
 
           <!-- Questions Grid -->
-          <div class="grid grid-cols-5 gap-2 pt-2">
+          <div class="grid grid-cols-5 gap-2 pt-1">
             <button *ngFor="let q of questions(); let i = index"
               (click)="goToQuestion(i)"
-              class="w-full aspect-square rounded-xl text-xs font-mono font-bold transition flex items-center justify-center relative border"
+              class="w-full aspect-square text-xs font-mono font-black transition flex items-center justify-center relative border cursor-pointer"
               [class.ring-2]="currentIndex() === i"
-              [class.ring-blue-500]="currentIndex() === i"
-              [class.ring-offset-2]="currentIndex() === i"
-              [class.bg-blue-600]="selectedAnswers()[q.id]"
+              [class.ring-[#13284c]]="currentIndex() === i"
+              [class.ring-offset-1]="currentIndex() === i"
+              [class.bg-[#3db5e6]]="selectedAnswers()[q.id]"
               [class.text-white]="selectedAnswers()[q.id]"
-              [class.border-blue-600]="selectedAnswers()[q.id]"
-              [class.bg-slate-50]="!selectedAnswers()[q.id]"
-              [class.text-slate-700]="!selectedAnswers()[q.id]"
-              [class.border-slate-200]="!selectedAnswers()[q.id]">
+              [class.border-[#3db5e6]]="selectedAnswers()[q.id]"
+              [class.bg-[#f8fafb]]="!selectedAnswers()[q.id]"
+              [class.text-[#13284c]]="!selectedAnswers()[q.id]"
+              [class.border-[#cccccc]]="!selectedAnswers()[q.id]">
               <span>{{ i + 1 }}</span>
-              <span *ngIf="isFlagged(q.id)" class="absolute -top-1 -right-1 w-2.5 h-2.5 bg-amber-500 rounded-full ring-2 ring-white"></span>
+              <span *ngIf="isFlagged(q.id)" class="absolute -top-1 -right-1 w-2.5 h-2.5 bg-[#ffc600] rounded-full ring-2 ring-white"></span>
             </button>
           </div>
 
           <!-- Legend -->
-          <div class="border-t border-slate-100 pt-4 space-y-2 text-[11px] font-semibold text-slate-500">
+          <div class="border-t border-[#e6e6e6] pt-4 space-y-2 text-[11px] font-bold text-[#666666]">
             <div class="flex items-center gap-2">
-              <span class="w-3 h-3 rounded bg-blue-600"></span>
+              <span class="w-3 h-3 bg-[#3db5e6]"></span>
               <span>Answered</span>
             </div>
             <div class="flex items-center gap-2">
-              <span class="w-3 h-3 rounded bg-slate-100 border border-slate-300"></span>
+              <span class="w-3 h-3 bg-[#f8fafb] border border-[#cccccc]"></span>
               <span>Unanswered</span>
             </div>
             <div class="flex items-center gap-2">
-              <span class="w-2.5 h-2.5 bg-amber-500 rounded-full"></span>
+              <span class="w-2.5 h-2.5 bg-[#ffc600] rounded-full"></span>
               <span>Flagged for Review</span>
             </div>
           </div>
 
           <!-- Big Submit Test Button -->
-          <div class="pt-2">
+          <div class="pt-1">
             <button (click)="promptSubmit()"
-              class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs uppercase tracking-wider rounded-xl transition shadow flex items-center justify-center gap-2">
+              class="w-full py-3 bg-[#76bd22] hover:bg-[#629f1b] text-white font-black text-xs uppercase tracking-wider transition shadow-sm flex items-center justify-center gap-2 cursor-pointer">
               <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
@@ -448,109 +511,104 @@
     <!-- STAGE 3: RESULT & SCORE BREAKDOWN -->
     <!-- ========================================================================= -->
     <div *ngIf="stage() === 'submitted' && submitResult()" class="max-w-4xl mx-auto space-y-8 animate-fade-in">
-      
-      <!-- Big Score Banner -->
-      <div class="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-blue-900 text-white p-8 sm:p-12 shadow-2xl relative overflow-hidden">
-        <div class="absolute -right-12 -bottom-12 w-64 h-64 bg-blue-500/10 rounded-full blur-3xl pointer-events-none"></div>
 
-        <div class="flex flex-col sm:flex-row items-center justify-between gap-8 relative z-10">
-          <div class="space-y-3 text-center sm:text-left">
-            <span class="px-3 py-1 rounded-full text-xs font-black tracking-widest uppercase bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-              Exam Completed
-            </span>
-            <h2 class="text-3xl sm:text-4xl font-black tracking-tight">
-              {{ submitResult()!.percentage >= 80 ? 'Outstanding Performance! 🎉' :
-                 submitResult()!.percentage >= 50 ? 'Practice Complete! 👍' :
-                 'Keep Practicing! 💪' }}
-            </h2>
-            <p class="text-slate-300 text-sm max-w-md">
-              Thank you for contributing to our question bank calibration. Your responses help teachers identify valid questions and improve distractor quality.
-            </p>
-          </div>
-
-          <!-- Radial / Number Score Box -->
-          <div class="p-6 rounded-3xl bg-white/10 backdrop-blur-md border border-white/20 text-center shrink-0 min-w-[180px]">
-            <span class="text-xs uppercase font-black tracking-widest text-indigo-200 block mb-1">Total Score</span>
-            <div class="text-5xl font-black text-white font-mono tracking-tight">
-              {{ submitResult()?.percentage }}%
+      <!-- Official CADT Navy & IDG Cyan Score Banner -->
+      <div class="bg-[#13284c] text-white shadow-xl relative overflow-hidden cadt-chamfer-tr">
+        <div class="idg-brand-strip w-full"></div>
+        <div class="p-7 sm:p-10">
+          <div class="flex flex-col sm:flex-row items-center justify-between gap-8 relative z-10">
+            <div class="space-y-3 text-center sm:text-left">
+              <span class="inline-block px-3 py-1 text-[11px] font-black tracking-widest uppercase bg-[#76bd22]/20 text-[#c7ea9f] border border-[#76bd22]">
+                Exam Completed
+              </span>
+              <h2 class="text-2xl sm:text-4xl font-black tracking-tight text-white">
+                {{ submitResult()!.percentage >= 80 ? 'Outstanding Performance! 🎉' :
+                   submitResult()!.percentage >= 50 ? 'Practice Complete! 👍' :
+                   'Keep Practicing! 💪' }}
+              </h2>
+              <p class="text-white/80 text-sm max-w-md leading-relaxed">
+                Thank you for contributing to our question bank calibration. Your responses help teachers identify valid questions and improve distractor quality.
+              </p>
             </div>
-            <div class="text-xs font-bold text-slate-300 mt-2">
-              {{ submitResult()?.score }} / {{ submitResult()?.total_questions }} Correct
+
+            <!-- Score Box -->
+            <div class="p-6 bg-white/10 border-l-4 border-[#3db5e6] text-center shrink-0 min-w-[180px]">
+              <span class="text-[11px] uppercase font-black tracking-widest text-[#88d4f8] block mb-1">Total Score</span>
+              <div class="text-5xl font-black text-white font-mono tracking-tight">
+                {{ submitResult()?.percentage }}%
+              </div>
+              <div class="text-xs font-bold text-white/80 mt-2">
+                {{ submitResult()?.score }} / {{ submitResult()?.total_questions }} Correct
+              </div>
             </div>
           </div>
-        </div>
 
-        <!-- Session Meta Footer -->
-        <div class="mt-8 pt-6 border-t border-white/10 flex flex-wrap items-center justify-between gap-4 text-xs font-semibold text-slate-300">
-          <div class="flex items-center gap-2">
-            <span>Session ID:</span>
-            <code class="text-[11px] font-mono bg-white/10 px-2 py-0.5 rounded text-indigo-200">{{ submitResult()?.session_id }}</code>
-          </div>
-          <div class="flex items-center gap-3">
-            <button (click)="retakeCurrentExam()" class="px-4 py-2 bg-white/10 hover:bg-white/20 text-white font-bold rounded-xl transition">
-              Retake Same Test
-            </button>
-            <button (click)="chooseAnotherSubject()" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-xl transition shadow">
-              Select Another Subject / Room
-            </button>
+          <!-- Session Meta Footer -->
+          <div class="mt-8 pt-6 border-t border-white/15 flex flex-wrap items-center justify-between gap-4 text-xs font-semibold text-white/80">
+            <div class="flex items-center gap-2">
+              <span>Session ID:</span>
+              <code class="text-[11px] font-mono bg-white/10 px-2 py-0.5 text-[#88d4f8]">{{ submitResult()?.session_id }}</code>
+            </div>
+            <div class="flex items-center gap-3 flex-wrap">
+              <button (click)="retakeCurrentExam()" class="px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white font-black uppercase tracking-wider text-xs transition cursor-pointer">
+                Retake Same Test
+              </button>
+              <button (click)="chooseAnotherSubject()" class="px-4 py-2.5 bg-[#3db5e6] hover:bg-[#2696cc] text-white font-black uppercase tracking-wider text-xs transition shadow cursor-pointer">
+                Select Another Subject / Room
+              </button>
+            </div>
           </div>
         </div>
       </div>
 
       <!-- Question-by-Question Breakdown -->
       <div class="space-y-4">
-        <h3 class="text-xl font-black text-slate-900 tracking-tight flex items-center justify-between">
+        <h3 class="text-xl font-black text-[#13284c] tracking-tight flex items-center justify-between">
           <span>Item-by-Item Review</span>
-          <span class="text-xs font-bold text-slate-500 uppercase tracking-wider">
+          <span class="text-xs font-bold text-[#666666] uppercase tracking-wider">
             Detailed Answers
           </span>
         </h3>
 
         <div *ngFor="let q of questions(); let idx = index"
-          class="bg-white rounded-2xl p-6 border transition space-y-4"
-          [class.border-emerald-200]="getResultItem(q.id)?.is_correct"
-          [class.border-rose-200]="getResultItem(q.id) && !getResultItem(q.id)?.is_correct">
-          
-          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-            <span class="text-xs font-black font-mono text-slate-500">
+          class="bg-white p-6 border border-[#e6e6e6] border-l-4 transition space-y-4 shadow-sm"
+          [class.border-l-[#76bd22]]="getResultItem(q.id)?.is_correct"
+          [class.border-l-[#ff4539]]="getResultItem(q.id) && !getResultItem(q.id)?.is_correct">
+
+          <div class="flex items-center justify-between border-b border-[#f2f2f2] pb-3">
+            <span class="text-xs font-black font-mono text-[#13284c] bg-[#f2f2f2] px-2.5 py-0.5">
               #{{ idx + 1 }}
             </span>
             <span *ngIf="getResultItem(q.id) as item"
-              class="px-2.5 py-0.5 rounded-full text-xs font-black uppercase tracking-wider flex items-center gap-1"
-              [class.bg-emerald-100]="item.is_correct"
-              [class.text-emerald-800]="item.is_correct"
-              [class.bg-rose-100]="!item.is_correct"
-              [class.text-rose-800]="!item.is_correct">
+              class="px-2.5 py-0.5 text-xs font-black uppercase tracking-wider flex items-center gap-1"
+              [ngClass]="item.is_correct ? 'bg-[#e2f4cc] text-[#3c6115]' : 'bg-[#ffe1df] text-[#a01d15]'">
               <span>{{ item.is_correct ? 'Correct ✔' : 'Incorrect ✖' }}</span>
             </span>
           </div>
 
           <!-- Question Text -->
-          <div class="text-sm font-semibold text-slate-900 leading-relaxed"
+          <div class="text-sm font-bold text-[#13284c] leading-relaxed"
             [innerHTML]="q.question_text">
           </div>
 
           <!-- Answers Comparison -->
-          <div *ngIf="getResultItem(q.id) as item" class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-3 border-t border-slate-100 text-xs">
-            <div class="p-3.5 rounded-xl border"
-              [class.bg-emerald-50]="item.is_correct"
-              [class.border-emerald-200]="item.is_correct"
-              [class.bg-rose-50]="!item.is_correct && item.selected_option_id"
-              [class.border-rose-200]="!item.is_correct && item.selected_option_id"
-              [class.bg-slate-50]="!item.selected_option_id"
-              [class.border-slate-200]="!item.selected_option_id">
-              <span class="font-black text-slate-500 block uppercase tracking-wider text-[10px] mb-1">Your Selection:</span>
-              <p class="font-semibold text-slate-800" [innerHTML]="getOptionText(q, item.selected_option_id)"></p>
+          <div *ngIf="getResultItem(q.id) as item" class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-3 border-t border-[#f2f2f2] text-xs">
+            <div class="p-3.5 border"
+              [ngClass]="item.is_correct
+                ? 'bg-[#f3fae9] border-[#c7ea9f]'
+                : (item.selected_option_id ? 'bg-[#fff2f1] border-[#ffc7c3]' : 'bg-[#f8fafb] border-[#e6e6e6]')">
+              <span class="font-black text-[#666666] block uppercase tracking-wider text-[10px] mb-1">Your Selection:</span>
+              <p class="font-bold text-[#13284c]" [innerHTML]="getOptionText(q, item.selected_option_id)"></p>
             </div>
 
-            <div class="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200">
-              <span class="font-black text-emerald-700 block uppercase tracking-wider text-[10px] mb-1">Correct Answer:</span>
-              <p class="font-semibold text-emerald-950" [innerHTML]="item.correct_answer_text || '(Not provided)'"></p>
+            <div class="p-3.5 bg-[#f3fae9] border border-[#c7ea9f]">
+              <span class="font-black text-[#4b7a16] block uppercase tracking-wider text-[10px] mb-1">Correct Answer:</span>
+              <p class="font-bold text-[#192d07]" [innerHTML]="item.correct_answer_text || '(Not provided)'"></p>
             </div>
 
             <!-- General Feedback if any -->
-            <div *ngIf="item.feedback" class="md:col-span-2 p-3 bg-blue-50/60 rounded-xl border border-blue-100 text-xs text-blue-900">
-              <span class="font-black uppercase tracking-wider text-[10px] text-blue-600 block mb-1">Feedback:</span>
+            <div *ngIf="item.feedback" class="md:col-span-2 p-3.5 bg-[#eef9fe] border-l-4 border-[#3db5e6] text-xs text-[#13284c]">
+              <span class="font-black uppercase tracking-wider text-[10px] text-[#3db5e6] block mb-1">Feedback:</span>
               <div [innerHTML]="item.feedback"></div>
             </div>
           </div>
@@ -559,34 +617,42 @@
     </div>
   </main>
 
+  <!-- Minimal Institutional Footer -->
+  <footer class="border-t border-[#e6e6e6] bg-white py-4 px-4 sm:px-6 text-center text-[11px] font-bold text-[#808080]">
+    CADT &middot; Institute of Digital Governance (IDG) &mdash; Practice &amp; Pre-Testing Portal
+  </footer>
+
   <!-- Confirm Submission Modal -->
-  <div *ngIf="showConfirmSubmitModal()" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
-    <div class="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl space-y-6">
-      <div class="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center">
-        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-        </svg>
-      </div>
+  <div *ngIf="showConfirmSubmitModal()" class="fixed inset-0 z-50 bg-[#13284c]/75 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
+    <div class="bg-white max-w-md w-full shadow-2xl border border-[#e6e6e6] cadt-chamfer-tr overflow-hidden">
+      <div class="idg-brand-strip w-full"></div>
+      <div class="p-6 sm:p-8 space-y-6">
+        <div class="w-12 h-12 bg-[#fffbeb] border border-[#ffc600] text-[#c48f00] flex items-center justify-center">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+        </div>
 
-      <div class="space-y-2">
-        <h3 class="text-xl font-black text-slate-900">Submit Practice Exam?</h3>
-        <p class="text-sm text-slate-600">
-          You have answered <strong>{{ answeredCount() }}</strong> out of <strong>{{ questions().length }}</strong> questions.
-          <span *ngIf="unansweredCount() > 0" class="text-rose-600 font-bold block mt-1">
-            ⚠️ You have {{ unansweredCount() }} unanswered question(s). Unanswered questions will be scored as 0.
-          </span>
-        </p>
-      </div>
+        <div class="space-y-2">
+          <h3 class="text-xl font-black text-[#13284c]">Submit Practice Exam?</h3>
+          <p class="text-sm text-[#4d4d4d]">
+            You have answered <strong>{{ answeredCount() }}</strong> out of <strong>{{ questions().length }}</strong> questions.
+            <span *ngIf="unansweredCount() > 0" class="text-[#ff4539] font-bold block mt-1.5">
+              ⚠️ You have {{ unansweredCount() }} unanswered question(s). Unanswered questions will be scored as 0.
+            </span>
+          </p>
+        </div>
 
-      <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
-        <button (click)="cancelSubmit()" class="px-5 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-100 transition">
-          Return to Test
-        </button>
-        <button (click)="confirmSubmit()" [disabled]="loading()"
-          class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black transition shadow-md flex items-center gap-2">
-          <span *ngIf="loading()" class="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
-          <span>Yes, Submit Now</span>
-        </button>
+        <div class="flex items-center justify-end gap-3 pt-4 border-t border-[#e6e6e6]">
+          <button (click)="cancelSubmit()" class="px-5 py-2.5 border border-[#cccccc] text-xs font-black uppercase tracking-wider text-[#13284c] hover:bg-[#f2f2f2] transition cursor-pointer">
+            Return to Test
+          </button>
+          <button (click)="confirmSubmit()" [disabled]="loading()"
+            class="px-6 py-2.5 bg-[#76bd22] hover:bg-[#629f1b] text-white text-xs font-black uppercase tracking-wider transition shadow-sm flex items-center gap-2 cursor-pointer">
+            <span *ngIf="loading()" class="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+            <span>Yes, Submit Now</span>
+          </button>
+        </div>
       </div>
     </div>
   </div>

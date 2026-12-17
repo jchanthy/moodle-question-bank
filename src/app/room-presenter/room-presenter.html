@@ -1,13 +1,17 @@
-<div class="fixed inset-0 z-50 h-dvh w-screen overflow-hidden bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-900 text-white flex flex-col font-sans select-none">
+<div class="fixed inset-0 z-50 h-dvh w-screen overflow-hidden bg-gradient-to-br from-[#0c1b36] via-[#13284c] to-[#0f2344] text-white flex flex-col font-sans select-none">
+  <div class="idg-brand-strip w-full shrink-0"></div>
 
   <!-- ===================================================================== -->
   <!-- MINIMAL TOP BAR -->
   <!-- ===================================================================== -->
-  <header class="shrink-0 w-full border-b border-white/10 bg-black/25 backdrop-blur-md px-6 py-3 flex items-center justify-between gap-4">
-    <!-- Left: Back & Status -->
+  <header class="shrink-0 w-full border-b border-white/10 bg-black/20 backdrop-blur-md px-6 py-3 flex items-center justify-between gap-4">
+    <!-- Left: Logo, Back & Status -->
     <div class="flex items-center gap-3 min-w-0">
+      <a routerLink="/" title="Go to Home" class="bg-white px-2.5 py-1 shrink-0 hidden sm:flex items-center hover:opacity-90 transition cursor-pointer">
+        <img src="images/cadt-idg-logo.png" alt="CADT - Institute of Digital Governance" class="h-6 w-auto object-contain select-none" />
+      </a>
       <button *ngIf="!isFullscreen()" type="button" (click)="goBackToAdmin()"
-        class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition flex items-center gap-1.5 shrink-0">
+        class="px-3 py-1.5 bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition flex items-center gap-1.5 shrink-0">
         <span>&larr; Back</span>
       </button>
 

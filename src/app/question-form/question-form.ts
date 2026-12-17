@@ -5,7 +5,9 @@ import { SupabaseService } from '../services/supabase.service';
 import { ImportExportService, normalizeSpecialGlyphs } from '../services/import-export.service';
 import { Router, ActivatedRoute, RouterModule } from '@angular/router';
 import { NotificationService } from '../services/notification.service';
-import { KhmerSpellCheckService, SpellCheckToken, SpellCheckReport } from '../services/khmer-spellcheck.service';
+import { KhmerSpellCheckService, SpellCheckToken, SpellCheckReport, SophatTerm } from '../services/khmer-spellcheck.service';
+import { QuestionQualityService, QualityGateReport, BLOOM_LEVELS } from '../services/question-quality.service';
+import { QuestionCollaborationService } from '../services/question-collaboration.service';
 import { debounceTime } from 'rxjs/operators';
 import { Subscription } from 'rxjs';
 
@@ -26,6 +28,11 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
   private route = inject(ActivatedRoute);
   private notificationService = inject(NotificationService);
   public spellCheckService = inject(KhmerSpellCheckService);
+  public qualityService = inject(QuestionQualityService);
+  private collabService = inject(QuestionCollaborationService);
+  readonly bloomLevels = BLOOM_LEVELS;
+  loadedRowVersion = signal<number | null>(null);
+  loadedUpdatedAt = signal<string | null>(null);
 
   loading = signal(false);
   uploading = signal(false);
@@ -136,6 +143,8 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
     suggestions: string[];
     subWords: string[];
     definition: string | null;
+    sophatTerm?: SophatTerm | null;
+    sophatUrl?: string;
     url: string;
     x: number;
     y: number;
@@ -287,6 +296,8 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
     const suggestions = !isValid ? this.spellCheckService.getSuggestions(cleanWord, 4) : [];
     const definition = this.spellCheckService.getDefinition(cleanWord);
     const url = this.spellCheckService.getDictionaryUrl(cleanWord);
+    const sophatTerm = this.spellCheckService.findSophatTerm(cleanWord);
+    const sophatUrl = this.spellCheckService.getSophatUrl(sophatTerm?.slug || cleanWord);
 
     let subWords: string[] = [];
     if (cleanWord.length > 4) {
@@ -306,10 +317,12 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
 
     this.activeSelectionLookup.set({
       word: cleanWord,
-      isValid,
+      isValid: isValid || !!sophatTerm,
       suggestions,
       subWords,
       definition,
+      sophatTerm,
+      sophatUrl,
       url,
       x,
       y,
@@ -621,6 +634,10 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
     parent_id: [null],
     category_id: [null as string | null],
     tags: [[] as string[]],
+    // Pedagogical / Quality Blueprint Metadata
+    bloom_level: [''],
+    learning_outcome: [''],
+    expected_difficulty: [''],
     // Combined Feedback (Moodle compliance)
     correct_feedback: [''],
     partially_correct_feedback: [''],
@@ -1308,6 +1325,8 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
       this.availableVersions.set(uniqueVersions);
       this.versions.set(uniqueVersions); 
       this.questionId.set(id);
+      this.loadedRowVersion.set(question.row_version ?? null);
+      this.loadedUpdatedAt.set(question.updated_at ?? null);
 
       const { data: answers, error: aError } = await this.supabase.db
         .from('answers')
@@ -1359,6 +1378,9 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
         incorrect_feedback: question.metadata?.incorrect_feedback !== undefined ? question.metadata.incorrect_feedback : 'Your answer is incorrect.',
         show_num_correct: question.metadata?.show_num_correct !== undefined ? question.metadata.show_num_correct : true,
         tags: mergedTags,
+        bloom_level: question.bloom_level || question.metadata?.bloom_level || '',
+        learning_outcome: question.learning_outcome || question.metadata?.learning_outcome || '',
+        expected_difficulty: question.expected_difficulty || question.metadata?.expected_difficulty || '',
         gapfill_mode: question.metadata?.gapfill_mode || 'dragdrop',
         gapfill_delimiters: question.metadata?.gapfill_delimiters || '[]',
         gapfill_casesensitive: question.metadata?.gapfill_casesensitive !== undefined ? question.metadata.gapfill_casesensitive : false,
@@ -2531,7 +2553,38 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
     await this.saveQuestion(currentStatus as any, false);
   }
 
+  getLiveQualityReport(): QualityGateReport {
+    const val: any = this.questionForm.getRawValue();
+    return this.qualityService.evaluateQuestionQuality({
+      question: {
+        id: this.questionId() || undefined,
+        parent_id: val.parent_id || null,
+        name: val.name,
+        question_text: val.question_text,
+        general_feedback: val.general_feedback,
+        qtype: val.qtype,
+        category_id: val.category_id,
+        bloom_level: val.bloom_level || null,
+        metadata: {
+          single: val.single,
+          bloom_level: val.bloom_level || null
+        }
+      },
+      answers: (val.answers || []).map((a: any) => ({
+        answer_text: a.answer_text || a.match_subquestion || '',
+        fraction: Number(a.fraction || 0),
+        feedback: a.feedback
+      })),
+      spellReport: this.spellCheckReport()
+    });
+  }
+
   async submitForReview() {
+    const report = this.getLiveQualityReport();
+    if (!report.passed) {
+      this.showToast(`Pre-Flight Gate Blocked: ${report.blockers[0].title}`, 'error');
+      return;
+    }
     const isAssistant = this.supabase.currentUserRole() === 'assistant_teacher';
     const targetStatus = isAssistant ? 'pending_teacher_review' : 'pending_review';
     await this.saveQuestion(targetStatus, false);
@@ -2586,9 +2639,26 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
       if (this.editMode()) {
         const { data: qRecord } = await this.supabase.db
           .from('questions')
-          .select('metadata, created_by')
+          .select('metadata, created_by, updated_at')
           .eq('id', questionId!)
           .single();
+
+        // Optimistic Concurrency Check: prevent silent overwrite if another teacher edited concurrently
+        if (
+          !forceInPlace &&
+          this.loadedUpdatedAt() &&
+          qRecord?.updated_at &&
+          qRecord.updated_at !== this.loadedUpdatedAt() &&
+          currentStatus !== 'approved' &&
+          currentStatus !== 'rejected'
+        ) {
+          this.showToast(
+            'Concurrency conflict: another user modified this question while you were editing. Reload the page to avoid overwriting their changes.',
+            'error'
+          );
+          return false;
+        }
+
         currentMetadata = qRecord?.metadata || {};
         dbCreator = qRecord?.created_by || user.id;
         // Prioritize author_id from metadata, then fallback to database created_by
@@ -2628,6 +2698,10 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
           answernumbering: formValue.answernumbering,
           image_url: formValue.image_url,
           tags: formValue.tags || [],
+          bloom_level: formValue.bloom_level || null,
+          learning_outcome: formValue.learning_outcome || null,
+          expected_difficulty: formValue.expected_difficulty || null,
+          content_hash: this.qualityService.computeContentHash(formValue.question_text, formValue.answers || []),
           // Combined Feedback fields (Moodle compliance)
           correct_feedback: formValue.correct_feedback || '',
           partially_correct_feedback: formValue.partially_correct_feedback || '',
@@ -2691,13 +2765,17 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
         targetId = newQ.id;
 
         // 1b. Soft-delete the OLD version so it doesn't clutter the active dashboard
-        try {
-          await this.supabase.db
-            .from('questions')
-            .update({ deleted_at: new Date().toISOString() })
-            .eq('id', questionId!);
-        } catch (delErr) {
-          console.warn('Could not soft-delete old version (RLS):', delErr);
+        // Immutability Guard: NEVER soft-delete an already-Approved production version
+        // when branching a new draft revision (v stays live in Ready while v+1 undergoes QA!)
+        if (currentStatus !== 'approved') {
+          try {
+            await this.supabase.db
+              .from('questions')
+              .update({ deleted_at: new Date().toISOString() })
+              .eq('id', questionId!);
+          } catch (delErr) {
+            console.warn('Could not soft-delete old version (RLS):', delErr);
+          }
         }
       } else if (this.editMode()) {
         console.log('Regular Update: Updating existing record ID:', questionId);
@@ -3060,29 +3138,26 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
     const text = this.newCommentText.trim();
     if (!text || !this.questionId()) return;
 
-    const newComment = {
-      user: this.supabase.currentUserName,
-      text: text,
-      date: new Date().toISOString()
-    };
-
-    const currentMeta = this.questionMetadata() || {};
-    const updatedComments = [...(currentMeta.comments || []), newComment];
-    const updatedMetadata = {
-      ...currentMeta,
-      comments: updatedComments
-    };
-
     this.loading.set(true);
     try {
-      const { error } = await this.supabase.db
-        .from('questions')
-        .update({ metadata: updatedMetadata })
-        .eq('id', this.questionId()!);
+      const parentId = this.questionForm.get('parent_id')?.value || this.questionId()!;
+      const res = await this.collabService.addComment({
+        questionId: this.questionId()!,
+        familyId: parentId,
+        body: text,
+        anchorType: 'general',
+        severity: 'note',
+        currentMetadata: this.questionMetadata()
+      });
 
-      if (error) throw error;
+      if (!res.ok) throw new Error(res.error || 'Could not add comment');
 
-      this.questionMetadata.set(updatedMetadata);
+      const currentMeta = this.questionMetadata() || {};
+      const updatedComments = [
+        ...(currentMeta.comments || []),
+        { user: this.supabase.currentUserName, text, date: new Date().toISOString() }
+      ];
+      this.questionMetadata.set({ ...currentMeta, comments: updatedComments });
       this.newCommentText = '';
       this.showToast('Comment added successfully!', 'success');
     } catch (err: any) {

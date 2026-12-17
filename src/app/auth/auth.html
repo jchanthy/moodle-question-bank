@@ -1,165 +1,245 @@
-<div class="min-h-screen flex items-center justify-center bg-gray-50 p-6 md:p-12 relative overflow-hidden">
-  <!-- Dynamic Background Element -->
-  <div class="absolute -top-24 -right-24 w-96 h-96 bg-blue-500/10 rounded-none blur-3xl"></div>
-  <div class="absolute -bottom-24 -left-24 w-96 h-96 bg-blue-500/10 rounded-none blur-3xl"></div>
+<div class="min-h-screen flex flex-col items-center justify-center bg-[#f2f2f2] p-4 sm:p-8 relative overflow-hidden">
+  <!-- Subtle Official CADT IDG Geometric Background Accents (45-degree architectural motif) -->
+  <div class="pointer-events-none absolute top-0 left-0 right-0 h-1.5 bg-[#3db5e6]"></div>
+  <div class="pointer-events-none absolute -top-24 -right-24 w-96 h-96 bg-[#3db5e6]/10 rotate-45"></div>
+  <div class="pointer-events-none absolute -bottom-28 -left-28 w-96 h-96 bg-[#13284c]/10 rotate-45"></div>
 
-  <div class="w-full max-w-md bg-white rounded-none shadow-2xl p-8 md:p-12 relative z-10 border border-gray-100">
-    <!-- Header -->
-    <div class="text-center mb-10">
-      <h2 class="text-3xl font-black text-brand-dark tracking-tight mb-2">
-        {{ isForgotPasswordMode() ? 'Reset Password' : 'Welcome Back' }}
-      </h2>
-      <p class="text-gray-500 font-medium">
-        {{ isForgotPasswordMode() ? 'Enter your email to receive a recovery link' : 'Sign in to continue your work' }}
-      </p>
-    </div>
+  <!-- Main Auth Card (Crisp CADT Geometric Container with 45° Top-Right Chamfer) -->
+  <div class="w-full max-w-[448px] bg-white shadow-[0_24px_60px_-18px_rgba(19,40,76,0.18)] relative z-10 border border-[#e6e6e6] cadt-chamfer-tr overflow-hidden">
+    <!-- Top Official IDG Brand Accent Strip (IDG Cyan primary + CADT Navy) -->
+    <div class="idg-brand-strip w-full"></div>
 
-    <!-- Forgot Password Form -->
-    <form *ngIf="isForgotPasswordMode()" (ngSubmit)="onSendResetLink()" class="flex flex-col gap-6">
-      <div class="flex flex-col gap-2">
-        <label for="reset-email" class="text-xs font-bold text-gray-400 uppercase tracking-widest ml-1">Email Address</label>
-        <p-iconfield iconPosition="left" class="w-full">
-          <p-inputicon styleClass="pi pi-envelope text-gray-400"></p-inputicon>
-          <input pInputText type="email" id="reset-email" name="email" [(ngModel)]="email" placeholder="you@example.com"
-            class="w-full rounded-none py-4" required />
-        </p-iconfield>
+    <div class="p-7 sm:p-10">
+      <!-- Official CADT IDG Logo & Portal Identity (Clean white clear space, no shadows/distortion) -->
+      <div class="flex flex-col items-center text-center mb-8">
+        <div class="mb-6 py-1 px-2">
+          <img
+            src="images/cadt-idg-logo.png"
+            alt="CADT - Institute of Digital Governance"
+            class="h-12 sm:h-14 w-auto object-contain mx-auto select-none" />
+        </div>
+
+        <h1 class="text-2xl sm:text-[26px] font-black text-[#13284c] tracking-tight leading-tight">
+          {{ isForgotPasswordMode() ? 'Reset Password' : 'Welcome Back' }}
+        </h1>
+        <p class="text-xs sm:text-sm text-[#666666] font-medium mt-1.5">
+          {{ isForgotPasswordMode() ? 'Enter your institutional email to receive a recovery link' : 'Sign in with your CADT / IDG account to continue' }}
+        </p>
       </div>
 
-      <div *ngIf="errorMessage()"
-        class="bg-red-50 text-red-500 p-4 rounded-none text-xs font-bold flex items-center gap-3 animate-in fade-in slide-in-from-top-2">
-        <i class="pi pi-exclamation-circle text-lg"></i>
-        <span>{{ errorMessage() }}</span>
-      </div>
+      <!-- Forgot Password Form -->
+      <form *ngIf="isForgotPasswordMode()" (ngSubmit)="onSendResetLink()" class="flex flex-col gap-5">
+        <div class="flex flex-col gap-1.5">
+          <label for="reset-email" class="text-[11px] font-extrabold text-[#13284c] uppercase tracking-wider">
+            Email Address
+          </label>
+          <p-iconfield iconPosition="left" class="w-full">
+            <p-inputicon styleClass="pi pi-envelope text-[#808080]"></p-inputicon>
+            <input
+              pInputText
+              type="email"
+              id="reset-email"
+              name="email"
+              [(ngModel)]="email"
+              placeholder="name@cadt.edu.kh"
+              class="w-full"
+              required />
+          </p-iconfield>
+        </div>
 
-      <div *ngIf="successMessage()"
-        class="bg-green-50 text-green-600 p-4 rounded-none text-xs font-bold flex items-center gap-3 animate-in fade-in slide-in-from-top-2">
-        <i class="pi pi-check-circle text-lg"></i>
-        <span>{{ successMessage() }}</span>
-      </div>
+        <div *ngIf="errorMessage()"
+          class="bg-[#fff2f1] border-l-4 border-[#ff4539] text-[#a01d15] px-4 py-3 text-xs font-bold flex items-start gap-2.5 animate-in fade-in slide-in-from-top-2">
+          <i class="pi pi-exclamation-circle text-base mt-0.5 shrink-0 text-[#ff4539]"></i>
+          <span>{{ errorMessage() }}</span>
+        </div>
 
-      <div class="flex flex-col gap-3">
-        <p-button type="submit" label="Send Recovery Link" [loading]="loading()"
-          [disabled]="loading() || !email"
-          styleClass="w-full py-4 rounded-none shadow-lg shadow-blue-500/20 font-bold text-base uppercase tracking-widest">
-        </p-button>
-        <button type="button" (click)="isForgotPasswordMode.set(false); errorMessage.set(''); successMessage.set('')"
-          class="w-full text-center text-xs font-bold text-gray-500 hover:text-gray-700 transition py-2">
-          Back to Sign In
-        </button>
-      </div>
-    </form>
+        <div *ngIf="successMessage()"
+          class="bg-[#f3fae9] border-l-4 border-[#76bd22] text-[#3c6115] px-4 py-3 text-xs font-bold flex items-start gap-2.5 animate-in fade-in slide-in-from-top-2">
+          <i class="pi pi-check-circle text-base mt-0.5 shrink-0 text-[#76bd22]"></i>
+          <span>{{ successMessage() }}</span>
+        </div>
 
-    <!-- Normal Sign In Form -->
-    <form *ngIf="!isForgotPasswordMode()" (ngSubmit)="onSubmit()" class="flex flex-col gap-6">
-      <div class="flex flex-col gap-2">
-        <label for="email" class="text-xs font-bold text-gray-400 uppercase tracking-widest ml-1">Email Address</label>
-        <p-iconfield iconPosition="left" class="w-full">
-          <p-inputicon styleClass="pi pi-envelope text-gray-400"></p-inputicon>
-          <input pInputText type="email" id="email" name="email" [(ngModel)]="email" placeholder="you@example.com"
-            class="w-full rounded-none py-4" required />
-        </p-iconfield>
-      </div>
-
-      <div class="flex flex-col gap-2">
-        <div class="flex justify-between items-center ml-1">
-          <label for="password" class="text-xs font-bold text-gray-400 uppercase tracking-widest">Password</label>
-          <button type="button" (click)="isForgotPasswordMode.set(true); errorMessage.set(''); successMessage.set('')"
-            class="text-[10px] font-bold text-blue-600 hover:text-blue-700 transition uppercase tracking-wider">
-            Forgot Password?
+        <div class="flex flex-col gap-2.5 pt-1">
+          <p-button
+            type="submit"
+            label="Send Recovery Link"
+            [loading]="loading()"
+            [disabled]="loading() || !email"
+            styleClass="w-full font-extrabold text-sm uppercase tracking-wider">
+          </p-button>
+          <button
+            type="button"
+            (click)="isForgotPasswordMode.set(false); errorMessage.set(''); successMessage.set('')"
+            class="w-full text-center text-xs font-bold text-[#666666] hover:text-[#13284c] transition py-2">
+            ← Back to Sign In
           </button>
         </div>
-        <p-iconfield iconPosition="left" class="w-full">
-          <p-inputicon styleClass="pi pi-lock text-gray-400"></p-inputicon>
-          <p-password [(ngModel)]="password" [toggleMask]="true" [feedback]="false" name="password" id="password"
-            styleClass="w-full" inputStyleClass="w-full rounded-none py-4 pl-10" placeholder="••••••••"
-            [required]="true"></p-password>
-        </p-iconfield>
-      </div>
+      </form>
 
-      <div *ngIf="errorMessage()"
-        class="bg-red-50 text-red-500 p-4 rounded-none text-xs font-bold flex items-center gap-3 animate-in fade-in slide-in-from-top-2">
-        <i class="pi pi-exclamation-circle text-lg"></i>
-        <span>{{ errorMessage() }}</span>
-      </div>
+      <!-- Normal Sign In Form -->
+      <form *ngIf="!isForgotPasswordMode()" (ngSubmit)="onSubmit()" class="flex flex-col gap-5">
+        <div class="flex flex-col gap-1.5">
+          <label for="email" class="text-[11px] font-extrabold text-[#13284c] uppercase tracking-wider">
+            Email Address
+          </label>
+          <p-iconfield iconPosition="left" class="w-full">
+            <p-inputicon styleClass="pi pi-envelope text-[#808080]"></p-inputicon>
+            <input
+              pInputText
+              type="email"
+              id="email"
+              name="email"
+              [(ngModel)]="email"
+              placeholder="name@cadt.edu.kh"
+              class="w-full"
+              required />
+          </p-iconfield>
+        </div>
 
-      <div *ngIf="successMessage()"
-        class="bg-green-50 text-green-600 p-4 rounded-none text-xs font-bold flex items-center gap-3 animate-in fade-in slide-in-from-top-2">
-        <i class="pi pi-check-circle text-lg"></i>
-        <span>{{ successMessage() }}</span>
-      </div>
+        <div class="flex flex-col gap-1.5">
+          <div class="flex justify-between items-center">
+            <label for="password" class="text-[11px] font-extrabold text-[#13284c] uppercase tracking-wider">
+              Password
+            </label>
+            <button
+              type="button"
+              (click)="isForgotPasswordMode.set(true); errorMessage.set(''); successMessage.set('')"
+              class="text-[11px] font-bold text-[#3db5e6] hover:text-[#13284c] transition">
+              Forgot password?
+            </button>
+          </div>
+          <p-iconfield iconPosition="left" class="w-full">
+            <p-inputicon styleClass="pi pi-lock text-[#808080]"></p-inputicon>
+            <p-password
+              [(ngModel)]="password"
+              [toggleMask]="true"
+              [feedback]="false"
+              name="password"
+              id="password"
+              styleClass="w-full"
+              inputStyleClass="w-full"
+              placeholder="Enter your password"
+              [required]="true">
+            </p-password>
+          </p-iconfield>
+        </div>
 
-      <p-button type="submit" label="Sign In" [loading]="loading()"
-        [disabled]="loading() || !email || !password"
-        styleClass="w-full py-4 rounded-none shadow-lg shadow-blue-500/20 font-bold text-lg mt-2">
-      </p-button>
-    </form>
+        <div *ngIf="errorMessage()"
+          class="bg-[#fff2f1] border-l-4 border-[#ff4539] text-[#a01d15] px-4 py-3 text-xs font-bold flex items-start gap-2.5 animate-in fade-in slide-in-from-top-2">
+          <i class="pi pi-exclamation-circle text-base mt-0.5 shrink-0 text-[#ff4539]"></i>
+          <span>{{ errorMessage() }}</span>
+        </div>
+
+        <div *ngIf="successMessage()"
+          class="bg-[#f3fae9] border-l-4 border-[#76bd22] text-[#3c6115] px-4 py-3 text-xs font-bold flex items-start gap-2.5 animate-in fade-in slide-in-from-top-2">
+          <i class="pi pi-check-circle text-base mt-0.5 shrink-0 text-[#76bd22]"></i>
+          <span>{{ successMessage() }}</span>
+        </div>
+
+        <p-button
+          type="submit"
+          label="Sign In"
+          icon="pi pi-arrow-right"
+          iconPos="right"
+          [loading]="loading()"
+          [disabled]="loading() || !email || !password"
+          styleClass="w-full font-extrabold text-sm uppercase tracking-wider mt-1">
+        </p-button>
+      </form>
+    </div>
+
+    <!-- Card Footer Strip (CADT Navy institutional bar with IDG Cyan link) -->
+    <div class="px-7 py-4 bg-[#13284c] flex items-center justify-between text-[11px] text-white/80">
+      <span class="font-bold tracking-wide">CADT &middot; Institute of Digital Governance</span>
+      <a routerLink="/test" class="font-extrabold text-[#3db5e6] hover:text-white transition">
+        Pre-Test Portal →
+      </a>
+    </div>
   </div>
 
   <!-- FIRST TIME PASSWORD SETUP & PENDING APPROVAL OVERLAY -->
-  <div *ngIf="isPendingSetup()" class="fixed inset-0 bg-gray-950/80 backdrop-blur-sm z-[100] flex items-center justify-center p-4 md:p-6 overflow-hidden overscroll-y-contain">
-    
-    <!-- Password Setup Form wrapping the whole card to make the button sticky -->
-    <form *ngIf="!setupSuccess()" (ngSubmit)="onSaveSetupPassword()" class="w-full max-w-md bg-white rounded-none shadow-2xl relative border border-gray-100 flex flex-col max-h-[90vh] animate-in zoom-in-95 duration-200 overscroll-y-contain">
-      
+  <div *ngIf="isPendingSetup()" class="fixed inset-0 bg-[#13284c]/80 backdrop-blur-sm z-[100] flex items-center justify-center p-4 md:p-6 overflow-hidden overscroll-y-contain">
+
+    <!-- Password Setup Form -->
+    <form *ngIf="!setupSuccess()" (ngSubmit)="onSaveSetupPassword()"
+      class="w-full max-w-md bg-white shadow-2xl relative border border-[#e6e6e6] cadt-chamfer-tr flex flex-col max-h-[90vh] overflow-hidden animate-in zoom-in-95 duration-200 overscroll-y-contain">
+
+      <div class="idg-brand-strip w-full shrink-0"></div>
+
       <!-- Scrollable body wrapper -->
-      <div class="flex-1 overflow-y-auto p-8 md:p-12 pb-4 overscroll-y-contain">
-        <!-- Icon/Illustration -->
+      <div class="flex-1 overflow-y-auto p-7 sm:p-9 pb-5 overscroll-y-contain">
         <div class="text-center mb-6">
-          <h2 class="text-2xl font-black text-brand-dark tracking-tight mt-6 mb-2 uppercase">
+          <img
+            src="images/cadt-idg-logo.png"
+            alt="CADT - Institute of Digital Governance"
+            class="h-10 w-auto object-contain mx-auto mb-4" />
+          <h2 class="text-xl font-black text-[#13284c] tracking-tight mb-1">
             {{ isResetMode() ? 'Reset Your Password' : 'Welcome, ' + pendingUserFullName() + '!' }}
           </h2>
-          <p class="text-xs text-gray-400 font-bold uppercase tracking-widest">
+          <p class="text-[11px] text-[#808080] font-bold uppercase tracking-widest">
             {{ isResetMode() ? 'Configure New Credentials' : 'First-Time Account Setup' }}
           </p>
         </div>
 
         <!-- Main Info Message -->
-        <div class="bg-amber-50/70 border border-amber-150 p-4 rounded-none text-xs text-amber-900 font-bold mb-6 space-y-2 leading-relaxed">
-          <span class="block uppercase tracking-wider text-[9px] text-amber-500 font-black">
+        <div class="bg-[#fffbeb] border-l-4 border-[#ffc600] p-4 text-xs text-[#634508] font-medium mb-6 space-y-1.5 leading-relaxed">
+          <span class="block uppercase tracking-wider text-[10px] text-[#996b00] font-black">
             {{ isResetMode() ? 'Password Reset Authorized' : 'Account Verification Confirmed' }}
           </span>
-          <span *ngIf="!isResetMode()">Your email is verified! Your account registration is currently **pending administrator review**. Once approved, you will have full access.</span>
-          <span *ngIf="isResetMode()">You have successfully verified your identity via the secure email recovery link. Please choose a new password for your account below!</span>
-          <span class="block">Choose a strong, secure password containing at least 6 characters.</span>
+          <p *ngIf="!isResetMode()">Your email is verified! Your account registration is currently <strong>pending administrator review</strong>. Once approved, you will have full access.</p>
+          <p *ngIf="isResetMode()">You have verified your identity via the secure recovery link. Please choose a new password below.</p>
+          <p class="text-[11px] text-[#7a5505]">Choose a strong password containing at least 6 characters.</p>
         </div>
 
         <!-- Password Field -->
-        <div class="flex flex-col gap-2">
-          <label for="setup_password" class="text-xs font-bold text-gray-400 uppercase tracking-widest ml-1">
+        <div class="flex flex-col gap-1.5">
+          <label for="setup_password" class="text-[11px] font-extrabold text-[#13284c] uppercase tracking-wider">
             {{ isResetMode() ? 'New Password' : 'Create Password' }}
           </label>
           <p-iconfield iconPosition="left" class="w-full">
-            <p-inputicon styleClass="pi pi-lock text-gray-400"></p-inputicon>
-            <p-password [(ngModel)]="setupPassword" [toggleMask]="true" [feedback]="false" name="setup_password" id="setup_password"
-              styleClass="w-full" inputStyleClass="w-full rounded-none py-4 pl-10 text-sm" placeholder="At least 6 characters"
-              [required]="true"></p-password>
+            <p-inputicon styleClass="pi pi-lock text-[#808080]"></p-inputicon>
+            <p-password
+              [(ngModel)]="setupPassword"
+              [toggleMask]="true"
+              [feedback]="false"
+              name="setup_password"
+              id="setup_password"
+              styleClass="w-full"
+              inputStyleClass="w-full text-sm"
+              placeholder="At least 6 characters"
+              [required]="true">
+            </p-password>
           </p-iconfield>
         </div>
       </div>
 
-      <!-- Sticky bottom footer containing error message and button -->
-      <div class="p-6 md:p-8 pt-0 border-t border-gray-100 bg-white">
+      <!-- Sticky bottom footer -->
+      <div class="p-6 pt-4 border-t border-[#e6e6e6] bg-white">
         <div *ngIf="errorMessage()"
-          class="bg-red-50 text-red-500 p-4 rounded-none text-xs font-bold flex items-center gap-3 mb-4 animate-in fade-in slide-in-from-top-2">
-          <i class="pi pi-exclamation-circle text-lg"></i>
+          class="bg-[#fff2f1] border-l-4 border-[#ff4539] text-[#a01d15] px-4 py-3 text-xs font-bold flex items-center gap-2.5 mb-4 animate-in fade-in slide-in-from-top-2">
+          <i class="pi pi-exclamation-circle text-base text-[#ff4539]"></i>
           <span>{{ errorMessage() }}</span>
         </div>
 
-        <p-button type="submit" [label]="isResetMode() ? 'Update Password & Save' : 'Set Password & Save'" [loading]="loading()" [disabled]="loading() || !setupPassword"
-          styleClass="w-full py-4 rounded-none shadow-lg shadow-blue-500/20 font-bold text-sm uppercase tracking-widest">
+        <p-button
+          type="submit"
+          [label]="isResetMode() ? 'Update Password & Save' : 'Set Password & Save'"
+          [loading]="loading()"
+          [disabled]="loading() || !setupPassword"
+          styleClass="w-full font-extrabold text-xs uppercase tracking-widest">
         </p-button>
       </div>
     </form>
 
-    <!-- Success Screen (no form required) -->
-    <div *ngIf="setupSuccess()" class="w-full max-w-md bg-white rounded-none shadow-2xl relative border border-gray-100 flex flex-col max-h-[90vh] p-8 md:p-12 animate-in zoom-in-95 duration-200 overscroll-y-contain">
-      <div class="text-center py-6 space-y-4 animate-in fade-in zoom-in-95 duration-200">
-        <div class="w-12 h-12 bg-green-50 border-2 border-green-150 text-green-600 rounded-full flex items-center justify-center text-2xl mx-auto shadow-md">
+    <!-- Success Screen -->
+    <div *ngIf="setupSuccess()" class="w-full max-w-md bg-white shadow-2xl relative border border-[#e6e6e6] cadt-chamfer-tr flex flex-col max-h-[90vh] p-8 sm:p-10 animate-in zoom-in-95 duration-200 overscroll-y-contain">
+      <div class="text-center py-4 space-y-4">
+        <div class="w-12 h-12 bg-[#f3fae9] border-2 border-[#76bd22] text-[#76bd22] flex items-center justify-center text-2xl mx-auto">
           ✓
         </div>
-        <div class="text-sm font-black text-green-700">Password Configured Successfully!</div>
-        <p class="text-xs text-gray-400 font-bold leading-relaxed px-4">
-          Your credentials have been securely stored. You will be redirected to the sign-in portal. Please wait for an administrator's approval notification before accessing the dashboard!
+        <div class="text-base font-black text-[#13284c]">Password Configured Successfully!</div>
+        <p class="text-xs text-[#666666] font-medium leading-relaxed px-2">
+          Your credentials have been securely stored. You will be redirected to the sign-in portal. Please wait for an administrator's approval notification before accessing the dashboard.
         </p>
       </div>
     </div>

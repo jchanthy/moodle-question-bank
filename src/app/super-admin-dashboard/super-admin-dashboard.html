@@ -1,15 +1,18 @@
 <div class="super-admin-container flex flex-col min-h-screen pb-12">
-  <p-toast></ p-toast>
+  <p-toast></p-toast>
+  <div class="idg-brand-strip w-full"></div>
 
-  <!-- Glass Header -->
+  <!-- Brand Header -->
   <header class="glass-header shadow-sm border-b px-8 py-4 flex items-center justify-between">
-    <div class="flex items-center gap-3">
-      <div class="w-10 h-10 bg-gradient-to-tr from-blue-600 to-indigo-700 text-white flex items-center justify-center font-black rounded-xl shadow-lg shadow-blue-300/30">
-        SA
+    <div class="flex items-center gap-4">
+      <div class="pr-4 border-r border-slate-200 shrink-0">
+        <a routerLink="/super-admin" (click)="currentView.set('users')" title="Go to Home" class="inline-block hover:opacity-85 transition cursor-pointer">
+          <img src="images/cadt-idg-logo.png" alt="CADT - Institute of Digital Governance" class="h-10 w-auto object-contain select-none" />
+        </a>
       </div>
       <div>
-        <h1 class="text-lg font-black text-gray-900 tracking-wide uppercase">Super Admin Portal</h1>
-        <p class="text-[10px] text-gray-400 font-bold tracking-widest mt-0.5">Moodles Question Bank &bull; Enterprise User Management</p>
+        <h1 class="text-lg font-black text-brand-navy tracking-wide uppercase">Super Admin Portal</h1>
+        <p class="text-[10px] text-slate-500 font-bold tracking-widest mt-0.5">CADT IDG Question Bank &bull; Enterprise User Management</p>
       </div>
     </div>
     <div class="flex items-center gap-4">

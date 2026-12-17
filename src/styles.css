@@ -60,14 +60,52 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Custom Global Font & Typography */
+/* Custom Global Font & Official CADT IDG Brand Tokens */
 :root {
   --app-font-family: 'Niradei', 'CustomFont', 'Kantumruy Pro', 'Segoe UI Symbol', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Sans Symbols', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
+  /* Official CADT Brand Identity Guidelines (Institute of Digital Governance) */
+  --idg-primary: #3db5e6;        /* Pantone 298 C — Main IDG Color */
+  --idg-primary-hover: #2696cc;
+  --idg-primary-tint: #eef9fe;
+  --cadt-navy: #13284c;          /* Pantone 2767 C — Core CADT Navy */
+  --cadt-navy-dark: #0c1b36;
+  --cadt-green: #76bd22;         /* Pantone 368 C — Approved / Success */
+  --cadt-orange: #f98e2b;        /* Pantone 715 C — Changes / Attention */
+  --cadt-yellow: #ffc600;        /* Pantone 7548 C — Pending / Warning */
+  --cadt-red: #ff4539;           /* Pantone Warm Red C — Danger / Reject */
+  --cadt-purple: #b981d1;        /* Pantone 528 C — QA / Bloom */
+  --cadt-pink: #fa7fb6;          /* Pantone 211 C */
+  --cadt-brown: #c78c67;         /* Pantone 7515 C */
+  --cadt-grey-50: #f8fafb;
+  --cadt-grey-100: #f2f2f2;
+  --cadt-grey-200: #e6e6e6;
+  --cadt-grey-300: #cccccc;
+  --cadt-grey-500: #808080;
+  --cadt-grey-700: #4d4d4d;
+}
+
+/* Signature CADT 45-degree chamfered corner utility (Brand Identity Guidelines) */
+.cadt-chamfer-tr {
+  clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 0 100%);
+}
+
+.cadt-chamfer-sm {
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+}
+
+/* Official IDG Brand Accent Strip (30% IDG Cyan + CADT Navy) */
+.idg-brand-strip {
+  height: 4px;
+  background: linear-gradient(90deg, var(--idg-primary) 0%, var(--idg-primary) 65%, var(--cadt-navy) 65%, var(--cadt-navy) 100%);
 }
 
 body, html {
   margin: 0;
   font-family: var(--app-font-family) !important;
+  color: var(--cadt-navy);
+  background-color: var(--cadt-grey-100);
+  line-height: 1.4; /* CADT Brand Guideline: 140% leading for Khmer + English */
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }

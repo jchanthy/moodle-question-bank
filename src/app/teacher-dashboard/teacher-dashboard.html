@@ -1,43 +1,54 @@
 <!-- Toast Notification -->
 <p-toast position="top-center"></p-toast>
 
-<div class="min-h-screen bg-slate-100 p-6 md:p-12">
-  <div class="max-w-7xl mx-auto">
-    
-    <!-- Header Area -->
-    <div class="flex flex-col md:flex-row md:items-center justify-between mb-10 gap-4">
-      <div>
-        <h1 class="text-3xl font-extrabold text-brand-dark tracking-tight">Teacher Workspace</h1>
-        <p class="text-gray-500 mt-1">Manage your question bank and track review status.</p>
+<div class="min-h-screen bg-[#f2f2f2]">
+  <!-- Official CADT IDG Top Brand Strip -->
+  <div class="idg-brand-strip w-full sticky top-0 z-50"></div>
+
+  <!-- Full-Width Sticky Top Navbar (Auto-hides on scroll down, shows on scroll up) -->
+  <header class="bg-white border-b border-[#e6e6e6] sticky top-[4px] z-40 shadow-sm transition-transform duration-200 ease-out"
+          [ngClass]="isNavbarHidden() ? '-translate-y-full pointer-events-none' : 'translate-y-0'">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3.5 min-w-0">
+        <div class="pr-3.5 border-r border-[#e6e6e6] shrink-0">
+          <a routerLink="/teacher" title="Go to Home" class="inline-flex items-center hover:opacity-85 transition cursor-pointer">
+            <img src="images/cadt-idg-logo.png" alt="CADT - Institute of Digital Governance" class="h-8 sm:h-9 w-auto object-contain select-none" />
+          </a>
+        </div>
+        <div class="min-w-0 hidden sm:block">
+          <h1 class="text-sm sm:text-base font-black text-[#13284c] tracking-tight leading-tight truncate">Teacher Workspace</h1>
+          <p class="text-[11px] font-bold text-[#3db5e6] truncate">Question Bank &amp; Review Portal</p>
+        </div>
       </div>
-      <div class="flex items-center gap-3">
+
+      <div class="flex items-center justify-end gap-2.5 shrink-0">
         <a routerLink="/teacher/guide" 
-           class="h-10 px-4 flex items-center justify-center gap-2.5 text-blue-600 hover:bg-blue-50 transition-all border border-blue-100 bg-blue-50/30 rounded-none group"
-           title="Help & Guides">
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 transition-transform group-hover:scale-110" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+           class="h-10 px-3.5 flex items-center justify-center gap-2 text-[#13284c] hover:text-white bg-[#eef9fe] hover:bg-[#3db5e6] transition-colors border border-[#b9e5fb] hover:border-[#3db5e6] rounded-none group cursor-pointer"
+           title="Question Type Guide &amp; Quality Standards">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-[#3db5e6] group-hover:text-white transition-colors shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
-          <span class="text-[10px] font-black uppercase tracking-[0.1em]">Question Type Guide</span>
+          <span class="text-[11px] font-black uppercase tracking-wider hidden lg:inline">Type Guide</span>
         </a>
 
         <!-- User Profile -->
-        <div class="hidden md:flex items-center gap-3 pr-4 border-r border-gray-200">
+        <div class="hidden md:flex items-center gap-3 pl-2 pr-3 border-r border-[#e6e6e6]">
           <a routerLink="/teacher/profile" class="text-right hover:opacity-80 transition cursor-pointer">
             <div class="flex items-center justify-end gap-2">
-              <span class="text-sm font-black text-brand-dark">{{ supabaseService.currentUserName }}</span>
+              <span class="text-xs font-black text-[#13284c]">{{ supabaseService.currentUserName }}</span>
               <span *ngIf="supabaseService.currentUserRole()" 
-                    [class]="supabaseService.currentUserRole() === 'admin' ? 'bg-blue-100 text-blue-700' : 
-                             supabaseService.currentUserRole() === 'assistant_teacher' ? 'bg-amber-100 text-amber-700' : 
-                             'bg-indigo-100 text-indigo-700'"
-                    class="px-2 py-0.5 text-[9px] font-black uppercase tracking-widest rounded-full">
+                    [class]="supabaseService.currentUserRole() === 'admin' ? 'bg-[#13284c] text-white' : 
+                             supabaseService.currentUserRole() === 'assistant_teacher' ? 'bg-[#fff3c4] text-[#7a5505]' : 
+                             'bg-[#eef9fe] text-[#1c75a6] border border-[#b9e5fb]'"
+                    class="px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest">
                 {{ supabaseService.currentUserRole() === 'admin' ? 'System Admin' : 
                    supabaseService.currentUserRole() === 'assistant_teacher' ? 'Assistant Teacher' : 
                    'Teacher' }}
               </span>
             </div>
-            <p class="text-[10px] text-gray-500 font-bold leading-none">{{ supabaseService.currentUser()?.email }}</p>
+            <p class="text-[10px] text-[#808080] font-bold leading-none mt-1">{{ supabaseService.currentUser()?.email }}</p>
           </a>
-          <a routerLink="/teacher/profile" class="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center text-gray-700 font-black hover:bg-blue-50 transition cursor-pointer overflow-hidden relative border border-gray-100 z-0">
+          <a routerLink="/teacher/profile" class="w-9 h-9 rounded-full bg-[#eef9fe] flex items-center justify-center text-[#13284c] text-xs font-black hover:ring-2 hover:ring-[#3db5e6] transition cursor-pointer overflow-hidden relative border border-[#b9e5fb] z-0">
             <img *ngIf="supabaseService.currentUserProfile()?.avatar_url" 
                  [src]="supabaseService.currentUserProfile()?.avatar_url"
                  [style.object-position]="supabaseService.currentUserProfile()?.avatar_pos_x + '% ' + supabaseService.currentUserProfile()?.avatar_pos_y + '%'"
@@ -51,7 +62,7 @@
 
         <!-- Notifications -->
         <div class="relative" #notificationContainer>
-          <button (click)="showNotifications.set(!showNotifications())" class="text-gray-400 hover:text-blue-600 transition p-2 relative" title="Notifications">
+          <button (click)="showNotifications.set(!showNotifications())" class="h-10 w-10 flex items-center justify-center bg-[#f8fafb] border border-[#e6e6e6] text-[#13284c] hover:border-[#3db5e6] hover:text-[#3db5e6] transition relative cursor-pointer" title="Notifications">
             <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
             </svg>
@@ -117,56 +128,54 @@
         </div>
 
 
-        <button (click)="signOut()" class="text-gray-400 hover:text-red-600 transition p-2" title="Sign Out">
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <button (click)="signOut()" class="h-10 w-10 flex items-center justify-center bg-[#f8fafb] border border-[#e6e6e6] text-[#666666] hover:border-[#ff4539] hover:bg-[#fff2f1] hover:text-[#ff4539] transition cursor-pointer" title="Sign Out">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M10 3H3v18h7M16 17l5-5-5-5M21 12H9" />
           </svg>
         </button>
       </div>
     </div>
+  </header>
 
-    <div class="flex gap-2 mb-8 bg-gray-100 p-1.5 rounded-none w-fit border border-gray-200 shadow-sm">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-0 sm:pt-8">
+
+    <!-- Primary Workspace Tabs -->
+    <div class="flex flex-wrap gap-1 mb-6 bg-white border border-[#e6e6e6] shadow-sm px-2">
       <button (click)="currentView.set('my'); currentPage.set(1); filterStatus.set('')"
-              [class.bg-white]="currentView() === 'my'"
-              [class.shadow-sm]="currentView() === 'my'"
-              [class.text-blue-600]="currentView() === 'my'"
-              [class.font-bold]="currentView() === 'my'"
-              class="px-6 h-10 text-xs font-black uppercase tracking-widest transition-all hover:text-blue-600 flex items-center gap-2">
+              [ngClass]="currentView() === 'my' ? 'text-[#13284c] border-[#3db5e6] bg-[#eef9fe]/60' : 'text-[#666666] border-transparent hover:text-[#13284c] hover:bg-[#f8fafb]'"
+              class="px-5 h-12 text-xs font-black uppercase tracking-wider transition-all border-b-[3px] flex items-center gap-2 cursor-pointer">
         My Questions
-        <span class="bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded-full text-[9px]" *ngIf="myQuestionsCount() >= 0">
+        <span class="px-2 py-0.5 rounded-full text-[10px] font-black"
+              [ngClass]="currentView() === 'my' ? 'bg-[#3db5e6] text-white' : 'bg-[#f2f2f2] text-[#4d4d4d]'"
+              *ngIf="myQuestionsCount() >= 0">
           {{ myQuestionsCount() }}
         </span>
       </button>
       <button *ngIf="supabaseService.currentUserRole() !== 'assistant_teacher'"
               (click)="currentView.set('assigned'); currentPage.set(1); selectedCategoryId.set(null); filterStatus.set('')"
-              [class.bg-white]="currentView() === 'assigned'"
-              [class.shadow-sm]="currentView() === 'assigned'"
-              [class.text-indigo-600]="currentView() === 'assigned'"
-              [class.font-bold]="currentView() === 'assigned'"
-              class="px-6 h-10 text-xs font-black uppercase tracking-widest transition-all hover:text-indigo-600 flex items-center gap-2">
+              [ngClass]="currentView() === 'assigned' ? 'text-[#13284c] border-[#3db5e6] bg-[#eef9fe]/60' : 'text-[#666666] border-transparent hover:text-[#13284c] hover:bg-[#f8fafb]'"
+              class="px-5 h-12 text-xs font-black uppercase tracking-wider transition-all border-b-[3px] flex items-center gap-2 cursor-pointer">
         Assigned for Review
-        <span class="bg-indigo-600 text-white px-1.5 py-0.5 rounded-full text-[9px]" *ngIf="pendingAssignmentsCount() >= 0">
+        <span class="px-2 py-0.5 rounded-full text-[10px] font-black"
+              [ngClass]="pendingAssignmentsCount() > 0 ? 'bg-[#13284c] text-white' : 'bg-[#f2f2f2] text-[#4d4d4d]'"
+              *ngIf="pendingAssignmentsCount() >= 0">
           {{ pendingAssignmentsCount() }}
         </span>
       </button>
       <button *ngIf="supabaseService.currentUserRole() === 'teacher'"
               (click)="currentView.set('assistant_submissions'); currentPage.set(1); selectedCategoryId.set(null); filterStatus.set('')"
-              [class.bg-white]="currentView() === 'assistant_submissions'"
-              [class.shadow-sm]="currentView() === 'assistant_submissions'"
-              [class.text-amber-600]="currentView() === 'assistant_submissions'"
-              [class.font-bold]="currentView() === 'assistant_submissions'"
-              class="px-6 h-10 text-xs font-black uppercase tracking-widest transition-all hover:text-amber-600 flex items-center gap-2">
+              [ngClass]="currentView() === 'assistant_submissions' ? 'text-[#13284c] border-[#f98e2b] bg-[#fff6ec]' : 'text-[#666666] border-transparent hover:text-[#13284c] hover:bg-[#f8fafb]'"
+              class="px-5 h-12 text-xs font-black uppercase tracking-wider transition-all border-b-[3px] flex items-center gap-2 cursor-pointer">
         Assistant Submissions
-        <span class="bg-amber-600 text-white px-1.5 py-0.5 rounded-full text-[9px]" *ngIf="pendingAssistantSubmissionsCount() >= 0">
+        <span class="px-2 py-0.5 rounded-full text-[10px] font-black"
+              [ngClass]="pendingAssistantSubmissionsCount() > 0 ? 'bg-[#f98e2b] text-white' : 'bg-[#f2f2f2] text-[#4d4d4d]'"
+              *ngIf="pendingAssistantSubmissionsCount() >= 0">
           {{ pendingAssistantSubmissionsCount() }}
         </span>
       </button>
       <button (click)="currentView.set('archive'); currentPage.set(1)"
-              [class.bg-white]="currentView() === 'archive'"
-              [class.shadow-sm]="currentView() === 'archive'"
-              [class.text-gray-600]="currentView() === 'archive'"
-              [class.font-bold]="currentView() === 'archive'"
-              class="px-6 h-10 text-xs font-black uppercase tracking-widest transition-all hover:text-gray-600 flex items-center gap-2">
+              [ngClass]="currentView() === 'archive' ? 'text-[#13284c] border-[#13284c] bg-[#f2f2f2]/80' : 'text-[#666666] border-transparent hover:text-[#13284c] hover:bg-[#f8fafb]'"
+              class="px-5 h-12 text-xs font-black uppercase tracking-wider transition-all border-b-[3px] flex items-center gap-2 cursor-pointer">
         Archive
       </button>
     </div>
@@ -334,208 +343,305 @@
 
     <!-- Header Actions removed (duplicate button) -->
 
-    <!-- Category Management -->
-    <div class="mb-6">
-      <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
-        <div class="flex items-center gap-3">
-          <button (click)="showCategoryPanel.set(!showCategoryPanel())" 
-                  class="flex items-center gap-2 text-sm font-bold text-gray-600 hover:text-blue-600 transition-colors cursor-pointer">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
-            </svg>
-            Categories
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3 transition-transform" 
-                 [class.rotate-180]="showCategoryPanel()" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M19 9l-7 7-7-7" />
-            </svg>
-          </button>
+    <!-- Category Filter & Quick Actions Bar -->
+    <div class="mb-6 bg-white border border-[#e6e6e6] p-4 shadow-sm">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <!-- Left: Searchable Category Selector + Hide Empty + Manage Modal -->
+        <div class="flex flex-wrap items-center gap-2.5 flex-1 min-w-0">
+          <!-- Searchable Hierarchical Category Dropdown -->
+          <div class="w-full sm:w-72 md:w-80">
+            <p-select
+              [ngModel]="selectedCategoryId()"
+              (ngModelChange)="selectCategory($event)"
+              [options]="categoryFilterOptions()"
+              optionLabel="label"
+              optionValue="id"
+              [filter]="true"
+              filterBy="searchLabel"
+              filterPlaceholder="Search category..."
+              placeholder="All Categories"
+              appendTo="body"
+              styleClass="w-full h-10 border border-[#cccccc] bg-[#f8fafb] rounded-none text-xs font-bold text-[#13284c] flex items-center">
+              <ng-template pTemplate="selectedItem" let-selected>
+                <div class="flex items-center justify-between gap-2 w-full pr-1" *ngIf="selected">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 text-[#3db5e6] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+                    </svg>
+                    <span class="truncate font-black text-[#13284c]">{{ selected.label }}</span>
+                    <span *ngIf="selected.isGlobal" class="px-2 py-0.5 rounded-full bg-[#13284c] text-white text-[9px] font-black uppercase tracking-wider shrink-0">Global</span>
+                  </div>
+                  <span class="px-2 py-0.5 rounded-full bg-[#3db5e6] text-white text-[10px] font-black shrink-0">{{ selected.count }}</span>
+                </div>
+              </ng-template>
+              <ng-template pTemplate="item" let-opt>
+                <div class="flex items-center justify-between gap-2 w-full py-0.5" [style.padding-left.px]="opt.depth * 14">
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <span *ngIf="opt.depth > 0" class="text-[#999999] font-mono text-xs">↳</span>
+                    <span class="truncate text-xs" [ngClass]="opt.id === null ? 'font-black text-[#13284c]' : 'font-bold text-[#13284c]'">
+                      {{ opt.label }}
+                    </span>
+                    <span *ngIf="opt.isGlobal" class="px-2 py-0.5 rounded-full bg-[#13284c] text-white text-[9px] font-black uppercase tracking-wider shrink-0">Global</span>
+                  </div>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-black shrink-0"
+                        [ngClass]="opt.count > 0 ? 'bg-[#eef9fe] text-[#1c75a6]' : 'bg-[#f2f2f2] text-[#808080]'">
+                    {{ opt.count }}
+                  </span>
+                </div>
+              </ng-template>
+            </p-select>
+          </div>
 
           <!-- Toggle Hide Empty Categories Button -->
           <button type="button"
                   (click)="toggleHideEmptyCategories()"
-                  [class.bg-blue-50]="hideEmptyCategories()"
-                  [class.text-blue-700]="hideEmptyCategories()"
-                  [class.border-blue-300]="hideEmptyCategories()"
-                  [class.bg-white]="!hideEmptyCategories()"
-                  [class.text-gray-600]="!hideEmptyCategories()"
-                  [class.border-gray-200]="!hideEmptyCategories()"
-                  class="text-xs font-bold border px-3 py-1.5 rounded-xl transition-all flex items-center gap-1.5 hover:border-gray-300 shadow-2xs cursor-pointer select-none"
+                  [ngClass]="hideEmptyCategories() ? 'bg-[#eef9fe] text-[#13284c] border-[#3db5e6]' : 'bg-white text-[#666666] border-[#e6e6e6] hover:border-[#cccccc]'"
+                  class="h-10 text-xs font-bold border px-3 transition-all flex items-center gap-1.5 cursor-pointer select-none shrink-0"
                   [title]="hideEmptyCategories() ? 'Click to show all categories' : 'Click to hide categories with 0 questions'">
             <span class="text-xs">{{ hideEmptyCategories() ? '👁️' : '👁️‍🗨️' }}</span>
             <span>{{ hideEmptyCategories() ? 'Active Only' : 'Hide Empty' }}</span>
             <span *ngIf="emptyCategoryCount() > 0" 
-                  class="text-[10px] px-1.5 py-0.2 rounded-full font-extrabold leading-tight"
-                  [class.bg-blue-200]="hideEmptyCategories()"
-                  [class.text-blue-800]="hideEmptyCategories()"
-                  [class.bg-gray-100]="!hideEmptyCategories()"
-                  [class.text-gray-500]="!hideEmptyCategories()">
-              {{ emptyCategoryCount() }} empty
+                  class="text-[10px] px-2 py-0.5 rounded-full font-extrabold leading-tight"
+                  [ngClass]="hideEmptyCategories() ? 'bg-[#3db5e6] text-white' : 'bg-[#f2f2f2] text-[#666666]'">
+              {{ emptyCategoryCount() }}
             </span>
+          </button>
+
+          <!-- Manage Categories Modal Trigger -->
+          <button type="button"
+                  (click)="showCategoryPanel.set(true)" 
+                  class="h-10 px-3.5 bg-[#f8fafb] hover:bg-[#eef9fe] border border-[#e6e6e6] hover:border-[#3db5e6] text-[#13284c] flex items-center gap-2 text-xs font-black uppercase tracking-wider transition-colors cursor-pointer shrink-0">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-[#3db5e6]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+            </svg>
+            <span>Manage</span>
           </button>
         </div>
 
-        <div class="flex items-center gap-3">
-          <button *ngIf="selectedCategoryId()" (click)="selectCategory(null)" 
-                  class="text-xs font-bold text-blue-600 hover:underline px-2 transition-all cursor-pointer">
-            Show All
-          </button>
-          
+        <!-- Right: Primary Question Actions -->
+        <div class="flex flex-wrap items-center gap-2.5 shrink-0">
           <!-- Import Questions Button -->
           <button (click)="showImportModal.set(true); resetImport()" 
-                  class="flex items-center gap-2 border border-gray-200 text-gray-600 px-4 py-2 rounded-none font-bold text-sm hover:bg-gray-50 transition h-[42px] min-w-[140px] justify-center cursor-pointer">
+                  class="h-10 px-4 flex items-center gap-2 border border-[#13284c] bg-white text-[#13284c] hover:bg-[#13284c] hover:text-white font-black text-xs uppercase tracking-wider transition-colors justify-center cursor-pointer">
             <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M4 16v1a2 2 0 002 2h12a2 2 0 002-2v-1M12 12V4m0 0L8 8m4-4l4 4" />
             </svg>
-            Import Questions
+            <span>Import</span>
           </button>
 
-          <p-button label="Add New Question" icon="pi pi-plus" [routerLink]="['/teacher/new-question']" 
-                    [queryParams]="{ category_id: selectedCategoryId() }"
-                    styleClass="p-button-primary rounded-none shadow-lg shadow-blue-100 h-[42px] font-bold text-sm" />
+          <a [routerLink]="['/teacher/new-question']" 
+             [queryParams]="{ category_id: selectedCategoryId() }"
+             class="h-10 px-4 bg-[#3db5e6] hover:bg-[#2696cc] text-white font-black text-xs uppercase tracking-wider transition-colors flex items-center gap-2 cursor-pointer">
+            <i class="pi pi-plus text-xs"></i>
+            <span>Add New Question</span>
+          </a>
         </div>
-
       </div>
 
-      <!-- Category Filter Pills (always visible) -->
-      <div class="flex flex-wrap items-center gap-2 mb-4" *ngIf="categories().length > 0">
-        <button (click)="selectCategory(null)"
-                [class.bg-blue-600]="!selectedCategoryId()"
-                [class.text-white]="!selectedCategoryId()"
-                [class.bg-gray-100]="selectedCategoryId()"
-                [class.text-gray-600]="selectedCategoryId()"
-                class="px-4 py-2 rounded-none text-sm font-bold transition-all hover:shadow-md flex items-center gap-2 cursor-pointer">
-          <span>All</span>
-          <span [class.bg-white/20]="!selectedCategoryId()"
-                [class.text-white]="!selectedCategoryId()"
-                [class.bg-gray-200]="selectedCategoryId()"
-                [class.text-gray-700]="selectedCategoryId()"
-                class="text-xs px-2 py-0.5 rounded-full font-bold">
-            {{ myQuestionsCount() }}
-          </span>
-        </button>
-        <ng-container *ngFor="let cat of visibleCategories()">
-          <button (click)="selectCategory(cat.id)"
-                  [class.bg-blue-600]="selectedCategoryId() === cat.id"
-                  [class.text-white]="selectedCategoryId() === cat.id"
-                  [class.bg-gray-100]="selectedCategoryId() !== cat.id"
-                  [class.text-gray-700]="selectedCategoryId() !== cat.id"
-                  class="px-4 py-2 rounded-none text-sm font-bold transition-all hover:shadow-md flex items-center gap-2 cursor-pointer"
-                  [style.margin-left.px]="cat.depth * 12">
-            <span>{{ cat.depth > 0 ? '↳ ' : '' }}{{ cat.name }}</span>
-            <span [class.bg-white/25]="selectedCategoryId() === cat.id"
-                  [class.text-white]="selectedCategoryId() === cat.id"
-                  [class.bg-blue-100]="selectedCategoryId() !== cat.id && (myCategoryCounts().get(cat.id) || 0) > 0"
-                  [class.text-blue-700]="selectedCategoryId() !== cat.id && (myCategoryCounts().get(cat.id) || 0) > 0"
-                  [class.bg-gray-200/90]="selectedCategoryId() !== cat.id && (myCategoryCounts().get(cat.id) || 0) === 0"
-                  [class.text-gray-400]="selectedCategoryId() !== cat.id && (myCategoryCounts().get(cat.id) || 0) === 0"
-                  class="text-xs px-2 py-0.5 rounded-full font-bold">
-              {{ myCategoryCounts().get(cat.id) || 0 }}
-            </span>
+      <!-- Active Category Breadcrumb & Sub-Categories Strip (Only shown when a category is selected) -->
+      <div *ngIf="selectedCategoryId()" class="mt-3 pt-3 border-t border-[#f2f2f2] flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex flex-wrap items-center gap-1.5 text-xs">
+          <button type="button" (click)="selectCategory(null)"
+                  class="font-bold text-[#808080] hover:text-[#3db5e6] transition-colors cursor-pointer">
+            All Categories
           </button>
-        </ng-container>
-      </div>
+          <ng-container *ngFor="let crumb of selectedCategoryPath(); let last = last">
+            <span class="text-[#cccccc] font-bold">/</span>
+            <button type="button" (click)="selectCategory(crumb.id)"
+                    [ngClass]="last ? 'font-black text-[#13284c] bg-[#eef9fe] border border-[#b9e5fb] px-2 py-0.5' : 'font-bold text-[#666666] hover:text-[#3db5e6]'"
+                    class="transition-colors cursor-pointer">
+              {{ formatCategoryName(crumb.name) }}
+            </button>
+          </ng-container>
 
-      <!-- Expanded Category Panel -->
-      <div *ngIf="showCategoryPanel()" class="bg-white rounded-none border border-gray-200 shadow-sm p-6 mb-6">
-        <h3 class="text-sm font-extrabold text-gray-800 uppercase tracking-wider mb-4">Manage Categories</h3>
-
-        <!-- Category List -->
-        <div class="space-y-1 mb-6 max-h-60 overflow-y-auto">
-          <div *ngIf="categories().length === 0" class="text-sm text-gray-400 py-4 text-center">
-            No categories yet. Create one below.
-          </div>
-          <ng-container *ngFor="let cat of flatCategories()">
-            <div class="flex items-center justify-between px-3 py-2 rounded-none hover:bg-gray-50 group"
-                 [style.padding-left.px]="16 + cat.depth * 20">
-              <div class="flex items-center gap-2 flex-1 min-w-0">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-yellow-500 flex-shrink-0" fill="currentColor" viewBox="0 0 24 24">
-                  <path d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z" />
-                </svg>
-                
-                <!-- Inline edit input -->
-                <ng-container *ngIf="editingCategory()?.id === cat.id; else displayMode">
-                  <input type="text" 
-                         [ngModel]="editingCategory()!.name" 
-                         (ngModelChange)="updateEditingCategoryName($event)"
-                         class="px-2 py-0.5 border border-blue-300 bg-blue-50/50 text-sm font-medium text-gray-700 outline-none focus:ring-1 focus:ring-blue-500 flex-1 min-w-0"
-                         (keyup.enter)="saveCategoryName()"
-                         (keyup.escape)="cancelEditCategory()"
-                         [autofocus]="true">
-                  <button (click)="saveCategoryName()" 
-                          class="text-green-500 hover:text-green-700 transition-colors p-1"
-                          title="Save Changes">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M5 13l4 4L19 7" />
-                    </svg>
-                  </button>
-                  <button (click)="cancelEditCategory()" 
-                          class="text-gray-400 hover:text-gray-600 transition-colors p-1"
-                          title="Cancel">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                  </button>
-                </ng-container>
-                
-                <!-- Normal view mode -->
-                <ng-template #displayMode>
-                  <span class="text-sm font-medium text-gray-700 truncate">{{ cat.name }}</span>
-                </ng-template>
-              </div>
-              <div *ngIf="editingCategory()?.id !== cat.id" class="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                <button (click)="startEditCategory(cat)" 
-                        class="text-gray-400 hover:text-blue-600 transition-colors p-1"
-                        title="Edit Category Name">
-                  <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
-                  </svg>
-                </button>
-                <button (click)="initiateDeleteCategory(cat.id)" 
-                        class="text-red-400 hover:text-red-600 transition-colors p-1"
-                        title="Delete Category">
-                  <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                  </svg>
-                </button>
-              </div>
-            </div>
+          <!-- Direct Sub-Categories of Selected Parent -->
+          <ng-container *ngIf="selectedCategoryChildren().length > 0">
+            <span class="text-[#cccccc] mx-1">|</span>
+            <span class="text-[10px] font-black uppercase tracking-wider text-[#808080]">Sub:</span>
+            <button *ngFor="let sub of selectedCategoryChildren()" type="button"
+                    (click)="selectCategory(sub.id)"
+                    class="px-2.5 py-1 bg-[#f8fafb] hover:bg-[#eef9fe] border border-[#e6e6e6] hover:border-[#3db5e6] text-xs font-bold text-[#13284c] transition-colors flex items-center gap-1.5 cursor-pointer">
+              <span>{{ formatCategoryName(sub.name) }}</span>
+              <span class="text-[10px] font-black text-[#1c75a6] bg-[#eef9fe] px-1.5 py-0.5 rounded-full">{{ activeViewCategoryCounts().get(sub.id) || 0 }}</span>
+            </button>
           </ng-container>
         </div>
 
-        <!-- Add Category Form -->
-        <div class="border-t border-gray-100 pt-4">
-          <div class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">Add New Category</div>
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <input [(ngModel)]="newCategoryName" 
-                   placeholder="Category name"
-                   class="px-3 py-2 border border-gray-200 rounded-none text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none">
-            <select [(ngModel)]="newCategoryParent"
-                    class="px-3 py-2 border border-gray-200 rounded-none text-sm text-gray-600 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none">
-              <option [ngValue]="null">Top Level (No Parent)</option>
-              <option *ngFor="let cat of flatCategories()" [ngValue]="cat.id">
-                {{ '—'.repeat(cat.depth) }} {{ cat.name }}
-              </option>
-            </select>
-            <p-button label="Add Category" 
-                      (onClick)="addCategory()" 
-                      [disabled]="!newCategoryName.trim()"
-                      styleClass="w-full">
-            </p-button>
+        <button type="button" (click)="selectCategory(null)"
+                class="text-[11px] font-black uppercase tracking-wider text-[#ff4539] hover:text-[#c22015] transition-colors cursor-pointer shrink-0">
+          ✕ Clear Filter
+        </button>
+      </div>
+
+      <!-- Manage Categories Modal Dialog -->
+      <p-dialog [visible]="showCategoryPanel()"
+                (visibleChange)="showCategoryPanel.set($event)"
+                [modal]="true"
+                [dismissableMask]="true"
+                [draggable]="false"
+                [resizable]="false"
+                [style]="{ width: '58rem' }"
+                [breakpoints]="{ '1199px': '85vw', '640px': '95vw' }">
+        <ng-template pTemplate="header">
+          <div class="flex items-center gap-2.5">
+            <span class="w-2.5 h-2.5 bg-[#3db5e6] shrink-0"></span>
+            <div>
+              <h3 class="text-base font-black text-[#13284c] uppercase tracking-wider leading-tight">Manage Categories</h3>
+              <p class="text-[11px] text-[#808080] font-medium mt-0.5">Click a category on the left to add a sub-category, or create a top-level category on the right.</p>
+            </div>
           </div>
-          <div class="mt-2 flex flex-col md:flex-row gap-3">
-            <input [(ngModel)]="newCategoryDescription" 
-                   placeholder="Optional description"
-                   class="flex-1 px-3 py-2 border border-gray-200 rounded-none text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none">
-            
-            <label *ngIf="supabaseService.currentUserRole() === 'admin'" 
-                   class="flex items-center gap-2 px-3 py-2 bg-blue-50 border border-blue-100 cursor-pointer group hover:bg-blue-100 transition-colors">
-              <input type="checkbox" [(ngModel)]="newCategoryIsGlobal" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
-              <span class="text-xs font-bold text-blue-700">Make Global</span>
-              <span class="text-[9px] text-blue-400 font-normal hidden md:inline">(Visible to all teachers)</span>
+        </ng-template>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start py-1">
+          <!-- Left: Existing Category Tree (Click to choose Parent, or Edit / Set Global / Delete inline) -->
+          <div class="lg:col-span-7 bg-white border border-[#e6e6e6]">
+            <div class="px-3.5 py-2.5 bg-[#f2f2f2] border-b border-[#e6e6e6] flex items-center justify-between gap-2">
+              <span class="text-[10px] font-black text-[#13284c] uppercase tracking-wider">Existing Categories ({{ flatCategories().length }})</span>
+              <div class="flex items-center gap-2">
+                <span class="text-[10px] text-[#808080] font-bold hidden sm:inline">Click a row to set parent</span>
+                <button *ngIf="newCategoryParent" type="button" (click)="newCategoryParent = null"
+                        class="text-[10px] font-black uppercase tracking-wider text-[#3db5e6] hover:text-[#13284c] cursor-pointer">
+                  Reset to Top Level
+                </button>
+              </div>
+            </div>
+            <div class="divide-y divide-[#f2f2f2] max-h-[360px] overflow-y-auto">
+              <div *ngIf="categories().length === 0" class="text-xs font-bold text-[#808080] py-8 text-center">
+                No categories yet. Create one on the right.
+              </div>
+              <ng-container *ngFor="let cat of flatCategories()">
+                <div (click)="editingCategory()?.id !== cat.id && selectParentCategoryForNew(cat.id)"
+                     [ngClass]="newCategoryParent === cat.id ? 'bg-[#eef9fe] border-l-4 border-l-[#3db5e6]' : 'hover:bg-[#eef9fe]/50 border-l-4 border-l-transparent'"
+                     class="flex items-center justify-between px-3 py-2.5 transition-colors cursor-pointer"
+                     [style.padding-left.px]="12 + cat.depth * 20"
+                     title="Click to select as Parent Category for a new sub-category">
+                  <div class="flex items-center gap-2 flex-1 min-w-0">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 text-[#ffc600] flex-shrink-0" fill="currentColor" viewBox="0 0 24 24">
+                      <path d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z" />
+                    </svg>
+
+                    <!-- Inline edit input -->
+                    <ng-container *ngIf="editingCategory()?.id === cat.id; else displayMode">
+                      <input type="text" 
+                             (click)="$event.stopPropagation()"
+                             [ngModel]="editingCategory()!.name" 
+                             (ngModelChange)="updateEditingCategoryName($event)"
+                             class="px-2 py-1 border border-[#3db5e6] bg-white text-xs font-bold text-[#13284c] outline-none focus:ring-2 focus:ring-[#3db5e6]/25 flex-1 min-w-0"
+                             (keyup.enter)="saveCategoryName()"
+                             (keyup.escape)="cancelEditCategory()"
+                             [autofocus]="true">
+                      <button (click)="$event.stopPropagation(); saveCategoryName()" 
+                              class="px-2 py-1 bg-[#76bd22] hover:bg-[#629f1b] text-white text-[10px] font-black uppercase tracking-wider transition-colors cursor-pointer"
+                              title="Save Changes">
+                        Save
+                      </button>
+                      <button (click)="$event.stopPropagation(); cancelEditCategory()" 
+                              class="px-2 py-1 bg-[#f2f2f2] hover:bg-[#e6e6e6] text-[#4d4d4d] text-[10px] font-black uppercase tracking-wider transition-colors cursor-pointer"
+                              title="Cancel">
+                        Cancel
+                      </button>
+                    </ng-container>
+
+                    <!-- Normal view mode -->
+                    <ng-template #displayMode>
+                      <span class="text-xs font-bold text-[#13284c] truncate">{{ formatCategoryName(cat.name) }}</span>
+                      <span *ngIf="cat.is_global" class="px-2 py-0.5 rounded-full bg-[#13284c] text-white text-[9px] font-black uppercase tracking-wider shrink-0">Global</span>
+                      <span class="text-[10px] font-bold text-[#808080] shrink-0">({{ activeViewCategoryCounts().get(cat.id) || 0 }})</span>
+                      <span *ngIf="newCategoryParent === cat.id" class="px-2 py-0.5 rounded-full bg-[#3db5e6] text-white text-[9px] font-black uppercase tracking-wider shrink-0">Selected Parent</span>
+                    </ng-template>
+                  </div>
+
+                  <div *ngIf="editingCategory()?.id !== cat.id && canManageCategory(cat)" class="flex items-center gap-1 shrink-0 ml-2">
+                    <button *ngIf="canSetGlobalCategory()"
+                            (click)="$event.stopPropagation(); toggleCategoryGlobal(cat)"
+                            [ngClass]="cat.is_global ? 'bg-[#13284c] text-white hover:bg-[#3db5e6]' : 'bg-[#f2f2f2] text-[#666666] hover:bg-[#eef9fe] hover:text-[#13284c]'"
+                            class="px-2.5 py-1 rounded-full text-[9px] font-black uppercase tracking-wider transition-colors cursor-pointer"
+                            [title]="cat.is_global ? 'Click to make Private' : 'Click to make Global (visible to all teachers)'">
+                      {{ cat.is_global ? 'Global ✓' : 'Set Global' }}
+                    </button>
+                    <button (click)="$event.stopPropagation(); startEditCategory(cat)" 
+                            class="text-[#666666] hover:text-[#3db5e6] hover:bg-[#eef9fe] transition-colors p-1 cursor-pointer"
+                            title="Rename Category">
+                      <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                      </svg>
+                    </button>
+                    <button (click)="$event.stopPropagation(); initiateDeleteCategory(cat.id)" 
+                            class="text-[#666666] hover:text-[#ff4539] hover:bg-[#fff2f1] transition-colors p-1 cursor-pointer"
+                            title="Delete Category">
+                      <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+              </ng-container>
+            </div>
+          </div>
+
+          <!-- Right: Create New Category Form -->
+          <div class="lg:col-span-5 bg-[#f8fafb] border border-[#e6e6e6] border-t-2 border-t-[#3db5e6] p-4 flex flex-col gap-3">
+            <div class="text-[11px] font-black text-[#13284c] uppercase tracking-wider pb-2 border-b border-[#e6e6e6]">
+              Create New Category
+            </div>
+
+            <div class="flex flex-col gap-1">
+              <label class="text-[10px] font-black text-[#666666] uppercase tracking-wider">Parent Category</label>
+              <select [(ngModel)]="newCategoryParent"
+                      class="w-full h-10 px-3 border border-[#cccccc] bg-white rounded-none text-xs font-bold text-[#13284c] focus:border-[#3db5e6] outline-none transition-colors">
+                <option [ngValue]="null">Top Level (No Parent)</option>
+                <option *ngFor="let cat of flatCategories()" [ngValue]="cat.id">
+                  {{ '—'.repeat(cat.depth) }} {{ formatCategoryName(cat.name) }}
+                </option>
+              </select>
+            </div>
+
+            <div class="flex flex-col gap-1">
+              <label class="text-[10px] font-black text-[#666666] uppercase tracking-wider">
+                {{ newCategoryParent ? 'Sub-Category Name' : 'Category Name' }} <span class="text-[#ff4539]">*</span>
+              </label>
+              <input [(ngModel)]="newCategoryName" 
+                     (keyup.enter)="addCategory()"
+                     [placeholder]="newCategoryParent ? 'Enter sub-category name...' : 'e.g. Digital Governance'"
+                     class="w-full h-10 px-3 border border-[#cccccc] bg-white rounded-none text-xs font-bold text-[#13284c] focus:border-[#3db5e6] outline-none transition-colors">
+            </div>
+
+            <div class="flex flex-col gap-1">
+              <label class="text-[10px] font-black text-[#666666] uppercase tracking-wider">Description</label>
+              <input [(ngModel)]="newCategoryDescription" 
+                     (keyup.enter)="addCategory()"
+                     placeholder="Optional description"
+                     class="w-full h-10 px-3 border border-[#cccccc] bg-white rounded-none text-xs text-[#13284c] focus:border-[#3db5e6] outline-none transition-colors">
+            </div>
+
+            <label *ngIf="canSetGlobalCategory()" 
+                   class="flex items-center gap-2 px-3 h-10 bg-[#eef9fe] border border-[#b9e5fb] cursor-pointer hover:bg-[#d8f0fd] transition-colors">
+              <input type="checkbox" [(ngModel)]="newCategoryIsGlobal" class="border-[#3db5e6] text-[#3db5e6] focus:ring-[#3db5e6]">
+              <span class="text-xs font-black text-[#13284c]">Make Global</span>
+              <span class="text-[10px] text-[#1c75a6] font-bold">(Visible to all teachers)</span>
             </label>
+
+            <div class="pt-2 border-t border-[#e6e6e6]">
+              <button type="button"
+                      (click)="addCategory()"
+                      [disabled]="!newCategoryName.trim()"
+                      class="w-full h-10 bg-[#3db5e6] hover:bg-[#2696cc] text-white text-xs font-black uppercase tracking-wider transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50">
+                <i class="pi pi-plus text-xs"></i>
+                <span>Add Category</span>
+              </button>
+            </div>
           </div>
         </div>
-      </div>
+
+        <ng-template pTemplate="footer">
+          <div class="flex justify-end w-full">
+            <button type="button" (click)="showCategoryPanel.set(false)"
+                    class="h-9 px-5 bg-[#13284c] hover:bg-[#0c1b36] text-white text-xs font-black uppercase tracking-wider transition-colors cursor-pointer">
+              Done
+            </button>
+          </div>
+        </ng-template>
+      </p-dialog>
     </div>
 
     <!-- Floating Bulk Actions Bar (Modern Fixed Bottom) -->
@@ -623,35 +729,52 @@
     </div>
 
     <!-- Advanced Filters -->
-    <div class="bg-white p-6 rounded-none shadow-sm border border-gray-200 mb-6">
-      <div class="flex items-center justify-between mb-4">
+    <div class="bg-white p-5 rounded-none shadow-sm border border-[#e6e6e6] mb-6">
+      <!-- Filter Header -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-3.5 mb-4 border-b border-[#f2f2f2]">
         <div class="flex items-center gap-2">
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-[#3db5e6]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
           </svg>
-          <h3 class="text-sm font-bold text-gray-700 uppercase tracking-wider">Search & Filters</h3>
+          <h3 class="text-xs font-black text-[#13284c] uppercase tracking-wider">Search &amp; Filters</h3>
         </div>
-        <button (click)="clearFilters()" 
-                class="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 transition-colors px-2 py-1 rounded hover:bg-blue-50">
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-          </svg>
-          Clear Filters
-        </button>
+        <div class="flex items-center gap-2">
+          <button type="button" (click)="showTypeHelp.set(!showTypeHelp())"
+                  [ngClass]="showTypeHelp() ? 'bg-[#eef9fe] border-[#3db5e6] text-[#13284c]' : 'bg-[#f8fafb] border-[#e6e6e6] text-[#1c75a6] hover:border-[#3db5e6]'"
+                  class="h-8 px-3 border text-[11px] font-black uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer">
+            <i class="pi text-xs" [class.pi-info-circle]="!showTypeHelp()" [class.pi-times]="showTypeHelp()"></i>
+            <span>{{ showTypeHelp() ? 'Close Guide' : 'Type Guide' }}</span>
+          </button>
+          <button type="button" (click)="clearFilters()" 
+                  class="h-8 px-3 border border-[#e6e6e6] bg-white hover:bg-[#fff2f1] hover:border-[#ff4539] hover:text-[#ff4539] text-[#666666] text-[11px] font-black uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+            <span>Clear Filters</span>
+          </button>
+        </div>
       </div>
+
+      <!-- Row 1: Keyword Search + Status + Question Type (Pixel-aligned h-10 inputs) -->
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <!-- Keyword Search -->
-        <div class="flex flex-col gap-1 lg:col-span-2">
-          <label class="text-[11px] font-black text-gray-500 uppercase tracking-widest">Keyword Search</label>
-          <input type="text" [ngModel]="filterKeyword()" (ngModelChange)="onKeywordChange($event)" 
-                 placeholder="Search by name, ID, text, feedback..." 
-                 class="w-full px-3 py-2 border border-gray-200 rounded-none text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+        <div class="flex flex-col gap-1.5 lg:col-span-2">
+          <label class="text-[10px] font-black text-[#666666] uppercase tracking-wider leading-none">Keyword Search</label>
+          <div class="relative">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-[#999999] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+            <input type="text" [ngModel]="filterKeyword()" (ngModelChange)="onKeywordChange($event)" 
+                   placeholder="Search by name, ID, text, feedback..." 
+                   class="w-full h-10 pl-9 pr-3 border border-[#cccccc] bg-[#f8fafb] focus:bg-white focus:border-[#3db5e6] rounded-none text-xs font-bold text-[#13284c] placeholder-[#999999] outline-none transition-colors">
+          </div>
         </div>
 
         <!-- Status -->
-        <div class="flex flex-col gap-1">
-          <label class="text-[11px] font-black text-gray-500 uppercase tracking-widest">Status</label>
-          <select [ngModel]="filterStatus()" (ngModelChange)="filterStatus.set($event); currentPage.set(1)" class="w-full px-3 py-2 border border-gray-200 rounded-none text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 outline-none">
+        <div class="flex flex-col gap-1.5">
+          <label class="text-[10px] font-black text-[#666666] uppercase tracking-wider leading-none">Status</label>
+          <select [ngModel]="filterStatus()" (ngModelChange)="filterStatus.set($event); currentPage.set(1)"
+                  class="w-full h-10 px-3 border border-[#cccccc] bg-[#f8fafb] focus:bg-white focus:border-[#3db5e6] rounded-none text-xs font-bold text-[#13284c] outline-none transition-colors">
             <option value="">All Statuses</option>
             <option value="draft">Draft</option>
             <option value="pending_review">Review</option>
@@ -660,195 +783,241 @@
           </select>
         </div>
 
-        <!-- Type -->
-        <div class="flex flex-col gap-1">
-          <div class="flex justify-between items-center">
-            <label class="text-[11px] font-black text-gray-500 uppercase tracking-widest">Question Type</label>
-            <button (click)="showTypeHelp.set(!showTypeHelp())" 
-                    class="text-[10px] font-bold text-blue-600 hover:text-blue-700 uppercase tracking-tighter flex items-center gap-1 transition-all">
-              <i class="pi" [class.pi-info-circle]="!showTypeHelp()" [class.pi-times]="showTypeHelp()"></i>
-              {{ showTypeHelp() ? 'Close Guide' : 'Question Type Guide' }}
-            </button>
-          </div>
-          <select [ngModel]="filterType()" (ngModelChange)="filterType.set($event); currentPage.set(1)" class="w-full px-3 py-2 border border-gray-200 rounded-none text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 outline-none">
+        <!-- Question Type -->
+        <div class="flex flex-col gap-1.5">
+          <label class="text-[10px] font-black text-[#666666] uppercase tracking-wider leading-none">Question Type</label>
+          <select [ngModel]="filterType()" (ngModelChange)="filterType.set($event); currentPage.set(1)"
+                  class="w-full h-10 px-3 border border-[#cccccc] bg-[#f8fafb] focus:bg-white focus:border-[#3db5e6] rounded-none text-xs font-bold text-[#13284c] outline-none transition-colors">
             <option value="">All Types</option>
             <option *ngFor="let type of availableQtypes()" [value]="type">
               {{ typeLabels[type]?.label || type }}
             </option>
           </select>
         </div>
+      </div>
 
-        <!-- Question Type Help Panel -->
-        <div *ngIf="showTypeHelp()" 
-             class="lg:col-span-4 mt-6 pt-6 border-t border-gray-100 animate-in fade-in slide-in-from-top-2 duration-300">
-          <h4 class="text-[11px] font-black text-blue-600 uppercase tracking-[0.2em] mb-4">Question Type Reference Guide</h4>
-          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div *ngFor="let type of typeLabels | keyvalue" 
-                 class="p-3 bg-gray-50 border border-gray-100 group hover:border-blue-200 hover:bg-blue-50 transition-all">
-              <div class="flex items-start gap-3">
-                <span class="text-xl shrink-0 group-hover:scale-125 transition-transform">{{ type.value.icon }}</span>
-                <div class="space-y-1">
-                  <p class="text-[11px] font-black text-gray-900 leading-none uppercase tracking-wider">{{ type.value.label }}</p>
-                  <p class="text-[10px] text-gray-500 leading-relaxed font-medium">{{ type.value.description }}</p>
-                </div>
+      <!-- Question Type Help Panel -->
+      <div *ngIf="showTypeHelp()" 
+           class="mt-4 pt-4 border-t border-[#e6e6e6] animate-in fade-in slide-in-from-top-2 duration-200">
+        <h4 class="text-[10px] font-black text-[#3db5e6] uppercase tracking-widest mb-3">Question Type Reference Guide</h4>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div *ngFor="let type of typeLabels | keyvalue" 
+               class="p-3 bg-[#f8fafb] border border-[#e6e6e6] group hover:border-[#3db5e6] hover:bg-[#eef9fe]/50 transition-all">
+            <div class="flex items-start gap-2.5">
+              <span class="text-lg shrink-0">{{ type.value.icon }}</span>
+              <div class="space-y-1">
+                <p class="text-[11px] font-black text-[#13284c] leading-none uppercase tracking-wider">{{ type.value.label }}</p>
+                <p class="text-[10px] text-[#666666] leading-relaxed font-medium">{{ type.value.description }}</p>
               </div>
             </div>
           </div>
         </div>
+      </div>
 
+      <!-- Row 2: Date Range + Sort By (Aligned h-10 row) -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
         <!-- Date From -->
-        <div class="flex flex-col gap-1">
-          <label class="text-[11px] font-black text-gray-500 uppercase tracking-widest">Modified After</label>
-          <input type="date" [ngModel]="filterDateFrom()" (ngModelChange)="filterDateFrom.set($event); currentPage.set(1)" class="w-full px-3 py-2 border border-gray-200 rounded-none text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 outline-none">
+        <div class="flex flex-col gap-1.5">
+          <label class="text-[10px] font-black text-[#666666] uppercase tracking-wider leading-none">Modified After</label>
+          <input type="date" [ngModel]="filterDateFrom()" (ngModelChange)="filterDateFrom.set($event); currentPage.set(1)"
+                 class="w-full h-10 px-3 border border-[#cccccc] bg-[#f8fafb] focus:bg-white focus:border-[#3db5e6] rounded-none text-xs font-bold text-[#13284c] outline-none transition-colors">
         </div>
 
         <!-- Date To -->
-        <div class="flex flex-col gap-1">
-          <label class="text-[11px] font-black text-gray-500 uppercase tracking-widest">Modified Before</label>
-          <input type="date" [ngModel]="filterDateTo()" (ngModelChange)="filterDateTo.set($event); currentPage.set(1)" class="w-full px-3 py-2 border border-gray-200 rounded-none text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 outline-none">
-        </div>
-
-        <!-- Show Hidden & Misspelled Filter -->
-        <div class="flex flex-col justify-end gap-2 pb-1 lg:col-span-1">
-          <label class="flex items-center gap-2 cursor-pointer group w-fit" (click)="$event.stopPropagation()">
-            <input type="checkbox" [checked]="filterMisspelledOnly()" (change)="toggleMisspelledFilter(); $event.stopPropagation()" class="rounded border-rose-300 text-rose-600 focus:ring-rose-500">
-            <span class="text-sm font-bold transition-colors flex items-center gap-1.5"
-                  [ngClass]="filterMisspelledOnly() ? 'text-rose-600' : 'text-gray-700 group-hover:text-rose-600'">
-              <span>⚠️ មានកំហុសអក្ខរាវិរុទ្ធ (Misspelled)</span>
-              <span *ngIf="misspelledQuestionsCount() > 0"
-                    class="px-1.5 py-0.5 text-[10px] font-black rounded-full bg-rose-100 text-rose-700 border border-rose-200">
-                {{ misspelledQuestionsCount() }}
-              </span>
-            </span>
-          </label>
-          <label class="flex items-center gap-2 cursor-pointer group w-fit" (click)="$event.stopPropagation()">
-            <input type="checkbox" [checked]="filterHidden()" (change)="toggleHiddenFilter(); $event.stopPropagation()" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
-            <span class="text-sm font-bold text-gray-600 group-hover:text-blue-600 transition-colors">Also show old questions</span>
-          </label>
+        <div class="flex flex-col gap-1.5">
+          <label class="text-[10px] font-black text-[#666666] uppercase tracking-wider leading-none">Modified Before</label>
+          <input type="date" [ngModel]="filterDateTo()" (ngModelChange)="filterDateTo.set($event); currentPage.set(1)"
+                 class="w-full h-10 px-3 border border-[#cccccc] bg-[#f8fafb] focus:bg-white focus:border-[#3db5e6] rounded-none text-xs font-bold text-[#13284c] outline-none transition-colors">
         </div>
 
         <!-- Sort By -->
-        <div class="flex flex-col gap-1">
-          <label class="text-[11px] font-black text-gray-500 uppercase tracking-widest">Sort By</label>
-          <div class="flex gap-1">
-            <select [ngModel]="sortField()" (ngModelChange)="sortField.set($event)" class="flex-1 px-3 py-2 border border-gray-200 rounded-none text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 outline-none">
+        <div class="flex flex-col gap-1.5">
+          <label class="text-[10px] font-black text-[#666666] uppercase tracking-wider leading-none">Sort By</label>
+          <div class="flex gap-1.5">
+            <select [ngModel]="sortField()" (ngModelChange)="sortField.set($event)"
+                    class="flex-1 h-10 px-3 border border-[#cccccc] bg-[#f8fafb] focus:bg-white focus:border-[#3db5e6] rounded-none text-xs font-bold text-[#13284c] outline-none transition-colors">
               <option value="updated_at">Latest Modified</option>
               <option value="created_at">Date Created</option>
               <option value="name">Question Name</option>
             </select>
-            <button (click)="sortOrder.set(sortOrder() === 'asc' ? 'desc' : 'asc')" 
-                    class="px-2 border border-gray-200 rounded-none bg-gray-50 hover:bg-gray-100 transition-colors"
+            <button type="button" (click)="sortOrder.set(sortOrder() === 'asc' ? 'desc' : 'asc')" 
+                    class="h-10 w-10 flex items-center justify-center border border-[#cccccc] bg-[#f8fafb] hover:bg-[#eef9fe] hover:border-[#3db5e6] text-[#13284c] transition-colors shrink-0 cursor-pointer"
                     [title]="sortOrder() === 'asc' ? 'Ascending' : 'Descending'">
-              <svg *ngIf="sortOrder() === 'desc'" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-gray-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <svg *ngIf="sortOrder() === 'desc'" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M3 4h13M3 8h9m-9 4h6m4 0l4-4m0 0l4 4m-4-4v12" />
               </svg>
-              <svg *ngIf="sortOrder() === 'asc'" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-gray-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <svg *ngIf="sortOrder() === 'asc'" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M3 4h13M3 8h9m-9 4h9m5-1l-4 4m0 0l-4-4m4 4V4" />
               </svg>
             </button>
           </div>
         </div>
       </div>
+
+      <!-- Row 3: Clean Quick-Filter Toggles Strip -->
+      <div class="mt-4 pt-3.5 border-t border-[#f2f2f2] flex flex-wrap items-center gap-3">
+        <button type="button"
+                (click)="toggleMisspelledFilter(); $event.stopPropagation()"
+                class="h-9 px-3.5 border flex items-center gap-2 cursor-pointer transition-colors select-none"
+                [ngClass]="filterMisspelledOnly() ? 'bg-[#fff2f1] border-[#ff4539] text-[#c22015]' : 'bg-[#f8fafb] border-[#e6e6e6] text-[#13284c] hover:border-[#ff4539]/60'">
+          <span class="w-4 h-4 border flex items-center justify-center text-[10px] font-black shrink-0"
+                [ngClass]="filterMisspelledOnly() ? 'bg-[#ff4539] border-[#ff4539] text-white' : 'bg-white border-[#cccccc]'">
+            {{ filterMisspelledOnly() ? '✓' : '' }}
+          </span>
+          <span class="text-xs font-bold flex items-center gap-1.5 whitespace-nowrap">
+            <span>⚠️ មានកំហុសអក្ខរាវិរុទ្ធ (Misspelled)</span>
+            <span *ngIf="misspelledQuestionsCount() > 0"
+                  class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#ff4539] text-white">
+              {{ misspelledQuestionsCount() }}
+            </span>
+          </span>
+        </button>
+
+        <button type="button"
+                (click)="toggleHiddenFilter(); $event.stopPropagation()"
+                class="h-9 px-3.5 border flex items-center gap-2 cursor-pointer transition-colors select-none"
+                [ngClass]="filterHidden() ? 'bg-[#eef9fe] border-[#3db5e6] text-[#13284c]' : 'bg-[#f8fafb] border-[#e6e6e6] text-[#4d4d4d] hover:border-[#3db5e6]'">
+          <span class="w-4 h-4 border flex items-center justify-center text-[10px] font-black shrink-0"
+                [ngClass]="filterHidden() ? 'bg-[#3db5e6] border-[#3db5e6] text-white' : 'bg-white border-[#cccccc]'">
+            {{ filterHidden() ? '✓' : '' }}
+          </span>
+          <span class="text-xs font-bold whitespace-nowrap">Also show old questions</span>
+        </button>
+      </div>
     </div>
 
-    <!-- Dashboard Question Stats Summary Row -->
-    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-8 gap-4 mb-6 animate-in fade-in duration-300" *ngIf="!loading()">
-      <!-- Total Questions -->
-      <div class="bg-slate-900 p-4 rounded-3xl border border-slate-800 text-white shadow-sm flex flex-col justify-between h-[92px] relative overflow-hidden group">
-        <div class="absolute left-0 top-0 bottom-0 w-1 bg-slate-400"></div>
-        <div class="flex items-center justify-between pl-1">
-          <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none">Total</span>
-          <span class="text-sm leading-none opacity-80 group-hover:scale-125 transition-transform">📁</span>
+    <!-- Dashboard Question Stats Summary Row (Interactive CADT IDG KPI Cards) -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-3 mb-6 animate-in fade-in duration-300" *ngIf="!loading()">
+      <!-- Total Questions (Click to clear status filter) -->
+      <button type="button"
+              (click)="filterStatus.set(''); currentPage.set(1)"
+              class="text-left bg-[#13284c] p-3.5 border border-[#13284c] border-t-[3px] border-t-[#3db5e6] text-white shadow-sm flex flex-col justify-between h-[84px] relative overflow-hidden group hover:bg-[#0c1b36] transition-all cursor-pointer cadt-chamfer-sm"
+              [ngClass]="{ 'ring-2 ring-[#3db5e6] ring-offset-1': !filterStatus() && currentView() === 'my' }">
+        <div class="flex items-center justify-between gap-1">
+          <span class="text-[10px] font-black text-[#88d4f8] uppercase tracking-wider leading-none truncate">Total</span>
+          <span class="w-1.5 h-1.5 bg-[#3db5e6] shrink-0"></span>
         </div>
-        <h4 class="text-2xl font-black leading-none pl-1 mb-1">{{ dashboardStats().total }}</h4>
-      </div>
+        <div class="flex items-baseline justify-between">
+          <span class="text-2xl font-black font-mono leading-none text-white">{{ dashboardStats().total }}</span>
+          <span class="text-[9px] font-bold text-white/50 uppercase">All</span>
+        </div>
+      </button>
 
       <!-- Draft -->
-      <div class="bg-white p-4 rounded-3xl border border-slate-100 shadow-sm flex flex-col justify-between h-[92px] relative overflow-hidden group hover:border-slate-200 transition-colors">
-        <div class="absolute left-0 top-0 bottom-0 w-1 bg-slate-300"></div>
-        <div class="flex items-center justify-between pl-1">
-          <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none">Draft</span>
-          <span class="w-2 h-2 rounded-full bg-slate-300"></span>
+      <button type="button"
+              (click)="filterStatus.set(filterStatus() === 'draft' ? '' : 'draft'); currentPage.set(1)"
+              class="text-left bg-white p-3.5 border border-[#e6e6e6] border-t-[3px] border-t-[#999999] shadow-sm flex flex-col justify-between h-[84px] group hover:border-[#999999] transition-all cursor-pointer"
+              [ngClass]="{ 'bg-[#f8fafb] ring-2 ring-[#808080]': filterStatus() === 'draft' }">
+        <div class="flex items-center justify-between gap-1">
+          <span class="text-[10px] font-black text-[#666666] uppercase tracking-wider leading-none truncate">Draft</span>
+          <span class="w-2 h-2 bg-[#cccccc] shrink-0"></span>
         </div>
-        <h4 class="text-2xl font-black text-slate-800 leading-none pl-1 mb-1">{{ dashboardStats().draft }}</h4>
-      </div>
+        <div class="flex items-baseline justify-between">
+          <span class="text-2xl font-black font-mono leading-none text-[#13284c]">{{ dashboardStats().draft }}</span>
+        </div>
+      </button>
 
       <!-- Teacher Review -->
-      <div class="bg-white p-4 rounded-3xl border border-slate-100 shadow-sm flex flex-col justify-between h-[92px] relative overflow-hidden group hover:border-slate-200 transition-colors">
-        <div class="absolute left-0 top-0 bottom-0 w-1 bg-amber-400"></div>
-        <div class="flex items-center justify-between pl-1">
-          <span class="text-[10px] font-black text-amber-500 uppercase tracking-widest leading-none">Teacher Review</span>
-          <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+      <button type="button"
+              (click)="filterStatus.set(filterStatus() === 'pending_teacher_review' ? '' : 'pending_teacher_review'); currentPage.set(1)"
+              class="text-left bg-white p-3.5 border border-[#e6e6e6] border-t-[3px] border-t-[#ffc600] shadow-sm flex flex-col justify-between h-[84px] group hover:border-[#ffc600] transition-all cursor-pointer"
+              [ngClass]="{ 'bg-[#fffbeb] ring-2 ring-[#ffc600]': filterStatus() === 'pending_teacher_review' }">
+        <div class="flex items-center justify-between gap-1">
+          <span class="text-[10px] font-black text-[#996b00] uppercase tracking-wider leading-none truncate">Teacher QA</span>
+          <span class="w-2 h-2 bg-[#ffc600] shrink-0" [class.animate-pulse]="dashboardStats().pendingTeacher > 0"></span>
         </div>
-        <h4 class="text-2xl font-black text-slate-800 leading-none pl-1 mb-1">{{ dashboardStats().pendingTeacher }}</h4>
-      </div>
+        <div class="flex items-baseline justify-between">
+          <span class="text-2xl font-black font-mono leading-none text-[#13284c]">{{ dashboardStats().pendingTeacher }}</span>
+        </div>
+      </button>
 
       <!-- Admin Review -->
-      <div class="bg-white p-4 rounded-3xl border border-slate-100 shadow-sm flex flex-col justify-between h-[92px] relative overflow-hidden group hover:border-slate-200 transition-colors">
-        <div class="absolute left-0 top-0 bottom-0 w-1 bg-blue-400"></div>
-        <div class="flex items-center justify-between pl-1">
-          <span class="text-[10px] font-black text-blue-500 uppercase tracking-widest leading-none">Admin Review</span>
-          <span class="w-2 h-2 rounded-full bg-blue-400"></span>
+      <button type="button"
+              (click)="filterStatus.set(filterStatus() === 'pending_review' ? '' : 'pending_review'); currentPage.set(1)"
+              class="text-left bg-white p-3.5 border border-[#e6e6e6] border-t-[3px] border-t-[#3db5e6] shadow-sm flex flex-col justify-between h-[84px] group hover:border-[#3db5e6] transition-all cursor-pointer"
+              [ngClass]="{ 'bg-[#eef9fe] ring-2 ring-[#3db5e6]': filterStatus() === 'pending_review' }">
+        <div class="flex items-center justify-between gap-1">
+          <span class="text-[10px] font-black text-[#1c75a6] uppercase tracking-wider leading-none truncate">Admin Review</span>
+          <span class="w-2 h-2 bg-[#3db5e6] shrink-0"></span>
         </div>
-        <h4 class="text-2xl font-black text-slate-800 leading-none pl-1 mb-1">{{ dashboardStats().pendingAdmin }}</h4>
-      </div>
+        <div class="flex items-baseline justify-between">
+          <span class="text-2xl font-black font-mono leading-none text-[#13284c]">{{ dashboardStats().pendingAdmin }}</span>
+        </div>
+      </button>
 
       <!-- Ready (Approved) -->
-      <div class="bg-white p-4 rounded-3xl border border-slate-100 shadow-sm flex flex-col justify-between h-[92px] relative overflow-hidden group hover:border-slate-200 transition-colors">
-        <div class="absolute left-0 top-0 bottom-0 w-1 bg-emerald-400"></div>
-        <div class="flex items-center justify-between pl-1">
-          <span class="text-[10px] font-black text-emerald-500 uppercase tracking-widest leading-none">Ready</span>
-          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+      <button type="button"
+              (click)="filterStatus.set(filterStatus() === 'approved' ? '' : 'approved'); currentPage.set(1)"
+              class="text-left bg-white p-3.5 border border-[#e6e6e6] border-t-[3px] border-t-[#76bd22] shadow-sm flex flex-col justify-between h-[84px] group hover:border-[#76bd22] transition-all cursor-pointer"
+              [ngClass]="{ 'bg-[#f3fae9] ring-2 ring-[#76bd22]': filterStatus() === 'approved' }">
+        <div class="flex items-center justify-between gap-1">
+          <span class="text-[10px] font-black text-[#4b7a16] uppercase tracking-wider leading-none truncate">Ready</span>
+          <span class="w-2 h-2 bg-[#76bd22] shrink-0"></span>
         </div>
-        <h4 class="text-2xl font-black text-slate-800 leading-none pl-1 mb-1">{{ dashboardStats().ready }}</h4>
-      </div>
+        <div class="flex items-baseline justify-between">
+          <span class="text-2xl font-black font-mono leading-none text-[#13284c]">{{ dashboardStats().ready }}</span>
+        </div>
+      </button>
 
       <!-- Rejected -->
-      <div class="bg-white p-4 rounded-3xl border border-slate-100 shadow-sm flex flex-col justify-between h-[92px] relative overflow-hidden group hover:border-slate-200 transition-colors">
-        <div class="absolute left-0 top-0 bottom-0 w-1 bg-rose-400"></div>
-        <div class="flex items-center justify-between pl-1">
-          <span class="text-[10px] font-black text-rose-500 uppercase tracking-widest leading-none">Rejected</span>
-          <span class="w-2 h-2 rounded-full bg-rose-400"></span>
+      <button type="button"
+              (click)="filterStatus.set(filterStatus() === 'rejected' ? '' : 'rejected'); currentPage.set(1)"
+              class="text-left bg-white p-3.5 border border-[#e6e6e6] border-t-[3px] border-t-[#ff4539] shadow-sm flex flex-col justify-between h-[84px] group hover:border-[#ff4539] transition-all cursor-pointer"
+              [ngClass]="{ 'bg-[#fff2f1] ring-2 ring-[#ff4539]': filterStatus() === 'rejected' }">
+        <div class="flex items-center justify-between gap-1">
+          <span class="text-[10px] font-black text-[#c22015] uppercase tracking-wider leading-none truncate">Rejected</span>
+          <span class="w-2 h-2 bg-[#ff4539] shrink-0"></span>
         </div>
-        <h4 class="text-2xl font-black text-slate-800 leading-none pl-1 mb-1">{{ dashboardStats().rejected }}</h4>
-      </div>
+        <div class="flex items-baseline justify-between">
+          <span class="text-2xl font-black font-mono leading-none text-[#13284c]">{{ dashboardStats().rejected }}</span>
+        </div>
+      </button>
 
-      <!-- Assigned Reviews (Teacher only) -->
-      <div *ngIf="dashboardStats().role === 'teacher'" class="bg-white p-4 rounded-3xl border border-slate-100 shadow-sm flex flex-col justify-between h-[92px] relative overflow-hidden group hover:border-slate-200 transition-colors animate-in fade-in duration-300">
-        <div class="absolute left-0 top-0 bottom-0 w-1 bg-indigo-400"></div>
-        <div class="flex items-center justify-between pl-1">
-          <span class="text-[10px] font-black text-indigo-500 uppercase tracking-widest leading-none">My Reviews</span>
-          <span class="w-2 h-2 rounded-full bg-indigo-400"></span>
+      <!-- Assigned Reviews (Teacher only - Click to jump to Assigned tab) -->
+      <button *ngIf="dashboardStats().role === 'teacher'" type="button"
+              (click)="currentView.set('assigned'); currentPage.set(1); filterStatus.set('')"
+              class="text-left bg-white p-3.5 border border-[#e6e6e6] border-t-[3px] border-t-[#f98e2b] shadow-sm flex flex-col justify-between h-[84px] group hover:border-[#f98e2b] transition-all cursor-pointer"
+              [ngClass]="{ 'bg-[#fff6ec] ring-2 ring-[#f98e2b]': currentView() === 'assigned' }">
+        <div class="flex items-center justify-between gap-1">
+          <span class="text-[10px] font-black text-[#ba560f] uppercase tracking-wider leading-none truncate">My Reviews</span>
+          <span class="w-2 h-2 bg-[#f98e2b] shrink-0"></span>
         </div>
-        <h4 class="text-2xl font-black text-slate-800 leading-none pl-1 mb-1">{{ dashboardStats().assignedPending }}</h4>
-      </div>
+        <div class="flex items-baseline justify-between">
+          <span class="text-2xl font-black font-mono leading-none text-[#13284c]">{{ dashboardStats().assignedPending }}</span>
+          <span class="text-[9px] font-bold text-[#ba560f] uppercase opacity-0 group-hover:opacity-100 transition-opacity">View →</span>
+        </div>
+      </button>
 
-      <!-- Submissions to Review (Teacher only) -->
-      <div *ngIf="dashboardStats().role === 'teacher'" class="bg-white p-4 rounded-3xl border border-slate-100 shadow-sm flex flex-col justify-between h-[92px] relative overflow-hidden group hover:border-slate-200 transition-colors animate-in fade-in duration-300">
-        <div class="absolute left-0 top-0 bottom-0 w-1 bg-purple-400"></div>
-        <div class="flex items-center justify-between pl-1">
-          <span class="text-[10px] font-black text-purple-500 uppercase tracking-widest leading-none">Submissions</span>
-          <span class="w-2 h-2 rounded-full bg-purple-400"></span>
+      <!-- Submissions to Review (Teacher only - Click to jump to Assistant Submissions tab) -->
+      <button *ngIf="dashboardStats().role === 'teacher'" type="button"
+              (click)="currentView.set('assistant_submissions'); currentPage.set(1); filterStatus.set('')"
+              class="text-left bg-white p-3.5 border border-[#e6e6e6] border-t-[3px] border-t-[#b981d1] shadow-sm flex flex-col justify-between h-[84px] group hover:border-[#b981d1] transition-all cursor-pointer"
+              [ngClass]="{ 'bg-[#faf4fc] ring-2 ring-[#b981d1]': currentView() === 'assistant_submissions' }">
+        <div class="flex items-center justify-between gap-1">
+          <span class="text-[10px] font-black text-[#7f4798] uppercase tracking-wider leading-none truncate">Submissions</span>
+          <span class="w-2 h-2 bg-[#b981d1] shrink-0"></span>
         </div>
-        <h4 class="text-2xl font-black text-slate-800 leading-none pl-1 mb-1">{{ dashboardStats().assistantPending }}</h4>
-      </div>
+        <div class="flex items-baseline justify-between">
+          <span class="text-2xl font-black font-mono leading-none text-[#13284c]">{{ dashboardStats().assistantPending }}</span>
+          <span class="text-[9px] font-bold text-[#7f4798] uppercase opacity-0 group-hover:opacity-100 transition-opacity">View →</span>
+        </div>
+      </button>
 
       <!-- Estimated Earnings Card (Conditionally shown if Admin enables visibility) -->
-      <div *ngIf="supabaseService.compensationSettings().showEarningsToTeachers" class="bg-gradient-to-br from-emerald-50 to-teal-50 p-4 rounded-3xl border border-emerald-200/60 shadow-sm flex flex-col justify-between h-[92px] relative overflow-hidden group hover:border-emerald-300 transition-colors animate-in fade-in duration-300">
-        <div class="absolute left-0 top-0 bottom-0 w-1 bg-emerald-500"></div>
-        <div class="flex items-center justify-between pl-1">
-          <span class="text-[10px] font-black text-emerald-700 uppercase tracking-widest leading-none flex items-center gap-1">
+      <div *ngIf="supabaseService.compensationSettings().showEarningsToTeachers"
+           class="bg-[#f3fae9] p-3.5 border border-[#c7ea9f] border-t-[3px] border-t-[#76bd22] shadow-sm flex flex-col justify-between h-[84px] col-span-2 sm:col-span-4 xl:col-span-8">
+        <div class="flex items-center justify-between">
+          <span class="text-[10px] font-black text-[#4b7a16] uppercase tracking-wider leading-none flex items-center gap-1.5">
             <span>💰</span> Earnings Ready
           </span>
-          <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span class="text-[10px] font-black text-[#4b7a16] uppercase tracking-wider">
+            {{ earningsStats().readyQuestionsCount }} Ready Questions Authored
+          </span>
         </div>
-        <div class="flex items-baseline justify-between pl-1">
-          <h4 class="text-2xl font-black text-emerald-800 leading-none mb-1">
+        <div class="flex items-baseline justify-between">
+          <h4 class="text-2xl font-black font-mono text-[#13284c] leading-none">
             {{ supabaseService.formatCurrency(earningsStats().totalEarnings) }}
           </h4>
-          <span class="text-[9px] font-bold text-emerald-600">
-            {{ earningsStats().readyQuestionsCount }} Authored
-          </span>
         </div>
       </div>
     </div>
@@ -926,65 +1095,83 @@
         </div>
       </div>
 
-      <!-- Cards List -->
-      <div class="space-y-6 mb-6" *ngIf="!loading()">
-        <div *ngFor="let question of paginatedQuestions()" 
+      <!-- Anchor for smooth scroll on page change (tight top offset since navbar stays hidden on page flip) -->
+      <div id="question-list-top" class="scroll-mt-3"></div>
+
+      <!-- Cards List / Single Question Screen -->
+      <div class="space-y-4 mb-6" *ngIf="!loading()">
+        <div *ngFor="let question of displayedQuestions()" 
              [id]="'question-card-' + question.id"
              [class.z-40]="isQuestionActive(question)"
-             [class.bg-blue-50/20]="selectedIds().has(question.id)"
-             [class.border-blue-200]="selectedIds().has(question.id)"
-             [class.ring-4]="lastEditedId() === question.id"
-             [class.ring-amber-400]="lastEditedId() === question.id"
-             [class.ring-opacity-50]="lastEditedId() === question.id"
-             [class.shadow-xl]="lastEditedId() === question.id"
-             class="bg-white rounded-3xl p-6 md:p-8 border border-slate-100 shadow-sm hover:shadow-md hover:border-blue-100 transition-all group relative animate-fade-in">
+             [class.bg-[#eef9fe]/30]="selectedIds().has(question.id)"
+             [class.border-[#3db5e6]]="selectedIds().has(question.id)"
+             [class.ring-2]="lastEditedId() === question.id"
+             [class.ring-[#ffc600]]="lastEditedId() === question.id"
+             [ngClass]="{
+               'border-l-[#76bd22]': question.status === 'approved',
+               'border-l-[#3db5e6]': question.status === 'pending_review',
+               'border-l-[#ffc600]': question.status === 'pending_teacher_review',
+               'border-l-[#ff4539]': question.status === 'rejected',
+               'border-l-[#cccccc]': question.status === 'draft'
+             }"
+             class="bg-white p-4 md:p-5 border border-[#e6e6e6] border-l-4 shadow-sm hover:shadow-md transition-all group relative animate-fade-in">
           
-          <div class="flex flex-col gap-6">
+          <div class="flex flex-col gap-3.5">
             
-            <!-- Left Side Details Area (Spacious & Full Width) -->
-            <div class="w-full space-y-4 min-w-0">
+            <!-- Left Side Details Area (Compact Single-Screen Layout) -->
+            <div class="w-full space-y-3 min-w-0">
               
               <!-- Card Top Header -->
-              <div class="flex items-center justify-between flex-wrap gap-4 border-b border-slate-100 pb-3">
-                <div class="flex items-center gap-2.5 flex-wrap">
+              <div class="flex items-center justify-between flex-wrap gap-2.5 bg-[#f8fafb] -mx-4 md:-mx-5 -mt-4 md:-mt-5 px-4 md:px-5 py-2.5 border-b border-[#e6e6e6]">
+                <div class="flex items-center gap-2 flex-wrap">
                   <!-- Select Checkbox -->
                   <input type="checkbox" 
                          [checked]="selectedIds().has(question.id)"
                          (change)="toggleSelection(question.id)"
-                         class="rounded border-slate-300 text-blue-600 focus:ring-blue-500 w-4.5 h-4.5 cursor-pointer mr-1">
+                         class="border-[#cccccc] text-[#3db5e6] focus:ring-[#3db5e6] w-4 h-4 cursor-pointer mr-0.5">
                   
                   <!-- Question Number Badge -->
-                  <span class="inline-flex items-center justify-center px-2 py-0.5 rounded bg-slate-800 text-white text-[10px] font-black tracking-wider uppercase shrink-0 shadow-sm border border-slate-700" title="Question Index Position">
+                  <span class="inline-flex items-center justify-center px-2.5 py-0.5 rounded-full bg-[#13284c] text-white text-[10px] font-black font-mono tracking-wider uppercase shrink-0" title="Question Index Position">
                     #{{ question.sequenceNumber }}
                   </span>
 
                   <!-- Type Badge -->
-                  <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-slate-100 text-base shadow-sm shrink-0" 
-                        [title]="typeLabels[question.qtype]?.label || question.qtype">
-                    {{ typeLabels[question.qtype]?.icon || '❓' }}
+                  <span class="px-2.5 py-0.5 rounded-full bg-[#eef9fe] text-[#1c75a6] text-[10px] font-black uppercase tracking-wider border border-[#b9e5fb] flex items-center gap-1">
+                    <span>{{ typeLabels[question.qtype]?.icon || '❓' }}</span>
+                    <span>{{ typeLabels[question.qtype]?.label || question.qtype }}</span>
                   </span>
-                  <span class="px-2.5 py-0.5 bg-blue-50 text-blue-600 text-[10px] font-black uppercase tracking-wider rounded border border-blue-100/50">
-                    {{ typeLabels[question.qtype]?.label || question.qtype }}
+
+                  <!-- Category Badge -->
+                  <span *ngIf="getCategoryNameById(question.category_id)"
+                        class="px-2.5 py-0.5 rounded-full bg-white text-[#13284c] text-[10px] font-bold border border-[#e6e6e6] flex items-center gap-1 max-w-[200px] truncate"
+                        [title]="getCategoryNameById(question.category_id)">
+                    <span class="text-[#ffc600]">📁</span>
+                    <span class="truncate">{{ getCategoryNameById(question.category_id) }}</span>
                   </span>
 
                   <!-- Version Selector -->
                   <div class="flex items-center gap-1">
-                    <span class="text-[9px] font-extrabold text-slate-400 uppercase tracking-wider">Ver:</span>
+                    <span class="text-[9px] font-extrabold text-[#808080] uppercase tracking-wider">Ver:</span>
                     <select [value]="question.id" 
                             (change)="switchVersion(question, $any($event.target).value)"
-                            class="bg-blue-50 border border-blue-100 rounded px-1.5 py-0.5 text-[10px] font-black text-blue-700 outline-none hover:bg-blue-100 transition-colors cursor-pointer shadow-sm">
+                            class="bg-white border border-[#cccccc] rounded-full px-2.5 py-0.5 text-[10px] font-black text-[#13284c] outline-none hover:border-[#3db5e6] transition-colors cursor-pointer">
                       <option *ngFor="let v of question.allVersions" [value]="v.id" [selected]="v.id === question.id">
                         v{{ v.version }} {{ v.status === 'approved' ? '(Ready)' : '' }}
                       </option>
                     </select>
                   </div>
 
-
+                  <!-- QA Review, Rubric & Version Diff Button -->
+                  <button type="button" (click)="openReviewDrawer(question, 'quality')"
+                          class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#eef9fe] border border-[#b9e5fb] text-[#13284c] hover:bg-[#3db5e6] hover:text-white hover:border-[#3db5e6] transition-colors font-black text-[10px] uppercase tracking-wider cursor-pointer"
+                          title="Open Quality Gate, Rubric, Threaded Comments & Version Diff">
+                    <span>🛡️ QA Review</span>
+                  </button>
 
                   <!-- Comments Badge -->
                   <button (click)="openComments(question)" 
-                          class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-slate-50 border border-slate-200/60 text-slate-500 hover:bg-slate-100 transition-all font-bold text-[10px]">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-[#e6e6e6] text-[#666666] hover:border-[#3db5e6] hover:text-[#13284c] transition-colors font-bold text-[10px] cursor-pointer">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 text-[#808080]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
                     </svg>
                     <span>Comments ({{ (question.metadata?.comments || []).length }})</span>
@@ -1144,20 +1331,17 @@
                       </div>
                     </ng-container>
                     <button type="button" 
-                      (click)="startEditingText(question)"
+                      (click)="startEditingText(question); $event.stopPropagation()"
                       class="text-[10px] text-blue-600 hover:text-blue-800 font-bold ml-auto flex items-center gap-0.5 hover:underline cursor-pointer">
                       ✏️ កែប្រែសំណួរ
                     </button>
                   </div>
 
                   <div *ngIf="editingTextQuestionId() !== question.id" 
-                       (click)="onQuestionTextClick(question, $event)"
-                       class="text-xl md:text-2xl font-bold text-slate-800 leading-relaxed hover:text-blue-600 hover:bg-slate-50/85 p-2 -m-2 rounded-xl transition-all relative cursor-pointer group/text">
+                       (click)="onQuestionTextClick(question, $event); $event.stopPropagation()"
+                       title="Click text to edit"
+                       class="text-xl md:text-2xl font-bold text-slate-800 leading-relaxed hover:text-[#3db5e6] hover:bg-[#f8fafb] p-2 -m-2 transition-all relative cursor-pointer">
                     <div class="w-full leading-relaxed question-text" [innerHTML]="getHighlightedSpellHtml(question.question_text)"></div>
-                    <span (click)="startEditingText(question); $event.stopPropagation()"
-                          class="absolute top-2 right-2 text-xs text-blue-600 bg-blue-50/95 backdrop-blur-xs px-2 py-0.5 rounded-lg border border-blue-200/60 shadow-xs opacity-0 group-hover/text:opacity-100 transition-opacity font-bold uppercase flex items-center gap-1 cursor-pointer">
-                      ✏️ Click to Edit Text
-                    </span>
                   </div>
                   <div *ngIf="editingTextQuestionId() === question.id" class="flex flex-col gap-2 mt-1 relative z-30 question-edit-box">
                     <!-- Inline Spell Check Trigger Bar -->
@@ -1184,10 +1368,6 @@
                         <span *ngIf="spellCheckActive() && spellCheckErrorsCount() > 0" 
                           class="bg-rose-500 text-white text-[10px] px-1.5 py-0.5 rounded-full font-black animate-pulse">
                           {{ spellCheckErrorsCount() }} កំហុស
-                        </span>
-                        <span *ngIf="spellCheckActive() && spellCheckErrorsCount() === 0" 
-                          class="bg-emerald-500 text-white text-[10px] px-1.5 py-0.5 rounded-full font-black">
-                          ✓ ត្រឹមត្រូវ
                         </span>
                       </button>
                     </div>
@@ -1329,26 +1509,26 @@
                       </div>
                     </div>
 
-                    <div class="flex gap-2 justify-end">
-                      <button (click)="editingTextQuestionId.set(null)" 
-                              class="px-4 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-600 font-bold text-xs rounded-xl transition">
-                        Cancel
-                      </button>
-                      <button (click)="saveInlineText(question)" 
-                              [disabled]="savingInline()"
-                              class="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl transition flex items-center gap-1">
-                        {{ savingInline() ? 'Saving...' : 'Save' }}
-                      </button>
+                    <div *ngIf="savingInline()" class="flex items-center justify-end text-[10px] font-bold text-[#3db5e6]">
+                      <span class="flex items-center gap-1.5">
+                        <span class="w-2.5 h-2.5 border-2 border-[#3db5e6] border-t-transparent rounded-full animate-spin"></span>
+                        Saving...
+                      </span>
                     </div>
                   </div>
                 </div>
 
-                <!-- Name & Tags -->
-                <div class="flex items-center gap-3 flex-wrap">
-                  <span class="text-xs font-bold text-slate-400 tracking-wider">{{ question.name }}</span>
-                  <div *ngIf="question.metadata?.tags?.length" class="flex flex-wrap gap-1">
+                <!-- Name (only when distinct from question stem), Bloom Level & Tags -->
+                <div *ngIf="!isDuplicateTitle(question) || question.metadata?.tags?.length || $any(question).bloom_level"
+                     class="flex items-center gap-2 flex-wrap">
+                  <span *ngIf="!isDuplicateTitle(question)" class="text-xs font-bold text-[#666666] tracking-wide">{{ question.name }}</span>
+                  <span *ngIf="$any(question).bloom_level"
+                        class="px-2.5 py-0.5 rounded-full bg-[#faf4fc] text-[#7f4798] border border-[#e8cff3] text-[10px] font-black uppercase tracking-wider">
+                    Bloom: {{ $any(question).bloom_level }}
+                  </span>
+                  <div *ngIf="question.metadata?.tags?.length" class="flex flex-wrap gap-1.5">
                     <span *ngFor="let tag of (question.metadata?.tags || [])" 
-                          class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-600 border border-slate-200/60 shadow-sm">
+                          class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-[#f2f2f2] text-[#4d4d4d] border border-[#e6e6e6]">
                       #{{ tag }}
                     </span>
                   </div>
@@ -1361,30 +1541,29 @@
                 </div>
 
                 <!-- Inline Choices Preview -->
-                <div *ngIf="question.answers && question.answers.length > 0" class="border-t border-slate-100 pt-4 mt-3">
-                  <div class="flex items-center justify-between mb-3">
-                    <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Choices Preview</div>
-                    <button type="button" (click)="toggleInlineSpellCheck()"
-                      class="text-[11px] px-2.5 py-0.5 font-bold rounded-full transition-all flex items-center gap-1.5 cursor-pointer border shadow-2xs"
-                      [ngClass]="{
-                        'bg-blue-600 text-white border-blue-600': spellCheckActive(),
-                        'bg-white text-gray-600 border-gray-300 hover:border-blue-500 hover:text-blue-600': !spellCheckActive()
-                      }">
-                      <span>🔍 ពិនិត្យអក្ខរាវិរុទ្ធ (Spell Check)</span>
-                      <span *ngIf="spellCheckActive()" class="text-[9px] px-1.5 py-0.2 rounded-full font-bold"
-                        [ngClass]="getQuestionChoicesErrorCount(question) > 0 ? 'bg-rose-500 text-white' : 'bg-emerald-500 text-white'">
-                        {{ getQuestionChoicesErrorCount(question) > 0 ? getQuestionChoicesErrorCount(question) + ' កំហុស' : '✓ ត្រឹមត្រូវ' }}
+                <div *ngIf="question.answers && question.answers.length > 0" class="border-t border-[#f2f2f2] pt-3 mt-2">
+                  <div class="flex items-center justify-between mb-2">
+                    <div class="text-[10px] font-black text-[#808080] uppercase tracking-widest">Choices Preview</div>
+                    <span *ngIf="spellCheckActive() && getQuestionChoicesErrorCount(question) > 0"
+                          class="text-[11px] px-3 py-0.5 rounded-full font-bold flex items-center gap-1.5 border bg-[#fff2f1] text-[#c22015] border-[#ffc7c3] select-none">
+                      <span>⚠️ ពិនិត្យអក្ខរាវិរុទ្ធ (Spell Check)</span>
+                      <span class="text-[9px] px-2 py-0.5 rounded-full font-black bg-[#ff4539] text-white">
+                        {{ getQuestionChoicesErrorCount(question) }} កំហុស
                       </span>
-                    </button>
+                    </span>
                   </div>
-                  <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    <div *ngFor="let ans of question.answers" 
-                         [class]="ans.fraction > 0 ? 'bg-emerald-50/50 text-emerald-800 border-emerald-200 font-bold' : 'bg-slate-50 text-slate-600 border-slate-200'"
-                         [ngClass]="{'ring-2 ring-rose-300 !border-rose-300': spellCheckActive() && getChoiceErrorCount(ans) > 0}"
+                  <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                    <div *ngFor="let ans of question.answers"
+                         (click)="editingChoiceId() !== ans.id && onChoiceTextClick(ans, $event); $event.stopPropagation()"
+                         [class]="ans.fraction > 0 ? 'bg-[#f3fae9] text-[#325115] border-[#c7ea9f] font-bold' : 'bg-[#f8fafb] text-[#4d4d4d] border-[#e6e6e6]'"
+                         [ngClass]="{
+                           'ring-2 ring-[#ff4539] !border-[#ff4539]': spellCheckActive() && getChoiceErrorCount(ans) > 0,
+                           'cursor-pointer hover:border-[#3db5e6]': editingChoiceId() !== ans.id
+                         }"
                          [class.z-30]="editingChoiceId() === ans.id"
-                         class="flex items-start gap-3 p-3.5 rounded-2xl border border-slate-100 shadow-sm text-sm transition-all hover:shadow-md relative group/choice">
+                         class="flex items-start gap-2.5 p-2.5 border text-sm transition-all relative group/choice">
                       <!-- Toggle Correct Button -->
-                      <button (click)="toggleChoiceCorrect(ans, question)"
+                      <button (click)="toggleChoiceCorrect(ans, question); $event.stopPropagation()"
                               [title]="ans.fraction > 0 ? 'Click to make Incorrect' : 'Click to make Correct'"
                               class="mt-0.5 inline-flex items-center justify-center w-6 h-6 rounded-full shrink-0 shadow-sm transition-all transform hover:scale-110 active:scale-95 cursor-pointer" 
                               [class]="ans.fraction > 0 ? 'bg-emerald-500 text-white hover:bg-emerald-600 ring-2 ring-emerald-200' : 'bg-slate-200 text-slate-400 hover:bg-slate-300 hover:text-slate-600'">
@@ -1431,11 +1610,10 @@
 
                         <!-- Choice text display -->
                         <div *ngIf="editingChoiceId() !== ans.id"
-                             (click)="onChoiceTextClick(ans, $event)"
-                             class="break-words leading-relaxed cursor-pointer hover:bg-black/5 px-2 py-0.5 -mx-2 rounded transition flex items-start gap-1 justify-between">
+                             (click)="onChoiceTextClick(ans, $event); $event.stopPropagation()"
+                             title="Click choice to edit"
+                             class="break-words leading-relaxed cursor-pointer">
                           <span class="dashboard-choice-text" [innerHTML]="getHighlightedSpellHtml(ans.answer_text)"></span>
-                          <span (click)="startEditingChoice(ans); $event.stopPropagation()"
-                                class="text-[9px] text-blue-500 opacity-0 group-hover/choice:opacity-100 transition-opacity font-bold uppercase shrink-0 mt-0.5 cursor-pointer">✏️ Edit</span>
                         </div>
                         
                         <!-- Choice text edit input -->
@@ -1466,12 +1644,6 @@
                                 </button>
                               </div>
                             </ng-container>
-                          </div>
-
-                          <!-- 0 Errors Positive Feedback -->
-                          <div *ngIf="spellCheckActive() && choiceSpellErrorsCount() === 0 && editingChoiceText.trim()"
-                               class="flex items-center gap-1.5 px-2 py-1 bg-emerald-50 border border-emerald-200 rounded-lg text-emerald-700 text-[10px] font-bold">
-                            <span>✓</span> អក្ខរាវិរុទ្ធត្រឹមត្រូវទាំងអស់ (0 errors)
                           </div>
 
                           <!-- Unified Direct Choice Input Container -->
@@ -1587,16 +1759,8 @@
                             </div>
                           </div>
 
-                          <div class="flex gap-1 justify-end">
-                            <button (click)="editingChoiceId.set(null)" 
-                                    class="px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-500 text-[10px] font-bold rounded transition">
-                              Cancel
-                            </button>
-                            <button (click)="saveChoiceText(ans, question)" 
-                                    [disabled]="savingInline()"
-                                    class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-bold rounded transition">
-                              Save
-                            </button>
+                          <div *ngIf="savingInline()" class="flex items-center justify-end text-[10px] font-bold text-[#3db5e6]">
+                            <span>Saving...</span>
                           </div>
                         </div>
                         
@@ -1609,6 +1773,13 @@
                       </div>
                     </div>
                   </div>
+                </div>
+
+                <!-- Compact General Feedback Strip (when available) -->
+                <div *ngIf="question.general_feedback?.trim()"
+                     class="mt-3 p-3 bg-[#eef9fe] border-l-4 border-[#3db5e6] text-xs text-[#13284c]">
+                  <span class="text-[10px] font-black uppercase tracking-wider text-[#1c75a6] block mb-0.5">General Feedback</span>
+                  <div class="leading-relaxed" [innerHTML]="question.general_feedback"></div>
                 </div>
               </div>
 
@@ -1650,12 +1821,12 @@
               <ng-template #activeActions>
                 <!-- EDIT / VIEW -->
                 <a [routerLink]="['/teacher/edit-question', question.id]" 
-                   class="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-2xl font-black text-sm uppercase tracking-wider transition-all text-center shadow-md hover:-translate-y-0.5"
-                   [ngClass]="(question.status === 'draft' || question.status === 'rejected') ? 'bg-blue-600 text-white hover:bg-blue-700 shadow-blue-100/50' : 'bg-indigo-600 text-white hover:bg-indigo-700 shadow-indigo-100/50'">
-                  <svg *ngIf="question.status === 'draft' || question.status === 'rejected'" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                   class="inline-flex items-center justify-center gap-1.5 h-9 px-4 font-black text-xs uppercase tracking-wider transition-colors text-center shadow-sm"
+                   [ngClass]="(question.status === 'draft' || question.status === 'rejected') ? 'bg-[#3db5e6] text-white hover:bg-[#2696cc]' : 'bg-[#13284c] text-white hover:bg-[#3db5e6]'">
+                  <svg *ngIf="question.status === 'draft' || question.status === 'rejected'" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                   </svg>
-                  <svg *ngIf="question.status !== 'draft' && question.status !== 'rejected'" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <svg *ngIf="question.status !== 'draft' && question.status !== 'rejected'" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
                   </svg>
@@ -1664,40 +1835,40 @@
 
                 <!-- DUPLICATE -->
                 <button (click)="duplicateQuestion(question)"
-                        class="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-2xl bg-white border border-blue-200 text-blue-600 font-black text-sm uppercase tracking-wider hover:bg-blue-50 hover:-translate-y-0.5 transition-all shadow-sm">
-                  <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        class="inline-flex items-center justify-center gap-1.5 h-9 px-4 bg-white border border-[#3db5e6] text-[#1c75a6] font-black text-xs uppercase tracking-wider hover:bg-[#eef9fe] transition-colors cursor-pointer">
+                  <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2" />
                   </svg>
-                  Duplicate
+                  <span>Duplicate</span>
                 </button>
 
                 <!-- WITHDRAW (Only for In-Review) -->
                 <button *ngIf="question.status === 'pending_review' || question.status === 'assigned'"
                         (click)="withdrawFromReview(question)"
-                        class="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-2xl bg-white border border-orange-200 text-orange-600 font-black text-sm uppercase tracking-wider hover:bg-orange-50 hover:-translate-y-0.5 transition-all shadow-sm">
-                  <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        class="inline-flex items-center justify-center gap-1.5 h-9 px-4 bg-white border border-[#f98e2b] text-[#ba560f] font-black text-xs uppercase tracking-wider hover:bg-[#fff6ec] transition-colors cursor-pointer">
+                  <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
                   </svg>
-                  Withdraw
+                  <span>Withdraw</span>
                 </button>
 
                 <!-- DELETE (Only for Draft/Rejected) -->
                 <button *ngIf="question.status === 'draft' || question.status === 'rejected'"
                         (click)="deleteQuestion(question.id, question.name)" 
-                        class="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-2xl bg-white border border-red-200 text-red-500 font-black text-sm uppercase tracking-wider hover:bg-red-50 hover:-translate-y-0.5 transition-all shadow-sm">
-                  <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        class="inline-flex items-center justify-center gap-1.5 h-9 px-4 bg-white border border-[#ff4539] text-[#c22015] font-black text-xs uppercase tracking-wider hover:bg-[#fff2f1] transition-colors cursor-pointer">
+                  <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                   </svg>
-                  Delete
+                  <span>Delete</span>
                 </button>
 
                 <!-- LOCKED INDICATOR (For Approved) -->
                 <span *ngIf="question.status === 'approved'" 
-                      class="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-2xl text-slate-400 bg-slate-50 border border-slate-200 cursor-not-allowed italic text-sm shadow-inner font-black uppercase tracking-wider">
-                  <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      class="inline-flex items-center justify-center gap-1.5 h-9 px-4 text-[#808080] bg-[#f8fafb] border border-[#e6e6e6] cursor-not-allowed italic text-xs font-black uppercase tracking-wider">
+                  <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                   </svg>
-                  Locked
+                  <span>Locked</span>
                 </span>
               </ng-template>
             </div>
@@ -1742,20 +1913,18 @@
         </div>
       </div>
 
-      <!-- Infinite Scroll Footer Stats -->
-      <div class="py-8 text-center border-t border-slate-100 mt-8">
-        <p class="text-xs font-black uppercase tracking-widest text-slate-400">
-          Showing {{ paginatedQuestions().length }} of {{ filteredQuestions().length }} questions
-        </p>
-        <div *ngIf="paginatedQuestions().length < filteredQuestions().length" class="mt-3 flex items-center justify-center gap-2">
-          <span class="w-2.5 h-2.5 bg-blue-600 rounded-full animate-bounce"></span>
-          <span class="w-2.5 h-2.5 bg-blue-600 rounded-full animate-bounce [animation-delay:0.2s]"></span>
-          <span class="w-2.5 h-2.5 bg-blue-600 rounded-full animate-bounce [animation-delay:0.4s]"></span>
-          <span class="text-[10px] font-bold text-slate-500 uppercase tracking-widest ml-2">Scroll down to load more...</span>
-        </div>
-        <p *ngIf="paginatedQuestions().length === filteredQuestions().length && filteredQuestions().length > 0" class="text-[10px] font-bold text-slate-400 uppercase mt-2 tracking-widest">
-          🎉 All questions loaded!
-        </p>
+      <!-- Sticky Bottom Question Pagination Bar (Flush at viewport bottom for maximum question space) -->
+      <div class="sticky bottom-0 z-30 pb-0 pt-2"
+           *ngIf="!loading() && filteredQuestions().length > 0">
+        <app-question-pagination
+          [sticky]="true"
+          [totalItems]="filteredQuestions().length"
+          [currentPage]="safeCurrentPage()"
+          [pageSize]="pageSize()"
+          [pageSizeOptions]="itemsPerPageOptions"
+          (pageChange)="onPageChange($event, true)"
+          (pageSizeChange)="onPageSizeChange($event)">
+        </app-question-pagination>
       </div>
     </div>
   </div>
@@ -2115,6 +2284,28 @@
       </div>
     </div>
 
+    <!-- Sophat.Space Digital Term Result (English <-> Khmer) -->
+    <div *ngIf="sel.sophatTerm as st" class="relative z-10 mb-2.5 p-2.5 bg-emerald-50/90 border border-emerald-200/90 rounded-xl space-y-1.5">
+      <div class="flex items-center justify-between gap-1 text-[11px] font-black text-emerald-900 border-b border-emerald-200/60 pb-1">
+        <span class="flex items-center gap-1">
+          <span>🌐</span> វាក្យសព្ទឌីជីថល (Sophat.Space)
+        </span>
+        <span class="text-xs font-mono font-bold text-emerald-700">{{ st.english }}</span>
+      </div>
+      <div class="flex flex-wrap gap-1.5 pt-0.5">
+        <div *ngFor="let src of (st.sources | keyvalue)" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white border border-emerald-300 text-xs shadow-2xs">
+          <span class="font-extrabold text-slate-800">{{ $any(src.value).term }}</span>
+          <span class="text-[9px] text-emerald-700 font-bold uppercase">({{ src.key }})</span>
+        </div>
+      </div>
+      <div class="pt-1 text-right">
+        <a [href]="sel.sophatUrl" target="_blank" rel="noopener noreferrer" class="text-[10px] text-emerald-700 hover:text-emerald-900 font-bold underline inline-flex items-center gap-0.5">
+          <span>មើលលើ Sophat.Space</span>
+          <span>↗</span>
+        </a>
+      </div>
+    </div>
+
     <!-- Add to Dictionary Button (if invalid or unknown word) -->
     <div *ngIf="!sel.isValid" class="relative z-10 mb-2.5">
       <button type="button"
@@ -2145,3 +2336,17 @@
       </a>
     </div>
   </div>
+
+<!-- COLLABORATIVE QA REVIEW, THREADED COMMENTS, VERSION DIFF & AUDIT DRAWER -->
+<app-question-review-drawer
+  [visible]="showReviewDrawer()"
+  (visibleChange)="showReviewDrawer.set($event)"
+  [question]="activeReviewQuestion()"
+  [siblingQuestions]="allQuestions()"
+  [assignedReviewerCount]="getReviewerQuorumCount(activeReviewQuestion())"
+  [reviewStage]="getReviewStageForQuestion(activeReviewQuestion())"
+  [canReview]="canReviewQuestion(activeReviewQuestion())"
+  [initialTab]="reviewDrawerTab()"
+  (statusChanged)="onReviewDrawerStatusChanged($event)"
+  (versionBranched)="onReviewDrawerBranched($event)">
+</app-question-review-drawer>

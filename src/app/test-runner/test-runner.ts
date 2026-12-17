@@ -409,6 +409,22 @@ export class TestRunnerComponent implements OnInit, OnDestroy {
     }
   }
 
+  goHome() {
+    this.stopTimer();
+    this.showConfirmSubmitModal.set(false);
+    this.submitResult.set(null);
+    this.sessionId.set(null);
+    this.questions.set([]);
+    this.selectedAnswers.set({});
+    this.flaggedQuestionIds.set(new Set());
+    this.roomInfo.set(null);
+    this.roomCodeInput.set('');
+    this.errorMessage.set(null);
+    this.mode.set('room');
+    this.stage.set('select_subject');
+    this.router.navigate(['/test']);
+  }
+
   private startTimer() {
     this.stopTimer();
     this.timerInterval = setInterval(() => {

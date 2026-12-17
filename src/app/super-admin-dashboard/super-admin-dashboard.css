@@ -2,16 +2,16 @@
 
 .super-admin-container {
   min-height: 100vh;
-  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
-  font-family: 'Outfit', 'Inter', sans-serif;
-  color: #1e293b;
+  background-color: #f2f2f2;
+  font-family: var(--app-font-family);
+  color: #13284c;
 }
 
 /* Glass Header */
 .glass-header {
-  background: rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.96);
   backdrop-filter: blur(12px);
-  border-bottom: 1px solid rgba(226, 232, 240, 0.8);
+  border-bottom: 1px solid #e6e6e6;
   position: sticky;
   top: 0;
   z-index: 100;
@@ -20,14 +20,14 @@
 /* Sidebar & Cards Layout */
 .dashboard-card {
   background: #ffffff;
-  border: 1px solid #f1f5f9;
-  box-shadow: 0 4px 20px -2px rgba(148, 163, 184, 0.08), 0 2px 8px -1px rgba(148, 163, 184, 0.04);
+  border: 1px solid #e6e6e6;
+  box-shadow: 0 4px 20px -2px rgba(19, 40, 76, 0.06), 0 2px 8px -1px rgba(19, 40, 76, 0.04);
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .dashboard-card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 12px 30px -4px rgba(148, 163, 184, 0.15), 0 4px 12px -2px rgba(148, 163, 184, 0.06);
+  box-shadow: 0 12px 30px -4px rgba(19, 40, 76, 0.12), 0 4px 12px -2px rgba(19, 40, 76, 0.06);
 }
 
 /* Tab Switcher */
@@ -37,8 +37,8 @@
 }
 
 .tab-btn.active {
-  color: #2563eb;
-  background-color: #eff6ff;
+  color: #13284c;
+  background-color: #eef9fe;
   font-weight: 800;
 }
 
@@ -49,7 +49,7 @@
   left: 0;
   right: 0;
   height: 3px;
-  background: linear-gradient(90deg, #3b82f6, #2563eb);
+  background: #3db5e6;
 }
 
 /* Modern Tables */

@@ -86,8 +86,27 @@ export interface TestRoomAdminItem {
   is_active: boolean;
   expires_at: string | null;
   created_at: string;
+  pinned_question_count?: number;
   attempts: number;
   avg_percentage: number | null;
+}
+
+export interface DistractorOptionStat {
+  answer_id: string;
+  answer_text: string;
+  fraction: number;
+  is_correct: boolean;
+  pick_count: number;
+  pick_pct: number;
+  top_group_picks: number;
+  bottom_group_picks: number;
+}
+
+export interface DistractorAnalysisResult {
+  question_id: string;
+  total_responses: number;
+  point_biserial: number | null;
+  options: DistractorOptionStat[];
 }
 
 export interface CreateTestRoomDto {
@@ -316,6 +335,40 @@ export class PreTestService {
     });
     if (error) throw error;
     return (data as RoomParticipantResult[]) || [];
+  }
+
+  /**
+   * Admin: Pin exact question IDs to a specific test room (Pre-Testing 2.0)
+   */
+  async setRoomQuestions(roomId: string, questionIds: string[]): Promise<number> {
+    const { data, error } = await this.supabaseService.db.rpc('set_test_room_questions', {
+      p_room_id: roomId,
+      p_question_ids: questionIds
+    });
+    if (error) throw error;
+    return Number(data || 0);
+  }
+
+  /**
+   * Admin: Fetch pinned question IDs for a specific test room
+   */
+  async getRoomQuestionIds(roomId: string): Promise<string[]> {
+    const { data, error } = await this.supabaseService.db.rpc('get_test_room_question_ids', {
+      p_room_id: roomId
+    });
+    if (error) return [];
+    return (data as string[]) || [];
+  }
+
+  /**
+   * Admin/Reviewer: Get option-level Distractor Efficiency + Point-Biserial r_pb
+   */
+  async getDistractorAnalysis(questionId: string): Promise<DistractorAnalysisResult | null> {
+    const { data, error } = await this.supabaseService.db.rpc('get_question_distractor_analysis', {
+      p_question_id: questionId
+    });
+    if (error) return null;
+    return data as DistractorAnalysisResult;
   }
 
   /**

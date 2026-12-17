@@ -1,32 +1,42 @@
 <p-toast />
-<div class="min-h-screen bg-slate-100 p-6 md:p-12">
-  <div class="max-w-5xl mx-auto">
+<div class="min-h-screen bg-[#f2f2f2]">
+  <!-- Official CADT IDG Top Brand Strip -->
+  <div class="idg-brand-strip w-full sticky top-0 z-50"></div>
 
-    <!-- Header -->
-    <div class="flex justify-between items-center mb-10">
-      <div>
-        <h1 class="text-3xl font-extrabold text-gray-900 tracking-tight">
-          {{ currentView() === 'questions' ? 'Question Bank' :
-          currentView() === 'team' ? 'Team Performance' :
-          currentView() === 'categories' ? 'Category Management' :
-          currentView() === 'tags' ? 'Tag Management' : 'Performance Report' }}
-        </h1>
-        <p class="text-gray-500 mt-1">
-          {{ currentView() === 'questions' ? 'Quality assurance and question management portal.' :
-          currentView() === 'team' ? 'Track teacher tasks, reviews, and payment eligibility.' :
-          currentView() === 'categories' ? 'Organize questions into structures and global tags.' :
-          currentView() === 'tags' ? 'Manage and track system-wide question tags and their frequencies.' :
-          'Detailed teacher performance and settlement log.' }}
-        </p>
+  <!-- Full-Width Sticky Top Navbar -->
+  <header class="bg-white border-b border-[#e6e6e6] sticky top-[4px] z-40 shadow-sm">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3.5 min-w-0">
+        <div class="pr-3.5 border-r border-[#e6e6e6] shrink-0">
+          <a routerLink="/admin" (click)="currentView.set('questions')" title="Go to Home" class="inline-flex items-center hover:opacity-85 transition cursor-pointer">
+            <img src="images/cadt-idg-logo.png" alt="CADT - Institute of Digital Governance" class="h-8 sm:h-9 w-auto object-contain select-none" />
+          </a>
+        </div>
+        <div class="min-w-0 hidden sm:block">
+          <h1 class="text-sm sm:text-base font-black text-[#13284c] tracking-tight leading-tight truncate">
+            {{ currentView() === 'questions' ? 'Question Bank' :
+            currentView() === 'team' ? 'Team Performance' :
+            currentView() === 'categories' ? 'Category Management' :
+            currentView() === 'tags' ? 'Tag Management' : 'Performance Report' }}
+          </h1>
+          <p class="text-[11px] font-bold text-[#3db5e6] truncate">
+            {{ currentView() === 'questions' ? 'Quality assurance &amp; question management' :
+            currentView() === 'team' ? 'Teacher tasks, reviews &amp; settlement' :
+            currentView() === 'categories' ? 'Question structure &amp; global categories' :
+            currentView() === 'tags' ? 'System-wide tags &amp; frequencies' :
+            'Detailed performance &amp; settlement log' }}
+          </p>
+        </div>
       </div>
-      <div class="flex items-center gap-3">
-        <!-- Settings & Tools Dropdown (Merged QA Tools + Type Guide, next to Profile) -->
+
+      <div class="flex items-center gap-2.5 shrink-0">
+        <!-- Settings & Tools Dropdown -->
         <div class="relative" #qaToolsContainer>
           <button type="button" (click)="showQaToolsMenu.set(!showQaToolsMenu())"
-            class="h-10 px-3.5 bg-white hover:bg-slate-50 border border-gray-200 hover:border-slate-300 rounded-none shadow-sm transition-all flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer"
-            [ngClass]="{ 'border-indigo-400 ring-2 ring-indigo-100 bg-indigo-50/30': showQaToolsMenu() }"
+            class="h-10 px-3.5 bg-[#f8fafb] hover:bg-[#eef9fe] border border-[#e6e6e6] hover:border-[#3db5e6] rounded-none transition-colors flex items-center gap-2 text-xs font-black uppercase tracking-wider text-[#13284c] cursor-pointer"
+            [ngClass]="{ 'border-[#3db5e6] bg-[#eef9fe]': showQaToolsMenu() }"
             title="Settings, QA tools, spellcheck, metrics, and type guide">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-indigo-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-[#3db5e6] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
             </svg>
@@ -103,20 +113,20 @@
         </div>
 
         <!-- User Profile -->
-        <div class="hidden md:flex items-center gap-3 pr-4 border-r border-gray-200">
+        <div class="hidden md:flex items-center gap-3 pl-2 pr-3 border-r border-[#e6e6e6]">
           <a routerLink="/teacher/profile" class="text-right hover:opacity-80 transition cursor-pointer">
             <div class="flex items-center justify-end gap-2">
-              <span class="text-sm font-black text-brand-dark">{{ supabaseService.currentUserName }}</span>
+              <span class="text-xs font-black text-[#13284c]">{{ supabaseService.currentUserName }}</span>
               <span *ngIf="supabaseService.currentUserRole()"
-                [class]="supabaseService.currentUserRole() === 'admin' ? 'bg-blue-100 text-blue-700' : 'bg-indigo-100 text-indigo-700'"
-                class="px-2 py-0.5 text-[9px] font-black uppercase tracking-widest rounded-full">
+                [class]="supabaseService.currentUserRole() === 'admin' ? 'bg-[#13284c] text-white' : 'bg-[#eef9fe] text-[#1c75a6] border border-[#b9e5fb]'"
+                class="px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest">
                 {{ supabaseService.currentUserRole() === 'admin' ? 'System Admin' : 'Teacher' }}
               </span>
             </div>
-            <p class="text-[10px] text-gray-500 font-bold leading-none">{{ supabaseService.currentUser()?.email }}</p>
+            <p class="text-[10px] text-[#808080] font-bold leading-none mt-1">{{ supabaseService.currentUser()?.email }}</p>
           </a>
           <a routerLink="/teacher/profile"
-            class="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center text-gray-700 font-black hover:bg-blue-50 transition cursor-pointer overflow-hidden relative border border-gray-100 z-0">
+            class="w-9 h-9 rounded-full bg-[#eef9fe] flex items-center justify-center text-[#13284c] text-xs font-black hover:ring-2 hover:ring-[#3db5e6] transition cursor-pointer overflow-hidden relative border border-[#b9e5fb] z-0">
             <img *ngIf="supabaseService.currentUserProfile()?.avatar_url"
               [src]="supabaseService.currentUserProfile()?.avatar_url"
               [style.object-position]="supabaseService.currentUserProfile()?.avatar_pos_x + '% ' + supabaseService.currentUserProfile()?.avatar_pos_y + '%'"
@@ -131,7 +141,7 @@
         <!-- Notifications -->
         <div class="relative" #notificationContainer>
           <button (click)="showNotifications.set(!showNotifications())"
-            class="text-gray-400 hover:text-blue-600 transition p-2 relative" title="Notifications">
+            class="h-10 w-10 flex items-center justify-center bg-[#f8fafb] border border-[#e6e6e6] text-[#13284c] hover:border-[#3db5e6] hover:text-[#3db5e6] transition relative cursor-pointer" title="Notifications">
             <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
               stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -199,54 +209,53 @@
           </div>
         </div>
 
-        <button (click)="signOut()" class="text-gray-400 hover:text-red-600 transition p-2" title="Sign Out">
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <button (click)="signOut()" class="h-10 w-10 flex items-center justify-center bg-[#f8fafb] border border-[#e6e6e6] text-[#666666] hover:border-[#ff4539] hover:bg-[#fff2f1] hover:text-[#ff4539] transition cursor-pointer" title="Sign Out">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2"
               d="M10 3H3v18h7M16 17l5-5-5-5M21 12H9" />
           </svg>
         </button>
       </div>
     </div>
+  </header>
+
+  <div class="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
 
     <!-- Top Bar: View Switcher (Left) + Global Bank Summary Trigger (Right) -->
     <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
       <!-- View Switcher -->
-      <div class="flex items-center gap-1 bg-slate-200/70 p-1 rounded-none w-fit border border-slate-200/80">
-        <button (click)="currentView.set('questions')" [class.bg-white]="currentView() === 'questions'"
-          [class.shadow-sm]="currentView() === 'questions'" [class.text-blue-600]="currentView() === 'questions'"
-          class="px-5 py-2 rounded-none font-bold text-xs sm:text-sm transition-all flex items-center gap-2 whitespace-nowrap cursor-pointer"
-          [class.text-slate-600]="currentView() !== 'questions'">
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <div class="flex flex-wrap items-center gap-1 bg-white px-2 rounded-none w-fit border border-[#e6e6e6] shadow-sm">
+        <button (click)="currentView.set('questions')"
+          [ngClass]="currentView() === 'questions' ? 'text-[#13284c] border-[#3db5e6] bg-[#eef9fe]/60' : 'text-[#666666] border-transparent hover:text-[#13284c] hover:bg-[#f8fafb]'"
+          class="px-4 h-11 rounded-none font-black text-xs uppercase tracking-wider border-b-[3px] transition-all flex items-center gap-2 whitespace-nowrap cursor-pointer">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 shrink-0" [class.text-[#3db5e6]]="currentView() === 'questions'" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2"
               d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
           </svg>
           Question Bank
         </button>
-        <button (click)="currentView.set('team')" [class.bg-white]="currentView() === 'team'"
-          [class.shadow-sm]="currentView() === 'team'" [class.text-blue-600]="currentView() === 'team'"
-          class="px-5 py-2 rounded-none font-bold text-xs sm:text-sm transition-all flex items-center gap-2 whitespace-nowrap cursor-pointer"
-          [class.text-slate-600]="currentView() !== 'team'">
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <button (click)="currentView.set('team')"
+          [ngClass]="currentView() === 'team' ? 'text-[#13284c] border-[#3db5e6] bg-[#eef9fe]/60' : 'text-[#666666] border-transparent hover:text-[#13284c] hover:bg-[#f8fafb]'"
+          class="px-4 h-11 rounded-none font-black text-xs uppercase tracking-wider border-b-[3px] transition-all flex items-center gap-2 whitespace-nowrap cursor-pointer">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 shrink-0" [class.text-[#3db5e6]]="currentView() === 'team'" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2"
               d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
           </svg>
           Team &amp; Performance
         </button>
-        <button (click)="currentView.set('categories')" [class.bg-white]="currentView() === 'categories'"
-          [class.shadow-sm]="currentView() === 'categories'" [class.text-blue-600]="currentView() === 'categories'"
-          class="px-5 py-2 rounded-none font-bold text-xs sm:text-sm transition-all flex items-center gap-2 whitespace-nowrap cursor-pointer"
-          [class.text-slate-600]="currentView() !== 'categories'">
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <button (click)="currentView.set('categories')"
+          [ngClass]="currentView() === 'categories' ? 'text-[#13284c] border-[#3db5e6] bg-[#eef9fe]/60' : 'text-[#666666] border-transparent hover:text-[#13284c] hover:bg-[#f8fafb]'"
+          class="px-4 h-11 rounded-none font-black text-xs uppercase tracking-wider border-b-[3px] transition-all flex items-center gap-2 whitespace-nowrap cursor-pointer">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 shrink-0" [class.text-[#3db5e6]]="currentView() === 'categories'" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2"
               d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
           </svg>
           Categories
         </button>
-        <button (click)="currentView.set('tags')" [class.bg-white]="currentView() === 'tags'"
-          [class.shadow-sm]="currentView() === 'tags'" [class.text-blue-600]="currentView() === 'tags'"
-          class="px-5 py-2 rounded-none font-bold text-xs sm:text-sm transition-all flex items-center gap-2 whitespace-nowrap cursor-pointer"
-          [class.text-slate-600]="currentView() !== 'tags'">
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <button (click)="currentView.set('tags')"
+          [ngClass]="currentView() === 'tags' ? 'text-[#13284c] border-[#3db5e6] bg-[#eef9fe]/60' : 'text-[#666666] border-transparent hover:text-[#13284c] hover:bg-[#f8fafb]'"
+          class="px-4 h-11 rounded-none font-black text-xs uppercase tracking-wider border-b-[3px] transition-all flex items-center gap-2 whitespace-nowrap cursor-pointer">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 shrink-0" [class.text-[#3db5e6]]="currentView() === 'tags'" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2"
               d="M7 7h.01M6 20l6.5-6.5A2.5 2.5 0 0011 11a2.5 2.5 0 00-2.5-2.5L2 15v5h4z" />
           </svg>
@@ -1136,6 +1145,10 @@
             </div>
 
             <div class="flex flex-row items-center justify-end gap-2.5 pt-4 border-t border-slate-100 flex-wrap">
+              <button type="button" (click)="openReviewDrawer(q, 'quality')"
+                class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-none font-bold transition text-xs shadow-sm flex items-center gap-1.5">
+                <span>🛡️ QA Review &amp; Comments</span>
+              </button>
               <button [routerLink]="['/teacher/edit-question', q.id]"
                 class="bg-slate-50 text-slate-700 hover:bg-slate-100 px-4 py-2 rounded-none font-bold transition text-xs border border-slate-200">
                 Review Details
@@ -1699,7 +1712,11 @@
               </div>
             </div>
 
-            <div class="flex flex-row items-center justify-end gap-3 pt-4 border-t border-slate-100">
+            <div class="flex flex-row items-center justify-end gap-3 pt-4 border-t border-slate-100 flex-wrap">
+              <button type="button" (click)="openReviewDrawer(q, 'diff')"
+                class="bg-slate-50 text-slate-700 hover:bg-slate-900 hover:text-white px-4 py-2 rounded-none font-bold border border-slate-200 transition text-xs flex items-center gap-1.5">
+                <span>🛡️ QA Audit &amp; Diff</span>
+              </button>
               <button (click)="updateStatus(q.id, 'testing')"
                 class="bg-indigo-50 text-indigo-700 hover:bg-indigo-600 hover:text-white px-5 py-2 rounded-none font-bold border border-indigo-200 transition text-xs flex items-center gap-1.5 shadow-sm">
                 <span>🧪</span>
@@ -3185,6 +3202,13 @@
 
                       <!-- Quick Action Buttons -->
                       <td class="py-3 px-3 text-right whitespace-nowrap space-x-1.5">
+                        <!-- Distractor & QA Audit Button -->
+                        <button type="button" (click)="openReviewDrawer(q, 'psychometrics')"
+                          class="px-2.5 py-1 text-[11px] font-bold rounded border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 transition"
+                          title="Inspect distractor efficiency, r_pb, comments, and QA rubric">
+                          📊 QA / Stats
+                        </button>
+
                         <!-- Expand / Preview Button -->
                         <button type="button" (click)="togglePretestExpand(q.id)"
                           class="px-2.5 py-1 text-[11px] font-bold rounded border bg-white hover:bg-slate-50 text-slate-700 transition"
@@ -4843,6 +4867,28 @@
     </div>
   </div>
 
+    <!-- Sophat.Space Digital Term Result (English <-> Khmer) -->
+    <div *ngIf="sel.sophatTerm as st" class="relative z-10 mb-2.5 p-2.5 bg-emerald-50/90 border border-emerald-200/90 rounded-xl space-y-1.5">
+      <div class="flex items-center justify-between gap-1 text-[11px] font-black text-emerald-900 border-b border-emerald-200/60 pb-1">
+        <span class="flex items-center gap-1">
+          <span>🌐</span> វាក្យសព្ទឌីជីថល (Sophat.Space)
+        </span>
+        <span class="text-xs font-mono font-bold text-emerald-700">{{ st.english }}</span>
+      </div>
+      <div class="flex flex-wrap gap-1.5 pt-0.5">
+        <div *ngFor="let src of (st.sources | keyvalue)" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white border border-emerald-300 text-xs shadow-2xs">
+          <span class="font-extrabold text-slate-800">{{ $any(src.value).term }}</span>
+          <span class="text-[9px] text-emerald-700 font-bold uppercase">({{ src.key }})</span>
+        </div>
+      </div>
+      <div class="pt-1 text-right">
+        <a [href]="sel.sophatUrl" target="_blank" rel="noopener noreferrer" class="text-[10px] text-emerald-700 hover:text-emerald-900 font-bold underline inline-flex items-center gap-0.5">
+          <span>មើលលើ Sophat.Space</span>
+          <span>↗</span>
+        </a>
+      </div>
+    </div>
+
   <!-- Add to Dictionary Button (if invalid or unknown word) -->
   <div *ngIf="!sel.isValid" class="relative z-10 mb-2.5">
     <button type="button"
@@ -5468,3 +5514,17 @@
     </div>
   </div>
 </p-dialog>
+
+<!-- COLLABORATIVE QA REVIEW, COMMENTS, DIFF & AUDIT DRAWER -->
+<app-question-review-drawer
+  [visible]="showReviewDrawer()"
+  (visibleChange)="showReviewDrawer.set($event)"
+  [question]="activeReviewQuestion()"
+  [siblingQuestions]="allQuestions()"
+  [assignedReviewerCount]="activeReviewQuestion() ? getAssignedReviewerCount(activeReviewQuestion()!.id) : 1"
+  [reviewStage]="'final_audit'"
+  [canReview]="true"
+  [initialTab]="reviewDrawerTab()"
+  (statusChanged)="onReviewDrawerStatusChanged($event)"
+  (versionBranched)="onReviewDrawerBranched($event)">
+</app-question-review-drawer>

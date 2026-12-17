@@ -2,7 +2,7 @@ import { Component, signal, OnInit, effect } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { SupabaseService } from '../services/supabase.service';
-import { Router } from '@angular/router';
+import { Router, RouterModule } from '@angular/router';
 
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
@@ -13,7 +13,7 @@ import { InputIconModule } from 'primeng/inputicon';
 @Component({
   selector: 'app-auth',
   standalone: true,
-  imports: [CommonModule, FormsModule, ButtonModule, InputTextModule, PasswordModule, IconFieldModule, InputIconModule],
+  imports: [CommonModule, FormsModule, RouterModule, ButtonModule, InputTextModule, PasswordModule, IconFieldModule, InputIconModule],
   templateUrl: './auth.html',
   styleUrl: './auth.css'
 })

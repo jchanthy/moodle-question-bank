@@ -19,7 +19,10 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { createClient } from '@supabase/supabase-js';
 import { environment } from '../../environments/environment';
 import { PreTestService, TestRoomAdminItem, RoomParticipantResult } from '../services/pre-test.service';
-import { KhmerSpellCheckService, SpellCheckToken, SpellCheckReport } from '../services/khmer-spellcheck.service';
+import { KhmerSpellCheckService, SpellCheckToken, SpellCheckReport, SophatTerm } from '../services/khmer-spellcheck.service';
+import { QuestionQualityService } from '../services/question-quality.service';
+import { QuestionCollaborationService } from '../services/question-collaboration.service';
+import { QuestionReviewDrawerComponent, ReviewDrawerTab } from '../components/question-review-drawer/question-review-drawer';
 
 interface Question {
   id: string;
@@ -93,7 +96,7 @@ interface Category {
   imports: [
     CommonModule, RouterModule, FormsModule,
     AutoCompleteModule, ToastModule, PaginatorModule, ButtonModule,
-    DialogModule, MatIcon
+    DialogModule, MatIcon, QuestionReviewDrawerComponent
   ],
   providers: [MessageService],
   templateUrl: './admin-dashboard.html',
@@ -103,6 +106,49 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   supabaseService = inject(SupabaseService);
   router = inject(Router);
   messageService = inject(MessageService);
+  qualityService = inject(QuestionQualityService);
+  collabService = inject(QuestionCollaborationService);
+
+  // Collaborative QA Review & Audit Drawer State
+  showReviewDrawer = signal(false);
+  activeReviewQuestion = signal<Question | null>(null);
+  reviewDrawerTab = signal<ReviewDrawerTab>('quality');
+  pendingRoomPinnedQuestionIds = signal<string[]>([]);
+
+  isQuestionFrozen(q: Question | null | undefined): boolean {
+    return q?.status === 'approved';
+  }
+
+  getAssignedReviewerCount(questionId: string): number {
+    const count = new Set(
+      this.allAssignments()
+        .filter(a => a.question_id === questionId)
+        .map(a => a.assigned_to_id)
+    ).size;
+    return Math.max(1, count);
+  }
+
+  openReviewDrawer(q: Question, tab: ReviewDrawerTab = 'quality') {
+    this.activeReviewQuestion.set(q);
+    this.reviewDrawerTab.set(tab);
+    this.showReviewDrawer.set(true);
+  }
+
+  async onReviewDrawerStatusChanged(evt: { questionId: string; newStatus: string; message: string }) {
+    this.showToast(evt.message, 'success');
+    await this.loadAllQuestionsData();
+    this.loadQuestionsForActiveTab();
+    this.loadQuestionTypeCounts();
+    const updated = this.allQuestions().find(item => item.id === evt.questionId) || null;
+    if (updated) this.activeReviewQuestion.set(updated);
+  }
+
+  async onReviewDrawerBranched(evt: { newQuestionId: string }) {
+    this.showReviewDrawer.set(false);
+    this.showToast('Created new Draft revision — opening editor.', 'success');
+    await this.loadAllQuestionsData();
+    this.router.navigate(['/teacher/edit-question', evt.newQuestionId]);
+  }
   notificationService = inject(NotificationService);
   preTestService = inject(PreTestService);
   elementRef = inject(ElementRef);
@@ -122,6 +168,8 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     suggestions: string[];
     subWords: string[];
     definition: string | null;
+    sophatTerm?: SophatTerm | null;
+    sophatUrl?: string;
     url: string;
     x: number;
     y: number;
@@ -409,6 +457,8 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     const suggestions = !isValid ? this.spellCheckService.getSuggestions(cleanWord, 4) : [];
     const definition = this.spellCheckService.getDefinition(cleanWord);
     const url = this.spellCheckService.getDictionaryUrl(cleanWord);
+    const sophatTerm = this.spellCheckService.findSophatTerm(cleanWord);
+    const sophatUrl = this.spellCheckService.getSophatUrl(sophatTerm?.slug || cleanWord);
 
     // Segment compound phrase into subwords if any
     let subWords: string[] = [];
@@ -429,10 +479,12 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
 
     this.activeSelectionLookup.set({
       word: cleanWord,
-      isValid,
+      isValid: isValid || !!sophatTerm,
       suggestions,
       subWords,
       definition,
+      sophatTerm,
+      sophatUrl,
       url,
       x,
       y,
@@ -1445,6 +1497,12 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
 
   async saveInlineText(q: Question) {
     if (!this.editingTextValue.trim()) return;
+    if (q.status === 'approved') {
+      this.showToast('Approved questions are frozen for quality integrity. Open QA Review → Create Draft v+1 to edit.', 'info');
+      this.editingTextQuestionId.set(null);
+      this.openReviewDrawer(q, 'quality');
+      return;
+    }
     this.savingInline.set(true);
     try {
       let finalValue = normalizeSpecialGlyphs(this.editingTextValue.trim());
@@ -1463,6 +1521,15 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
       if (!updData || updData.length === 0) {
         throw new Error('Database update returned 0 modified rows. Please check permissions.');
       }
+
+      await this.collabService.logAuditEvent({
+        familyId: q.parent_id || q.id,
+        questionId: q.id,
+        action: 'inline_stem_edited',
+        fromStatus: q.status,
+        toStatus: q.status,
+        diffJson: { before: original, after: finalValue }
+      });
 
       q.question_text = finalValue;
 
@@ -1527,6 +1594,12 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
 
   async saveChoiceText(ans: any, q: Question) {
     if (!this.editingChoiceText.trim()) return;
+    if (q.status === 'approved') {
+      this.showToast('Approved questions are frozen. Open QA Review → Create Draft v+1 to edit choices.', 'info');
+      this.editingChoiceId.set(null);
+      this.openReviewDrawer(q, 'quality');
+      return;
+    }
     this.savingInline.set(true);
     try {
       let finalValue = this.editingChoiceText.trim();
@@ -1539,6 +1612,15 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
       if (!ok) {
         throw new Error('Failed to save choice to database.');
       }
+
+      await this.collabService.logAuditEvent({
+        familyId: q.parent_id || q.id,
+        questionId: q.id,
+        action: 'inline_choice_edited',
+        fromStatus: q.status,
+        toStatus: q.status,
+        diffJson: { answer_id: ans.id, before: original, after: finalValue }
+      });
 
       // Update in memory state
       const updatedQuestions = this.allQuestions().map(item => {
@@ -1599,32 +1681,62 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   }
 
   async toggleChoiceCorrect(ans: any, q: Question) {
-    const isCurrentlyCorrect = ans.fraction > 0;
-    const newFraction = isCurrentlyCorrect ? 0.0 : 1.0;
-    
-    try {
-      const { error } = await this.supabaseService.db
-        .from('answers')
-        .update({ fraction: newFraction })
-        .eq('id', ans.id);
+    if (q.status === 'approved') {
+      this.showToast('Approved questions are frozen. Open QA Review → Create Draft v+1 to change answer keys.', 'info');
+      this.openReviewDrawer(q, 'quality');
+      return;
+    }
 
-      if (error) throw error;
+    const isSingle = q.metadata?.['single'] !== false;
+    const allChoices = q.answers || [ans];
+    // Fix critical 1.0 -> 100 Moodle percentage scale bug & enforce single/multi sum = 100%
+    const fractionMap = this.qualityService.computeToggledFractions(allChoices, ans.id, isSingle);
+    const nextTargetFraction = fractionMap.get(ans.id) ?? (Number(ans.fraction) > 0 ? 0 : 100);
+
+    try {
+      const updateOps: Promise<any>[] = [];
+      for (const a of allChoices) {
+        const nextFrac = fractionMap.get(a.id);
+        if (nextFrac !== undefined && Number(a.fraction) !== nextFrac) {
+          updateOps.push(
+            this.supabaseService.db
+              .from('answers')
+              .update({ fraction: nextFrac })
+              .eq('id', a.id) as unknown as Promise<any>
+          );
+        }
+      }
+      const results = await Promise.all(updateOps);
+      const firstErr = results.find(r => r?.error)?.error;
+      if (firstErr) throw firstErr;
+
+      await this.collabService.logAuditEvent({
+        familyId: q.parent_id || q.id,
+        questionId: q.id,
+        action: 'inline_answer_key_toggled',
+        fromStatus: q.status,
+        toStatus: q.status,
+        diffJson: { answer_id: ans.id, new_fraction: nextTargetFraction }
+      });
 
       // Update in memory state
       const updatedQuestions = this.allQuestions().map(item => {
         if (item.id === q.id && item.answers) {
           const updatedAnswers = item.answers.map((a: any) => {
-            if (a.id === ans.id) {
-              return { ...a, fraction: newFraction };
-            }
-            return a;
+            const nextFrac = fractionMap.get(a.id);
+            return nextFrac !== undefined ? { ...a, fraction: nextFrac } : a;
           });
           return { ...item, answers: updatedAnswers };
         }
         return item;
       });
       this.allQuestions.set(updatedQuestions);
-      this.showToast(isCurrentlyCorrect ? 'Marked option as Incorrect' : 'Marked option as Correct', 'success');
+      this.showToast(
+        nextTargetFraction > 0
+          ? `Marked option as Correct (${nextTargetFraction}%)`
+          : 'Marked option as Incorrect (0%)',
+        'success'
+      );
     } catch (e: any) {
       this.showToast(e.message, 'error');
     }
@@ -2398,10 +2510,40 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   }
 
   async updateStatus(id: string, status: 'approved' | 'rejected' | 'testing') {
+    const localQ = this.allQuestions().find(item => item.id === id);
+
+    // Replace raw prompt() on reject with the structured QA Review & Comments Drawer
+    if (status === 'rejected' && localQ) {
+      this.openReviewDrawer(localQ, 'quality');
+      return;
+    }
+
+    // Automated Pre-Flight Quality Gate before releasing a question to Ready (Approved)
+    if (status === 'approved' && localQ) {
+      const comments = await this.collabService.loadComments(localQ.id, localQ.parent_id || localQ.id, localQ.metadata?.comments || []);
+      const openBlockers = comments.filter(c => c.severity === 'blocker' && !c.resolved_at).length;
+      const report = this.qualityService.evaluateQuestionQuality({
+        question: localQ,
+        answers: localQ.answers || [],
+        openBlockerComments: openBlockers,
+        siblingQuestions: this.allQuestions()
+      });
+
+      if (!report.passed) {
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Quality Release Gate Blocked',
+          detail: `${report.blockers.length} critical issue(s): ${report.blockers[0].title}. Resolve in QA Review first.`
+        });
+        this.openReviewDrawer(localQ, 'quality');
+        return;
+      }
+    }
+
     // Fetch the question to get details and current status
     const { data: question } = await this.supabaseService.db
       .from('questions')
-      .select('name, status, created_by, metadata')
+      .select('name, status, created_by, parent_id, metadata')
       .eq('id', id)
       .single();
 
@@ -2420,25 +2562,6 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
         ...(question.metadata || {}),
         approved_at: nowIso
       };
-    } else if (question && status === 'rejected') {
-      const reason = prompt('Reason for rejection:');
-      if (reason === null) return;
-
-      const trimmedReason = reason.trim() || 'Rejected by reviewer.';
-      const newComment = {
-        user: this.supabaseService.currentUserName,
-        text: trimmedReason,
-        date: nowIso
-      };
-
-      const currentComments = (question.metadata as any)?.comments || [];
-      extraMetadata = {
-        ...(question.metadata || {}),
-        rejection_reason: trimmedReason,
-        rejected_by: this.supabaseService.currentUserName,
-        rejected_at: nowIso,
-        comments: [...currentComments, newComment]
-      };
     }
 
     const updateData: any = { status };
@@ -2452,6 +2575,14 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
       .eq('id', id);
 
     if (!error) {
+      await this.collabService.logAuditEvent({
+        familyId: question?.parent_id || id,
+        questionId: id,
+        action: `status_${status}`,
+        fromStatus: question?.status || null,
+        toStatus: status
+      });
+
       await this.supabaseService.db
         .from('assignments')
         .update({ 
@@ -2563,6 +2694,33 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     const ids = Array.from(this.selectedQuestionIds());
     if (ids.length === 0) return;
 
+    // Pre-Flight Quality Gate on Bulk Release to Approved
+    if (status === 'approved') {
+      const allQs = this.allQuestions();
+      const failedItems = ids
+        .map(id => allQs.find(q => q.id === id))
+        .filter((q): q is Question => !!q)
+        .map(q => ({
+          q,
+          report: this.qualityService.evaluateQuestionQuality({
+            question: q,
+            answers: q.answers || [],
+            siblingQuestions: allQs
+          })
+        }))
+        .filter(x => !x.report.passed);
+
+      if (failedItems.length > 0) {
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Bulk Release Blocked by Quality Gate',
+          detail: `${failedItems.length} selected question(s) have critical blockers (e.g. "${failedItems[0].q.name}": ${failedItems[0].report.blockers[0].title}). Fix them before approving.`
+        });
+        this.openReviewDrawer(failedItems[0].q, 'quality');
+        return;
+      }
+    }
+
     const actionLabels: Record<string, string> = {
       testing: 'Move to Test Pool',
       approved: 'Approve for Production',
@@ -2671,6 +2829,7 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   }
 
   openCreateRoomModal(subjectId?: string) {
+    this.pendingRoomPinnedQuestionIds.set([]);
     this.newRoomTitle.set('');
     this.newRoomPasscode.set('');
     this.newRoomAudience.set('any');
@@ -2698,6 +2857,7 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     const firstCat = selectedQs[0]?.category_id;
     const catName = this.getCategoryName(firstCat) || 'Test Session';
 
+    this.pendingRoomPinnedQuestionIds.set(ids);
     this.newRoomTitle.set(`${catName} Practice (${ids.length} Qs)`);
     this.newRoomSubjectId.set(firstCat || (this.categories()[0]?.id || ''));
     this.newRoomQuestionLimit.set(ids.length);
@@ -2753,6 +2913,18 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
         time_limit_minutes: this.newRoomTimeLimitMinutes() || null,
         expires_at: expiresAt
       });
+
+      // Pin exact selected questions to this room (Pre-Testing 2.0)
+      const pinnedIds = this.pendingRoomPinnedQuestionIds();
+      if (pinnedIds.length > 0) {
+        try {
+          await this.preTestService.setRoomQuestions(res.id, pinnedIds);
+        } catch (pinErr) {
+          console.warn('Could not pin room questions (apply migration 20261217 to enable):', pinErr);
+        } finally {
+          this.pendingRoomPinnedQuestionIds.set([]);
+        }
+      }
 
       this.messageService.add({
         severity: 'success',
@@ -2932,6 +3104,9 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   }
 
   getRoomPoolCount(room: TestRoomAdminItem): number {
+    if (room.pinned_question_count && room.pinned_question_count > 0) {
+      return room.pinned_question_count;
+    }
     return this.getSubjectTestingCount(room.subject_id);
   }
 

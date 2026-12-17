@@ -18,7 +18,11 @@ import { ButtonModule } from 'primeng/button';
 import { MatIcon } from '@angular/material/icon';
 import { MatButton } from '@angular/material/button';
 import { MatTooltip } from '@angular/material/tooltip';
-import { KhmerSpellCheckService, SpellCheckToken, SpellCheckReport } from '../services/khmer-spellcheck.service';
+import { KhmerSpellCheckService, SpellCheckToken, SpellCheckReport, SophatTerm } from '../services/khmer-spellcheck.service';
+import { QuestionQualityService } from '../services/question-quality.service';
+import { QuestionCollaborationService, ReviewStage } from '../services/question-collaboration.service';
+import { QuestionReviewDrawerComponent, ReviewDrawerTab } from '../components/question-review-drawer/question-review-drawer';
+import { QuestionPaginationComponent } from '../components/question-pagination/question-pagination';
 
 export interface Question {
   id: string;
@@ -87,7 +91,7 @@ export interface Category {
     CommonModule, RouterModule, FormsModule, ReactiveFormsModule,
     SelectModule, TableModule, DialogModule, 
     ToastModule, PaginatorModule, DrawerModule, ButtonModule,
-    MatIcon
+    MatIcon, QuestionReviewDrawerComponent, QuestionPaginationComponent
   ],
   providers: [MessageService],
   templateUrl: './teacher-dashboard.html',
@@ -101,7 +105,57 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
   notificationService = inject(NotificationService);
   elementRef = inject(ElementRef);
   spellCheckService = inject(KhmerSpellCheckService);
+  qualityService = inject(QuestionQualityService);
+  collabService = inject(QuestionCollaborationService);
   Math = Math;
+
+  // Collaborative QA Review & Comments Drawer State
+  showReviewDrawer = signal(false);
+  activeReviewQuestion = signal<Question | null>(null);
+  reviewDrawerTab = signal<ReviewDrawerTab>('quality');
+
+  openReviewDrawer(q: Question, tab: ReviewDrawerTab = 'quality') {
+    this.activeReviewQuestion.set(q);
+    this.reviewDrawerTab.set(tab);
+    this.showReviewDrawer.set(true);
+  }
+
+  getReviewStageForQuestion(q: Question | null): ReviewStage {
+    if (!q) return 'subject_peer';
+    if (q.status === 'pending_teacher_review') return 'teacher_verify';
+    const role = this.supabaseService.currentUserRole();
+    if (role === 'admin' || role === 'super_admin') return 'final_audit';
+    if (role === 'qa_auditor') return 'language_qa';
+    return 'subject_peer';
+  }
+
+  canReviewQuestion(q: Question | null): boolean {
+    if (!q) return false;
+    const role = this.supabaseService.currentUserRole();
+    if (role === 'assistant_teacher') return false;
+    return ['teacher', 'qa_auditor', 'admin', 'super_admin'].includes(role || '');
+  }
+
+  getReviewerQuorumCount(q: Question | null): number {
+    if (!q) return 1;
+    const assigned = q.metadata?.assigned_reviewers?.length || 0;
+    return Math.max(1, assigned);
+  }
+
+  async onReviewDrawerStatusChanged(evt: { questionId: string; newStatus: string; message: string }) {
+    this.showToast(evt.message, 'success');
+    await Promise.all([
+      this.loadMyQuestions(),
+      this.loadAssignedQuestions(),
+      this.loadAssistantSubmissions()
+    ]);
+  }
+
+  async onReviewDrawerBranched(evt: { newQuestionId: string }) {
+    this.showReviewDrawer.set(false);
+    this.showToast('Created new Draft revision — opening editor.', 'success');
+    this.router.navigate(['/teacher/edit-question', evt.newQuestionId]);
+  }
 
   // Inline Khmer spell check state
   spellCheckActive = signal(true);
@@ -274,6 +328,8 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
     suggestions: string[];
     subWords: string[];
     definition: string | null;
+    sophatTerm?: SophatTerm | null;
+    sophatUrl?: string;
     url: string;
     x: number;
     y: number;
@@ -402,6 +458,8 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
     const suggestions = !isValid ? this.spellCheckService.getSuggestions(cleanWord, 4) : [];
     const definition = this.spellCheckService.getDefinition(cleanWord);
     const url = this.spellCheckService.getDictionaryUrl(cleanWord);
+    const sophatTerm = this.spellCheckService.findSophatTerm(cleanWord);
+    const sophatUrl = this.spellCheckService.getSophatUrl(sophatTerm?.slug || cleanWord);
 
     // Segment compound phrase into subwords if any
     let subWords: string[] = [];
@@ -422,10 +480,12 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
 
     this.activeSelectionLookup.set({
       word: cleanWord,
-      isValid,
+      isValid: isValid || !!sophatTerm,
       suggestions,
       subWords,
       definition,
+      sophatTerm,
+      sophatUrl,
       url,
       x,
       y,
@@ -654,6 +714,86 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
         this.activeSelectionLookup.set(null);
       }
     }
+
+    // Auto-save inline question text when clicking outside the edit box
+    const editingQId = this.editingTextQuestionId();
+    if (editingQId && !this.savingInline()) {
+      const target = event.target as HTMLElement;
+      if (
+        !target.closest('.question-edit-box') &&
+        !target.closest('.spell-suggestion-popup') &&
+        !target.closest('.dict-lookup-popup')
+      ) {
+        const q = this.filteredQuestions().find(item => item.id === editingQId);
+        if (q) {
+          this.autoSaveOrCloseQuestionText(q);
+        } else {
+          this.editingTextQuestionId.set(null);
+        }
+      }
+    }
+
+    // Auto-save inline choice text when clicking outside the edit box
+    const editingCId = this.editingChoiceId();
+    if (editingCId && !this.savingInline()) {
+      const target = event.target as HTMLElement;
+      if (
+        !target.closest('.choice-edit-box') &&
+        !target.closest('.spell-suggestion-popup') &&
+        !target.closest('.dict-lookup-popup')
+      ) {
+        const match = this.findQuestionAndChoiceById(editingCId);
+        if (match) {
+          this.autoSaveOrCloseChoiceText(match.ans, match.question);
+        } else {
+          this.editingChoiceId.set(null);
+        }
+      }
+    }
+  }
+
+  private findQuestionAndChoiceById(choiceId: string): { question: Question; ans: any } | null {
+    for (const q of this.filteredQuestions()) {
+      const ans = q.answers?.find((a: any) => a.id === choiceId);
+      if (ans) return { question: q, ans };
+    }
+    return null;
+  }
+
+  private autoSaveOrCloseQuestionText(q: Question) {
+    const trimmed = (this.editingTextValue || '').trim();
+    if (!trimmed) {
+      this.editingTextQuestionId.set(null);
+      return;
+    }
+    const original = q.question_text || '';
+    let candidate = normalizeSpecialGlyphs(trimmed);
+    if (original.toLowerCase().startsWith('<p>') && original.toLowerCase().endsWith('</p>')) {
+      candidate = `<p>${candidate}</p>`;
+    }
+    if (candidate === original) {
+      this.editingTextQuestionId.set(null);
+      return;
+    }
+    this.saveInlineText(q);
+  }
+
+  private autoSaveOrCloseChoiceText(ans: any, q: Question) {
+    const trimmed = (this.editingChoiceText || '').trim();
+    if (!trimmed) {
+      this.editingChoiceId.set(null);
+      return;
+    }
+    const original = ans.answer_text || '';
+    let candidate = normalizeSpecialGlyphs(trimmed);
+    if (original.toLowerCase().startsWith('<p>') && original.toLowerCase().endsWith('</p>')) {
+      candidate = `<p>${candidate}</p>`;
+    }
+    if (candidate === original) {
+      this.editingChoiceId.set(null);
+      return;
+    }
+    this.saveChoiceText(ans, q);
   }
 
   @HostListener('document:keydown', ['$event'])
@@ -686,8 +826,40 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
       }, 50);
     }
 
-    // Close on Escape or clear search text filter
+    // ArrowLeft / ArrowRight pagination shortcuts when not typing in an input or modal
+    const isModalOpen =
+      this.showCommandPalette() ||
+      this.showImportModal() ||
+      this.showCategoryPanel() ||
+      this.showComments() ||
+      this.showReviewDrawer() ||
+      !!this.categoryToDelete();
+
+    if (!isEditing && !isModalOpen && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      if (event.key === 'ArrowRight' && this.safeCurrentPage() < this.totalPages()) {
+        event.preventDefault();
+        this.onPageChange(this.safeCurrentPage() + 1, false);
+        return;
+      }
+      if (event.key === 'ArrowLeft' && this.safeCurrentPage() > 1) {
+        event.preventDefault();
+        this.onPageChange(this.safeCurrentPage() - 1, false);
+        return;
+      }
+    }
+
+    // Close on Escape or cancel inline edit / clear search text filter
     if (event.key === 'Escape') {
+      if (this.editingTextQuestionId()) {
+        this.editingTextQuestionId.set(null);
+        this.activeSpellSuggestion.set(null);
+        return;
+      }
+      if (this.editingChoiceId()) {
+        this.editingChoiceId.set(null);
+        this.activeSpellSuggestion.set(null);
+        return;
+      }
       if (this.showCommandPalette()) {
         this.showCommandPalette.set(false);
       } else {
@@ -702,20 +874,30 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
     }
   }
 
-  @HostListener('window:scroll', [])
-  onWindowScroll() {
-    const threshold = 300; // px from bottom of the page
-    const position = window.scrollY + window.innerHeight;
-    const height = document.documentElement.scrollHeight;
+  // Headroom-style auto-hide navbar: hides on scroll down to maximize question space, reveals on scroll up
+  isNavbarHidden = signal(false);
+  private lastScrollY = 0;
+  private ignoreNavbarScrollUntil = 0;
 
-    if (position >= height - threshold) {
-      const totalMatching = this.filteredQuestions().length;
-      const currentlyLoaded = this.currentPage() * this.pageSize();
-      
-      if (currentlyLoaded < totalMatching) {
-        // Load the next page/chunk of questions dynamically!
-        this.currentPage.update(val => val + 1);
-      }
+  @HostListener('window:scroll')
+  onNavbarScroll() {
+    const currentY = window.scrollY || document.documentElement.scrollTop || 0;
+    if (Date.now() < this.ignoreNavbarScrollUntil) {
+      this.lastScrollY = currentY;
+      return;
+    }
+    if (currentY < 80 || this.showNotifications()) {
+      this.isNavbarHidden.set(false);
+      this.lastScrollY = currentY;
+      return;
+    }
+    const delta = currentY - this.lastScrollY;
+    if (delta > 8) {
+      this.isNavbarHidden.set(true);
+      this.lastScrollY = currentY;
+    } else if (delta < -6) {
+      this.isNavbarHidden.set(false);
+      this.lastScrollY = currentY;
     }
   }
 
@@ -924,10 +1106,20 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
     return Object.keys(this.typeLabels).sort();
   });
 
-  // Selection & Pagination
+  // Selection & Unified Pagination (Default: 1 question per screen, persisted)
   selectedIds = signal<Set<string>>(new Set());
+  readonly itemsPerPageOptions = [1, 5, 10, 20, 50];
   currentPage = signal(1);
-  pageSize = signal(10);
+  pageSize = signal<number>(
+    (() => {
+      try {
+        const saved = typeof localStorage !== 'undefined' ? Number(localStorage.getItem('teacher_questions_page_size')) : NaN;
+        return [1, 5, 10, 20, 50].includes(saved) ? saved : 1;
+      } catch {
+        return 1;
+      }
+    })()
+  );
   lastEditedId = signal<string | null>(null);
   showCommandPalette = signal(false);
   paletteQuery = signal('');
@@ -1091,8 +1283,11 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
       // Type filter
       if (type && q.qtype !== type) return false;
 
-      // Category filter
-      if (catId && q.category_id !== catId) return false;
+      // Category filter (includes selected category and all of its nested subcategories)
+      if (catId) {
+        const branchIds = this.getCategoryBranchIds(catId);
+        if (!q.category_id || !branchIds.has(q.category_id)) return false;
+      }
 
       // Date range filter
       if (dateFrom || dateTo) {
@@ -1135,11 +1330,68 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
     });
   });
 
-  paginatedQuestions = computed(() => {
-    const questions = this.filteredQuestions();
-    const countToLoad = this.currentPage() * this.pageSize();
-    return questions.slice(0, countToLoad);
+  totalPages = computed(() => {
+    const total = this.filteredQuestions().length;
+    const size = Math.max(1, this.pageSize());
+    return Math.max(1, Math.ceil(total / size));
   });
+
+  safeCurrentPage = computed(() => {
+    return Math.max(1, Math.min(this.currentPage(), this.totalPages()));
+  });
+
+  paginatedQuestions = computed(() => {
+    const all = this.filteredQuestions();
+    if (all.length === 0) return [];
+    const size = Math.max(1, this.pageSize());
+    const start = (this.safeCurrentPage() - 1) * size;
+    return all.slice(start, start + size);
+  });
+
+  displayedQuestions = this.paginatedQuestions;
+
+  onPageChange(page: number, scrollToListTop = false) {
+    const clamped = Math.max(1, Math.min(Number(page) || 1, this.totalPages()));
+    this.currentPage.set(clamped);
+    if (scrollToListTop) {
+      // Keep navbar hidden during programmatic page-change scroll so the full question box stays visible
+      this.isNavbarHidden.set(true);
+      this.ignoreNavbarScrollUntil = Date.now() + 750;
+      setTimeout(() => {
+        const el = document.getElementById('question-list-top');
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }, 20);
+    }
+  }
+
+  onPageSizeChange(size: number) {
+    const nextSize = Math.max(1, Number(size) || 1);
+    this.pageSize.set(nextSize);
+    this.currentPage.set(1);
+    try {
+      localStorage.setItem('teacher_questions_page_size', String(nextSize));
+    } catch {}
+  }
+
+  isDuplicateTitle(question: Question): boolean {
+    if (!question?.name || !question?.question_text) return false;
+    const normName = question.name.replace(/\s+/g, ' ').trim().toLowerCase();
+    const normText = question.question_text
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/&nbsp;/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toLowerCase();
+    return normName === normText || normText.startsWith(normName);
+  }
+
+  getCategoryNameById(catId: string | null | undefined): string {
+    if (!catId) return '';
+    const cat = this.categories().find(c => c.id === catId);
+    return cat ? this.formatCategoryName(cat.name) : '';
+  }
   
   categoryOptions = computed(() => {
     const cat = this.categoryToDelete();
@@ -1182,9 +1434,10 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
     assistant.forEach(q => combinedMap.set(q.id, q));
     let list = Array.from(combinedMap.values());
 
-    // Filter by Category if selected
-    if (catId) {
-      list = list.filter(q => q.category_id === catId);
+    // Filter by Category if selected (includes nested subcategories)
+    const branchIds = catId ? this.getCategoryBranchIds(catId) : null;
+    if (branchIds) {
+      list = list.filter(q => !!q.category_id && branchIds.has(q.category_id));
     }
 
     // Filter by active View to keep stat cards 100% synchronized with the question list below
@@ -1215,8 +1468,8 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
 
     const latestList = Array.from(familyMap.values());
     const role = this.supabaseService.currentUserRole();
-    const assignedPending = this.assignedQuestions().filter(q => !q.assignment_completed_at && (!catId || q.category_id === catId)).length;
-    const assistantPending = this.assistantSubmissions().filter(q => !catId || q.category_id === catId).length;
+    const assignedPending = this.assignedQuestions().filter(q => !q.assignment_completed_at && (!branchIds || (!!q.category_id && branchIds.has(q.category_id)))).length;
+    const assistantPending = this.assistantSubmissions().filter(q => !branchIds || (!!q.category_id && branchIds.has(q.category_id))).length;
 
     return {
       total: latestList.length,
@@ -1531,9 +1784,10 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
       // Scope to the current teacher's authored questions
       query = query.or(`created_by.eq.${user.id},metadata->>author_id.eq.${user.id}`);
 
-      // Apply category filter if selected
+      // Apply category filter if selected (includes nested subcategories)
       if (this.selectedCategoryId()) {
-        query = query.eq('category_id', this.selectedCategoryId()!);
+        const branchIds = Array.from(this.getCategoryBranchIds(this.selectedCategoryId()!));
+        query = query.in('category_id', branchIds);
       }
 
       // Apply filters
@@ -1788,16 +2042,191 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
   }
 
   flatCategories = computed(() => {
+    const all = this.categories();
+    const idSet = new Set(all.map(c => c.id));
     const flat: Category[] = [];
+    const visited = new Set<string>();
+
     const build = (parentId: string | null, depth: number) => {
-      const children = this.categories().filter(c => c.parent_id === parentId);
+      const children = all.filter(c => {
+        if (visited.has(c.id)) return false;
+        if (parentId === null) {
+          // Include top-level categories AND any orphaned categories whose parent is missing
+          return !c.parent_id || !idSet.has(c.parent_id);
+        }
+        return c.parent_id === parentId;
+      });
       children.forEach(c => {
+        visited.add(c.id);
         flat.push({ ...c, depth });
         build(c.id, depth + 1);
       });
     };
+
     build(null, 0);
     return flat;
+  });
+
+  getCategoryBranchIds(catId: string): Set<string> {
+    const ids = new Set<string>([catId]);
+    const all = this.categories();
+    const collect = (parentId: string) => {
+      for (const c of all) {
+        if (c.parent_id === parentId && !ids.has(c.id)) {
+          ids.add(c.id);
+          collect(c.id);
+        }
+      }
+    };
+    collect(catId);
+    return ids;
+  }
+
+  canManageCategory(cat: Category): boolean {
+    const user = this.supabaseService.currentUser();
+    const role = this.supabaseService.currentUserRole();
+    if (!user) return false;
+    if (role === 'admin' || role === 'super_admin') return true;
+    return cat.created_by === user.id;
+  }
+
+  canSetGlobalCategory(): boolean {
+    const role = this.supabaseService.currentUserRole();
+    return role === 'admin' || role === 'super_admin' || role === 'teacher';
+  }
+
+  async toggleCategoryGlobal(cat: Category) {
+    if (!this.canSetGlobalCategory()) return;
+    const nextGlobal = !cat.is_global;
+    const { data, error } = await this.supabaseService.db
+      .from('question_categories')
+      .update({ is_global: nextGlobal })
+      .eq('id', cat.id)
+      .select();
+
+    if (error) {
+      this.showToast('Failed to update global status: ' + error.message, 'error');
+    } else if (!data || data.length === 0) {
+      this.showToast('You do not have permission to change this category.', 'error');
+    } else {
+      this.showToast(nextGlobal ? 'Category set to Global' : 'Category set to Private', 'success');
+      this.loadCategories();
+    }
+  }
+
+  // Deduplicated latest-version questions for the currently active view (used for accurate category counts)
+  activeViewLatestQuestions = computed(() => {
+    const user = this.supabaseService.currentUser();
+    const view = this.currentView();
+    let list: Question[] = [];
+
+    if (view === 'assigned') {
+      list = this.assignedQuestions();
+    } else if (view === 'assistant_submissions') {
+      list = this.assistantSubmissions();
+    } else if (view === 'archive') {
+      list = this.allQuestions().filter(
+        q => q.deleted_at !== null && (!user || q.created_by === user.id || q.metadata?.author_id === user.id)
+      );
+    } else {
+      list = this.allQuestions().filter(
+        q => q.deleted_at === null && (!user || q.created_by === user.id || q.metadata?.author_id === user.id)
+      );
+    }
+
+    const familyMap = new Map<string, Question>();
+    for (const q of list) {
+      const familyId = q.parent_id || q.id;
+      const existing = familyMap.get(familyId);
+      if (!existing || q.version > existing.version) {
+        familyMap.set(familyId, q);
+      }
+    }
+    return Array.from(familyMap.values());
+  });
+
+  activeViewTotalCount = computed(() => {
+    if (this.currentView() === 'my') {
+      return this.myQuestionsCount();
+    }
+    return this.activeViewLatestQuestions().length;
+  });
+
+  // Per-category counts for the active view, rolled up into parent categories
+  activeViewCategoryCounts = computed(() => {
+    const directCounts = new Map<string, number>();
+    if (this.currentView() === 'my') {
+      this.myCategoryCounts().forEach((count, id) => directCounts.set(id, count));
+    } else {
+      for (const q of this.activeViewLatestQuestions()) {
+        if (q.category_id) {
+          directCounts.set(q.category_id, (directCounts.get(q.category_id) || 0) + 1);
+        }
+      }
+    }
+
+    const rolledUp = new Map<string, number>();
+    for (const cat of this.categories()) {
+      const branchIds = this.getCategoryBranchIds(cat.id);
+      let total = 0;
+      for (const id of branchIds) {
+        total += directCounts.get(id) || 0;
+      }
+      rolledUp.set(cat.id, total);
+    }
+    return rolledUp;
+  });
+
+  // Searchable dropdown options for the redesigned Category Filter bar
+  categoryFilterOptions = computed(() => {
+    const counts = this.activeViewCategoryCounts();
+    const items: Array<{ id: string | null; label: string; searchLabel: string; count: number; depth: number; isGlobal: boolean }> = [
+      {
+        id: null,
+        label: 'All Categories',
+        searchLabel: 'All Categories',
+        count: this.activeViewTotalCount(),
+        depth: 0,
+        isGlobal: false
+      }
+    ];
+    for (const cat of this.visibleCategories()) {
+      const formatted = this.formatCategoryName(cat.name);
+      items.push({
+        id: cat.id,
+        label: formatted,
+        searchLabel: `${formatted} ${cat.is_global ? 'global' : ''}`,
+        count: counts.get(cat.id) || 0,
+        depth: cat.depth,
+        isGlobal: !!cat.is_global
+      });
+    }
+    return items;
+  });
+
+  selectedCategoryPath = computed(() => {
+    const selectedId = this.selectedCategoryId();
+    if (!selectedId) return [];
+    const byId = new Map(this.categories().map(c => [c.id, c]));
+    const path: Category[] = [];
+    const seen = new Set<string>();
+    let curr = byId.get(selectedId);
+    while (curr && !seen.has(curr.id)) {
+      seen.add(curr.id);
+      path.unshift(curr);
+      curr = curr.parent_id ? byId.get(curr.parent_id) : undefined;
+    }
+    return path;
+  });
+
+  selectedCategoryChildren = computed(() => {
+    const selectedId = this.selectedCategoryId();
+    if (!selectedId) return [];
+    const counts = this.activeViewCategoryCounts();
+    const hideEmpty = this.hideEmptyCategories();
+    return this.categories().filter(
+      c => c.parent_id === selectedId && (!hideEmpty || (counts.get(c.id) || 0) > 0)
+    );
   });
 
   hideEmptyCategories = signal<boolean>(
@@ -1805,14 +2234,14 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
   );
 
   emptyCategoryCount = computed(() => {
-    const counts = this.myCategoryCounts();
+    const counts = this.activeViewCategoryCounts();
     return this.flatCategories().filter(c => (counts.get(c.id) || 0) === 0).length;
   });
 
   visibleCategories = computed(() => {
     const all = this.flatCategories();
     if (!this.hideEmptyCategories()) return all;
-    const counts = this.myCategoryCounts();
+    const counts = this.activeViewCategoryCounts();
     const selectedId = this.selectedCategoryId();
     return all.filter(c => (counts.get(c.id) || 0) > 0 || c.id === selectedId);
   });
@@ -1830,19 +2259,46 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
     this.currentPage.set(1);
   }
 
+  selectParentCategoryForNew(catId: string | null) {
+    this.newCategoryParent = this.newCategoryParent === catId ? null : catId;
+  }
+
+  formatCategoryName(raw: string | null | undefined): string {
+    if (!raw) return '';
+    const minorWords = new Set([
+      'a', 'an', 'the', 'and', 'but', 'or', 'nor', 'for', 'so', 'yet',
+      'at', 'by', 'from', 'in', 'into', 'of', 'on', 'onto', 'per', 'to', 'up', 'via', 'with', 'as'
+    ]);
+    const words = raw.trim().replace(/\s+/g, ' ').split(' ');
+    return words
+      .map((word, idx) => {
+        if (!word) return word;
+        // Preserve ALL-CAPS acronyms (e.g. CADT, IDG, AI, SQL)
+        if (/^[A-Z0-9]{2,}$/.test(word)) return word;
+        const lower = word.toLowerCase();
+        const isEdge = idx === 0 || idx === words.length - 1;
+        if (!isEdge && minorWords.has(lower)) {
+          return lower;
+        }
+        return lower.charAt(0).toUpperCase() + lower.slice(1);
+      })
+      .join(' ');
+  }
+
   async addCategory() {
     if (!this.newCategoryName.trim()) return;
     const user = this.supabaseService.currentUser();
     if (!user) return;
+    const formattedName = this.formatCategoryName(this.newCategoryName);
 
     const { error } = await this.supabaseService.db
       .from('question_categories')
       .insert({
-        name: this.newCategoryName,
+        name: formattedName,
         description: this.newCategoryDescription,
         parent_id: this.newCategoryParent,
         created_by: user.id,
-        is_global: this.newCategoryIsGlobal && this.supabaseService.currentUserRole() === 'admin',
+        is_global: this.newCategoryIsGlobal && this.canSetGlobalCategory(),
         sort_order: this.categories().length
       });
 
@@ -1880,15 +2336,16 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
       return;
     }
 
+    const formattedName = this.formatCategoryName(current.name);
     const original = this.categories().find(c => c.id === current.id);
-    if (original && original.name.trim() === current.name.trim()) {
+    if (original && original.name.trim() === formattedName) {
       this.cancelEditCategory();
       return;
     }
 
     const { data, error } = await this.supabaseService.db
       .from('question_categories')
-      .update({ name: current.name.trim() })
+      .update({ name: formattedName })
       .eq('id', current.id)
       .select();
 
@@ -1965,6 +2422,13 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
         .eq('category_id', cat.id);
     }
 
+    // Re-parent any child categories before deleting this category so they don't become orphaned or trigger FK errors
+    const fallbackParentId = this.deleteMoveToCategoryId() || cat.parent_id || null;
+    await this.supabaseService.db
+      .from('question_categories')
+      .update({ parent_id: fallbackParentId })
+      .eq('parent_id', cat.id);
+
     const { error } = await this.supabaseService.db
       .from('question_categories')
       .delete()
@@ -1974,8 +2438,12 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
       this.showToast('Failed to delete category: ' + error.message, 'error');
     } else {
       this.showToast('Category deleted successfully', 'success');
+      if (this.selectedCategoryId() === cat.id) {
+        this.selectedCategoryId.set(null);
+      }
       this.categoryToDelete.set(null);
-      this.loadCategories();
+      await this.loadCategories();
+      await this.loadMyQuestions();
     }
   }
 
@@ -2346,6 +2814,17 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
   spellUndoHistory: string[] = [];
 
   startEditingText(q: Question) {
+    // Auto-save any open choice edit before switching to question text edit
+    const openChoiceId = this.editingChoiceId();
+    if (openChoiceId && !this.savingInline()) {
+      const match = this.findQuestionAndChoiceById(openChoiceId);
+      if (match) {
+        this.autoSaveOrCloseChoiceText(match.ans, match.question);
+      } else {
+        this.editingChoiceId.set(null);
+      }
+    }
+
     this.editingTextQuestionId.set(q.id);
     let text = q.question_text || '';
     if (text.toLowerCase().startsWith('<p>') && text.toLowerCase().endsWith('</p>')) {
@@ -2356,6 +2835,16 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
     if (this.spellCheckActive()) {
       this.runInlineSpellCheck();
     }
+
+    // Immediately focus textarea so user can type right away without clicking a second time
+    setTimeout(() => {
+      const ta = document.querySelector('.question-edit-box textarea.inline-edit-textarea') as HTMLTextAreaElement | null;
+      if (ta) {
+        ta.focus();
+        const len = ta.value.length;
+        ta.setSelectionRange(len, len);
+      }
+    }, 0);
   }
 
   toggleInlineSpellCheck() {
@@ -3007,6 +3496,12 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
 
   async saveInlineText(q: Question) {
     if (!this.editingTextValue.trim()) return;
+    if (q.status === 'approved') {
+      this.showToast('Approved questions are frozen. Open QA Review → Create Draft v+1 to edit.', 'info');
+      this.editingTextQuestionId.set(null);
+      this.openReviewDrawer(q, 'quality');
+      return;
+    }
     this.savingInline.set(true);
     try {
       let finalValue = normalizeSpecialGlyphs(this.editingTextValue.trim());
@@ -3019,6 +3514,15 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
       if (!ok) {
         throw new Error('Failed to save question text to database. Please check permissions.');
       }
+
+      await this.collabService.logAuditEvent({
+        familyId: q.parent_id || q.id,
+        questionId: q.id,
+        action: 'inline_stem_edited',
+        fromStatus: q.status,
+        toStatus: q.status,
+        diffJson: { before: original, after: finalValue }
+      });
 
       // Update question in-place directly on object
       q.question_text = finalValue;
@@ -3041,6 +3545,24 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
   }
 
   startEditingChoice(ans: any) {
+    // Auto-save any open question text or other choice edit before switching
+    const openQId = this.editingTextQuestionId();
+    if (openQId && !this.savingInline()) {
+      const q = this.filteredQuestions().find(item => item.id === openQId);
+      if (q) {
+        this.autoSaveOrCloseQuestionText(q);
+      } else {
+        this.editingTextQuestionId.set(null);
+      }
+    }
+    const openChoiceId = this.editingChoiceId();
+    if (openChoiceId && openChoiceId !== ans.id && !this.savingInline()) {
+      const match = this.findQuestionAndChoiceById(openChoiceId);
+      if (match) {
+        this.autoSaveOrCloseChoiceText(match.ans, match.question);
+      }
+    }
+
     this.editingChoiceId.set(ans.id);
     let text = ans.answer_text || '';
     if (text.toLowerCase().startsWith('<p>') && text.toLowerCase().endsWith('</p>')) {
@@ -3050,6 +3572,16 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
     if (this.spellCheckActive()) {
       this.runChoiceSpellCheck();
     }
+
+    // Immediately focus choice textarea so user can type right away without clicking a second time
+    setTimeout(() => {
+      const ta = document.querySelector('.choice-edit-box textarea.inline-edit-choice-textarea') as HTMLTextAreaElement | null;
+      if (ta) {
+        ta.focus();
+        const len = ta.value.length;
+        ta.setSelectionRange(len, len);
+      }
+    }, 0);
   }
 
   runChoiceSpellCheck() {
@@ -3569,6 +4101,12 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
 
   async saveChoiceText(ans: any, q: Question) {
     if (!this.editingChoiceText.trim()) return;
+    if (q.status === 'approved') {
+      this.showToast('Approved questions are frozen. Open QA Review → Create Draft v+1 to edit choices.', 'info');
+      this.editingChoiceId.set(null);
+      this.openReviewDrawer(q, 'quality');
+      return;
+    }
     this.savingInline.set(true);
     try {
       let finalValue = normalizeSpecialGlyphs(this.editingChoiceText.trim());
@@ -3581,6 +4119,15 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
       if (!ok) {
         throw new Error('Failed to save choice to database. Please check permissions.');
       }
+
+      await this.collabService.logAuditEvent({
+        familyId: q.parent_id || q.id,
+        questionId: q.id,
+        action: 'inline_choice_edited',
+        fromStatus: q.status,
+        toStatus: q.status,
+        diffJson: { answer_id: ans.id, before: original, after: finalValue }
+      });
 
       // Update in memory state
       ans.answer_text = finalValue;
@@ -3613,54 +4160,83 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
   }
 
   async toggleChoiceCorrect(ans: any, q: Question) {
-    const isCurrentlyCorrect = ans.fraction > 0;
-    const newFraction = isCurrentlyCorrect ? 0.0 : 1.0;
-    
+    if (q.status === 'approved') {
+      this.showToast('Approved questions are frozen. Open QA Review → Create Draft v+1 to change answer keys.', 'info');
+      this.openReviewDrawer(q, 'quality');
+      return;
+    }
+
+    const isSingle = (q.metadata as any)?.single !== false;
+    const allChoices = q.answers || [ans];
+    // Fix critical 1.0 -> 100 Moodle percentage scale bug & enforce single/multi sum = 100%
+    const fractionMap = this.qualityService.computeToggledFractions(allChoices, ans.id, isSingle);
+    const nextTargetFraction = fractionMap.get(ans.id) ?? (Number(ans.fraction) > 0 ? 0 : 100);
+
     try {
-      let success = false;
-      const { data: upd, error } = await this.supabaseService.db
-        .from('answers')
-        .update({ fraction: newFraction })
-        .eq('id', ans.id)
-        .select();
+      for (const a of allChoices) {
+        const nextFrac = fractionMap.get(a.id);
+        if (nextFrac === undefined || Number(a.fraction) === nextFrac) continue;
 
-      if (!error && upd && upd.length > 0) {
-        success = true;
-      } else {
-        // Fallback delete + insert for RLS compliance
-        await this.supabaseService.db.from('answers').delete().eq('id', ans.id);
-        const { data: ins, error: insErr } = await this.supabaseService.db.from('answers').insert({
-          id: ans.id,
-          question_id: ans.question_id || q.id,
-          answer_text: ans.answer_text,
-          fraction: newFraction,
-          feedback: ans.feedback ?? null
-        }).select();
-        if (!insErr && ins && ins.length > 0) {
+        let success = false;
+        const { data: upd, error } = await this.supabaseService.db
+          .from('answers')
+          .update({ fraction: nextFrac })
+          .eq('id', a.id)
+          .select();
+
+        if (!error && upd && upd.length > 0) {
           success = true;
+        } else {
+          await this.supabaseService.db.from('answers').delete().eq('id', a.id);
+          const { data: ins, error: insErr } = await this.supabaseService.db.from('answers').insert({
+            id: a.id,
+            question_id: a.question_id || q.id,
+            answer_text: a.answer_text,
+            fraction: nextFrac,
+            feedback: a.feedback ?? null
+          }).select();
+          if (!insErr && ins && ins.length > 0) {
+            success = true;
+          }
         }
+
+        if (!success) {
+          throw new Error('Could not update choice status in database');
+        }
+        a.fraction = nextFrac;
       }
 
-      if (!success) {
-        throw new Error('Could not update choice status in database');
-      }
+      await this.collabService.logAuditEvent({
+        familyId: q.parent_id || q.id,
+        questionId: q.id,
+        action: 'inline_answer_key_toggled',
+        fromStatus: q.status,
+        toStatus: q.status,
+        diffJson: { answer_id: ans.id, new_fraction: nextTargetFraction }
+      });
 
-      ans.fraction = newFraction;
-      // Update in memory state
-      const updatedQuestions = this.allQuestions().map(item => {
+      const choiceUpdater = (list: Question[]) => list.map(item => {
         if (item.id === q.id && item.answers) {
           const updatedAnswers = item.answers.map((a: any) => {
-            if (a.id === ans.id) {
-              return { ...a, fraction: newFraction };
-            }
-            return a;
+            const nextFrac = fractionMap.get(a.id);
+            return nextFrac !== undefined ? { ...a, fraction: nextFrac } : a;
           });
           return { ...item, answers: updatedAnswers };
         }
         return item;
       });
-      this.allQuestions.set(updatedQuestions);
-      this.showToast(`Choice marked as ${newFraction > 0 ? 'correct' : 'incorrect'}`, 'success');
+
+      this.allQuestions.set(choiceUpdater(this.allQuestions()));
+      this.myQuestions.set(choiceUpdater(this.myQuestions()));
+      this.assignedQuestions.set(choiceUpdater(this.assignedQuestions()));
+      this.assistantSubmissions.set(choiceUpdater(this.assistantSubmissions()));
+
+      this.showToast(
+        nextTargetFraction > 0
+          ? `Choice marked as correct (${nextTargetFraction}%)`
+          : 'Choice marked as incorrect (0%)',
+        'success'
+      );
     } catch (e: any) {
       this.showToast(e.message, 'error');
     }
@@ -3696,6 +4272,32 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
     const status = typeof statusOrEvent === 'string' ? statusOrEvent : statusOrEvent.target.value;
     const user = this.supabaseService.currentUser();
     const originalStatus = q.status;
+
+    // Route peer approvals / rejections through the structured QA Review Drawer
+    // to enforce Separation of Duties, Pre-Flight Quality Gate, Rubric & Multi-Reviewer Quorum!
+    const isPeerDecision = (status === 'approved' || status === 'rejected' || (status === 'draft' && originalStatus === 'pending_teacher_review'));
+    if (isPeerDecision && this.canReviewQuestion(q)) {
+      this.openReviewDrawer(q, 'quality');
+      this.loadMyQuestions();
+      this.loadAssignedQuestions();
+      this.loadAssistantSubmissions();
+      return;
+    }
+
+    // Run Pre-Flight Quality Gate when submitting a draft for review
+    if (status === 'pending_review' || status === 'pending_teacher_review') {
+      const report = this.qualityService.evaluateQuestionQuality({
+        question: q,
+        answers: q.answers || [],
+        siblingQuestions: this.allQuestions()
+      });
+      if (!report.passed) {
+        this.showToast(`Cannot submit: ${report.blockers[0].title}. Check QA Review for details.`, 'error');
+        this.openReviewDrawer(q, 'quality');
+        this.loadMyQuestions();
+        return;
+      }
+    }
 
     let commentText = '';
     let updatedMetadata = q.metadata || {};
@@ -3956,8 +4558,8 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
   }
 
   openComments(q: Question) {
-    this.selectedQuestion.set(q);
-    this.showComments.set(true);
+    // Open the upgraded Threaded, Field-Anchored Comments tab directly (zero version cloning!)
+    this.openReviewDrawer(q, 'comments');
   }
 
   closeComments() {
@@ -3969,163 +4571,25 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
     const q = qParam || this.selectedQuestion();
     if (!q || !this.newCommentText.trim()) return;
 
-    const user = this.supabaseService.currentUser();
-    if (!user) return;
+    const res = await this.collabService.addComment({
+      questionId: q.id,
+      familyId: q.parent_id || q.id,
+      body: this.newCommentText,
+      anchorType: 'general',
+      severity: 'note',
+      currentMetadata: q.metadata
+    });
 
-    const newComment = {
-      user: this.supabaseService.currentUserName,
-      text: this.newCommentText,
-      date: new Date().toISOString()
-    };
-
-    const isOwner = q.created_by === user.id;
-
-    if (isOwner) {
-      const metadata = {
-        ...(q.metadata || {}),
-        comments: [...(q.metadata?.comments || []), newComment]
-      };
-
-      const { error } = await this.supabaseService.db
-        .from('questions')
-        .update({ metadata })
-        .eq('id', q.id);
-
-      if (error) {
-        this.showToast(error.message, 'error');
-        return;
-      }
-
-      this.newCommentText = '';
-      const updatedQuestionObj = { ...q, metadata };
-      if (this.selectedQuestion()?.id === q.id) {
-        this.selectedQuestion.set(updatedQuestionObj);
-      }
-
-      this.allQuestions.update(list => 
-        list.map(item => item.id === q.id ? updatedQuestionObj : item)
-      );
-      this.myQuestions.update(list => 
-        list.map(item => item.id === q.id ? updatedQuestionObj : item)
-      );
-      this.assignedQuestions.update(list => 
-        list.map(item => item.id === q.id ? updatedQuestionObj : item)
-      );
-      this.assistantSubmissions.update(list => 
-        list.map(item => item.id === q.id ? updatedQuestionObj : item)
-      );
-
-      this.loadMyQuestions();
-      this.loadAssignedQuestions();
-      this.loadAssistantSubmissions();
-    } else {
-      const parentId = q.parent_id || q.id;
-
-      // Find the maximum version in this family to ensure we always increment
-      const { data: latestRecords } = await this.supabaseService.db
-        .from('questions')
-        .select('version')
-        .or(`id.eq.${parentId},parent_id.eq.${parentId}`)
-        .order('version', { ascending: false })
-        .limit(1);
-
-      const maxVersion = latestRecords?.[0]?.version || q.version || 1;
-      const nextVersion = maxVersion + 1;
-
-      // Prepare metadata for new version
-      const currentMetadata = q.metadata || {};
-      const newMetadata = {
-        ...currentMetadata,
-        comments: [...(q.metadata?.comments || []), newComment],
-        author_id: currentMetadata.author_id || q.created_by,
-        author_name: currentMetadata.author_name || (q as any).author_name || '',
-        author_email: currentMetadata.author_email || (q as any).author_email || '',
-        modified_by: this.supabaseService.currentUserName,
-        modified_by_email: user.email,
-        modified_at: new Date().toISOString()
-      };
-
-      // Insert new version
-      const { data: newQ, error: nError } = await this.supabaseService.db
-        .from('questions')
-        .insert({
-          name: q.name,
-          question_text: q.question_text,
-          general_feedback: q.general_feedback || null,
-          qtype: q.qtype,
-          version: nextVersion,
-          status: q.status, // preserve original status
-          parent_id: parentId,
-          created_by: user.id,
-          category_id: q.category_id || null,
-          penalty: q.penalty !== undefined ? q.penalty : null,
-          default_grade: q.default_grade !== undefined ? q.default_grade : 1,
-          metadata: newMetadata
-        })
-        .select()
-        .single();
-
-      if (nError) {
-        this.showToast(nError.message, 'error');
-        return;
-      }
-
-      const targetId = newQ.id;
-
-      // Copy answers of the old question to the new question
-      const { data: answersData } = await this.supabaseService.db
-        .from('answers')
-        .select('*')
-        .eq('question_id', q.id);
-
-      if (answersData && answersData.length > 0) {
-        const answersToInsert = answersData.map(ans => ({
-          question_id: targetId,
-          answer_text: ans.answer_text,
-          fraction: ans.fraction,
-          feedback: ans.feedback,
-          x: ans.x,
-          y: ans.y
-        }));
-        const { error: ansError } = await this.supabaseService.db
-          .from('answers')
-          .insert(answersToInsert);
-        if (ansError) {
-          console.error('Error copying answers for new version:', ansError.message);
-        }
-      }
-
-      this.newCommentText = '';
-
-      const updatedQuestionObj: Question = {
-        ...q,
-        id: targetId,
-        version: nextVersion,
-        metadata: newMetadata,
-        created_by: user.id
-      };
-
-      if (this.selectedQuestion()?.id === q.id) {
-        this.selectedQuestion.set(updatedQuestionObj);
-      }
-
-      this.allQuestions.update(list => 
-        list.map(item => item.id === q.id ? updatedQuestionObj : item)
-      );
-      this.myQuestions.update(list => 
-        list.map(item => item.id === q.id ? updatedQuestionObj : item)
-      );
-      this.assignedQuestions.update(list => 
-        list.map(item => item.id === q.id ? updatedQuestionObj : item)
-      );
-      this.assistantSubmissions.update(list => 
-        list.map(item => item.id === q.id ? updatedQuestionObj : item)
-      );
-
-      this.loadMyQuestions();
-      this.loadAssignedQuestions();
-      this.loadAssistantSubmissions();
+    if (!res.ok) {
+      this.showToast(res.error || 'Could not post comment', 'error');
+      return;
     }
+
+    this.newCommentText = '';
+    this.showToast('Comment posted', 'success');
+    this.loadMyQuestions();
+    this.loadAssignedQuestions();
+    this.loadAssistantSubmissions();
   }
 
 
@@ -4423,14 +4887,6 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
 
   clearSelection() {
     this.selectedIds.set(new Set());
-  }
-
-  onPageChange(event: any) {
-    if (this.pageSize() !== event.rows) {
-      this.updatePageSize(event.rows);
-    } else {
-      this.setPage(event.page + 1);
-    }
   }
 
   setPage(page: number) {

@@ -140,8 +140,8 @@ export class SuperAdminDashboardComponent implements OnInit {
       return !search || emailMatch || nameMatch;
     }).map(p => {
       const reg = this.registryUsers()[p.id];
-      const isSuspended = p.bio === 'suspended' || reg?.approval_status === 'suspended';
-      const isPending = p.bio === 'pending' || reg?.approval_status === 'pending';
+      const isSuspended = p.account_status === 'suspended' || p.bio === 'suspended' || reg?.approval_status === 'suspended';
+      const isPending = p.account_status === 'pending' || p.bio === 'pending' || reg?.approval_status === 'pending';
       
       return {
         ...p,
@@ -275,12 +275,20 @@ export class SuperAdminDashboardComponent implements OnInit {
     const newStatus = profile.isSuspended ? 'approved' : 'suspended';
     
     try {
-      // 1. Update profiles table
+      // 1. Update profiles table (sync both dedicated account_status and legacy bio)
+      const accountStatus = newStatus === 'suspended' ? 'suspended' : 'active';
       const { error: dbErr } = await this.supabaseService.db
         .from('profiles')
-        .update({ bio: newStatus })
+        .update({ account_status: accountStatus, bio: newStatus })
         .eq('id', profile.id);
-      if (dbErr) throw dbErr;
+      if (dbErr) {
+        // Graceful fallback if account_status column is not yet migrated
+        const { error: legacyErr } = await this.supabaseService.db
+          .from('profiles')
+          .update({ bio: newStatus })
+          .eq('id', profile.id);
+        if (legacyErr) throw legacyErr;
+      }
 
       // 2. Update registry metadata row
       const metadata = await this.supabaseService.getSystemMetadata();

@@ -1,4 +1,5 @@
-<div class="min-h-screen bg-gray-50 p-6 md:p-12">
+<div class="idg-brand-strip w-full fixed top-0 left-0 right-0 z-50"></div>
+<div class="min-h-screen bg-slate-100 p-6 md:p-12">
   <div class="max-w-6xl mx-auto">
 
     <!-- Navigation & Header -->
@@ -32,6 +33,14 @@
               [class.hover:bg-gray-50]="activeSection() !== 'import'"
               class="px-6 py-3 font-black text-xs uppercase tracking-wider transition-all rounded-none">
         📄 Document Import Guidelines
+      </button>
+      <button (click)="activeSection.set('quality')"
+              [class.bg-blue-600]="activeSection() === 'quality'"
+              [class.text-white]="activeSection() === 'quality'"
+              [class.text-gray-500]="activeSection() !== 'quality'"
+              [class.hover:bg-gray-50]="activeSection() !== 'quality'"
+              class="px-6 py-3 font-black text-xs uppercase tracking-wider transition-all rounded-none">
+        🛡️ Quality Standards &amp; Role SOP
       </button>
     </div>
 
@@ -137,6 +146,90 @@ Answer: 80</pre>
         </div>
       </div>
 
+    </div>
+
+    <!-- SECTION 3: QUALITY STANDARDS, BLOOM'S TAXONOMY & ROLE RACI SOP -->
+    <div *ngIf="activeSection() === 'quality'" class="space-y-8 animate-in fade-in duration-300">
+      <!-- Haladyna MCQ & Item-Writing Quality Rules -->
+      <div class="bg-white border border-gray-100 p-8 shadow-sm space-y-5">
+        <div>
+          <h2 class="text-2xl font-black text-gray-900">🛡️ Institutional Item-Writing &amp; QA Rubric Standards</h2>
+          <p class="text-sm text-gray-500 mt-1">
+            Every question released from this system to Moodle must pass automated pre-flight checks and the 5-point peer review rubric below.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div *ngFor="let crit of rubricCriteria" class="p-4 border border-slate-200 bg-slate-50/70 space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-sm font-black text-slate-900">{{ crit.label }}</h3>
+              <span *ngIf="crit.required" class="px-2 py-0.5 text-[10px] font-black uppercase bg-rose-100 text-rose-700">Required</span>
+              <span *ngIf="!crit.required" class="px-2 py-0.5 text-[10px] font-black uppercase bg-blue-100 text-blue-700">Recommended</span>
+            </div>
+            <div class="text-xs font-bold text-indigo-700">{{ crit.khLabel }}</div>
+            <p class="text-xs text-slate-600 leading-relaxed">{{ crit.description }}</p>
+          </div>
+        </div>
+
+        <div class="p-4 bg-amber-50 border border-amber-200 space-y-2 text-xs text-amber-900">
+          <div class="font-black uppercase tracking-wider">⚡ Automated Pre-Flight Blockers &amp; Psychometric Targets</div>
+          <ul class="list-disc pl-5 space-y-1">
+            <li><strong>Answer Key Integrity:</strong> Single-answer MCQs must have exactly one <code>100%</code> key; multi-answer positive grades must sum to <code>100%</code>; no duplicate options.</li>
+            <li><strong>Stem &amp; Distractor Hygiene:</strong> Bold negative phrasing (e.g. <strong>NOT</strong>, <strong>EXCEPT</strong>, <strong>មិនមែន</strong>); avoid "All/None of the above" when shuffling is enabled.</li>
+            <li><strong>Zero Open Blocker Comments:</strong> All comments marked <code>Blocker</code> must be resolved before approval.</li>
+            <li><strong>Pre-Testing Calibration Targets:</strong> Minimum <code>20 attempts</code>, Facility <code>0.30 ≤ p ≤ 0.85</code>, Discrimination <code>D ≥ 0.25</code>, Point-Biserial <code>r_pb ≥ 0.25</code>, and every distractor chosen by at least <code>5%</code> of candidates.</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Bloom's Taxonomy Reference -->
+      <div class="bg-white border border-gray-100 p-8 shadow-sm space-y-4">
+        <h2 class="text-xl font-black text-gray-900">🎯 Bloom's Taxonomy Cognitive Alignment</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div *ngFor="let b of bloomLevels" class="p-4 border border-indigo-100 bg-indigo-50/30 space-y-1">
+            <div class="font-black text-sm text-indigo-900">{{ b.label }} <span class="text-xs font-bold text-indigo-600">({{ b.khLabel }})</span></div>
+            <div class="text-xs text-slate-600"><strong>Action Verbs:</strong> {{ b.verbs }}</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Multi-Role RACI SOP Table -->
+      <div class="bg-white border border-gray-100 p-8 shadow-sm space-y-4">
+        <h2 class="text-xl font-black text-gray-900">👥 Multi-Role Responsibility Matrix (TA, Teacher, Reviewer, QA, Admin)</h2>
+        <div class="overflow-x-auto border border-slate-200">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="bg-slate-900 text-white uppercase text-[10px] tracking-wider">
+              <tr>
+                <th class="p-3">Role</th>
+                <th class="p-3">Primary Responsibilities</th>
+                <th class="p-3">Quality &amp; Security Guardrails</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200">
+              <tr>
+                <td class="p-3 font-black text-slate-900">TA (Assistant Teacher)</td>
+                <td class="p-3 text-slate-600">Drafts questions, imports DOCX banks, fixes Khmer spelling &amp; formatting, resolves reviewer comments.</td>
+                <td class="p-3 text-slate-600">Submits to <strong>Teacher Verification</strong> first; cannot approve/release or mutate other teachers' answers.</td>
+              </tr>
+              <tr>
+                <td class="p-3 font-black text-slate-900">Subject Teacher (Author)</td>
+                <td class="p-3 text-slate-600">Authors items aligned with Bloom &amp; Learning Outcomes, verifies TA drafts, addresses peer feedback.</td>
+                <td class="p-3 text-slate-600"><strong>Separation of Duties:</strong> Cannot formally approve their own authored question.</td>
+              </tr>
+              <tr>
+                <td class="p-3 font-black text-slate-900">Peer Reviewer / QA Auditor</td>
+                <td class="p-3 text-slate-600">Completes 5-point Quality Rubric, pins field-anchored Blocker/Suggestion comments, audits Version Diffs.</td>
+                <td class="p-3 text-slate-600"><strong>Multi-Reviewer Quorum:</strong> Question promotes only when all assigned reviewers approve and 0 blockers remain. Edits auto-invalidate stale approvals.</td>
+              </tr>
+              <tr>
+                <td class="p-3 font-black text-slate-900">Administrator</td>
+                <td class="p-3 text-slate-600">Assigns peer reviewers, runs pinned Slido Pre-Test Rooms, audits distractor stats, releases frozen items, exports Moodle XML, settles payroll.</td>
+                <td class="p-3 text-slate-600"><strong>Immutability:</strong> Released Ready questions are frozen; edits branch to Draft <code>v+1</code> while <code>v</code> stays live.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
     </div>
 
     <!-- Help Footer -->

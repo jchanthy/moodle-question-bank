@@ -43,3 +43,9 @@ __screenshots__/
 # System files
 .DS_Store
 Thumbs.db
+
+# OneDrive machine conflict copies & scratch outputs
+*-LAPTOP-*
+*-DESKTOP-*
+/scratch/
+

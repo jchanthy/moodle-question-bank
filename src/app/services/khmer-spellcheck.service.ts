@@ -25,6 +25,20 @@ export interface MptcTerm {
   definition: string;
 }
 
+export interface SophatTermSource {
+  term: string;
+  ref?: string;
+}
+
+export interface SophatTerm {
+  slug: string;
+  english: string;
+  group?: string;
+  sources: Record<string, SophatTermSource>;
+  inQuestions?: boolean;
+  related?: string[];
+}
+
 const COMMON_2_CONSONANT_WORDS = new Set([
   'កក', 'ករ', 'កល', 'ជន', 'ជល', 'ដក', 'ដង', 'ដប', 'ថត', 'ថយ',
   'ទស', 'បទ', 'បរ', 'ផល', 'ពល', 'ភព', 'មក', 'យក', 'យស', 'រក',
@@ -60,6 +74,7 @@ export class KhmerSpellCheckService {
     this.initPipCloseListener();
     this.loadCustomDictionary();
     this.loadMptcGlossary();
+    this.loadSophatTerms();
     this.loadDictionary().then(() => {
       // Load definitions in background once wordlist is active
       this.loadDefinitions();
@@ -313,6 +328,83 @@ export class KhmerSpellCheckService {
       (t.definition && t.definition.toLowerCase().includes(q)) ||
       (t.khmerVariants && t.khmerVariants.some(v => v.toLowerCase().includes(q)))
     ).slice(0, 30);
+  }
+
+  // Sophat.Space English-to-Khmer Digital Terms
+  private sophatTerms: SophatTerm[] = [];
+  private sophatIndex = new Map<string, SophatTerm>();
+  isSophatLoaded = signal(false);
+
+  async loadSophatTerms(): Promise<void> {
+    if (this.isSophatLoaded()) return;
+    try {
+      let res: Response;
+      try {
+        res = await fetch('data/sophat-terms.json');
+        if (!res.ok) res = await fetch('/data/sophat-terms.json');
+      } catch {
+        res = await fetch('/data/sophat-terms.json');
+      }
+      if (res.ok) {
+        const terms: SophatTerm[] = await res.json();
+        this.sophatTerms = terms;
+        for (const t of terms) {
+          if (t.slug) {
+            this.sophatIndex.set(t.slug.toLowerCase().trim(), t);
+          }
+          if (t.english) {
+            const enKey = t.english.toLowerCase().trim();
+            this.sophatIndex.set(enKey, t);
+            // Also index normalized alphanumeric key without punctuation/hyphens
+            const normKey = enKey.replace(/[^a-z0-9]/g, '');
+            if (normKey && !this.sophatIndex.has(normKey)) {
+              this.sophatIndex.set(normKey, t);
+            }
+          }
+          if (t.sources) {
+            for (const s of Object.values(t.sources)) {
+              if (s && s.term) {
+                const khKey = this.cleanKhmer(s.term).toLowerCase();
+                if (khKey) {
+                  this.sophatIndex.set(khKey, t);
+                  // Also index homoglyph variants
+                  if (khKey.includes('\u17D2\u178A')) this.sophatIndex.set(khKey.replace(/\u17D2\u178A/g, '\u17D2\u178F'), t);
+                  if (khKey.includes('\u17D2\u178F')) this.sophatIndex.set(khKey.replace(/\u17D2\u178F/g, '\u17D2\u178A'), t);
+                  if (khKey.includes('\u17A2\u17CA\u17B8')) this.sophatIndex.set(khKey.replace(/\u17A2\u17CA\u17B8/g, '\u17A2\u17C9\u17B8'), t);
+                  if (khKey.includes('\u17A2\u17C9\u17B8')) this.sophatIndex.set(khKey.replace(/\u17A2\u17C9\u17B8/g, '\u17A2\u17CA\u17B8'), t);
+                }
+              }
+            }
+          }
+        }
+        this.isSophatLoaded.set(true);
+      }
+    } catch (e) {
+      console.warn('Could not load Sophat terms:', e);
+    }
+  }
+
+  findSophatTerm(word: string): SophatTerm | null {
+    if (!word) return null;
+    const raw = word.trim().toLowerCase();
+    if (this.sophatIndex.has(raw)) return this.sophatIndex.get(raw)!;
+
+    const clean = this.cleanKhmer(word).toLowerCase();
+    if (this.sophatIndex.has(clean)) return this.sophatIndex.get(clean)!;
+
+    const stripped = raw.replace(/^[^\w\u1780-\u17FF]+|[^\w\u1780-\u17FF]+$/g, '');
+    if (this.sophatIndex.has(stripped)) return this.sophatIndex.get(stripped)!;
+
+    const norm = raw.replace(/[^a-z0-9]/g, '');
+    if (norm && this.sophatIndex.has(norm)) return this.sophatIndex.get(norm)!;
+
+    return null;
+  }
+
+  getSophatUrl(termOrSlug: string): string {
+    const term = this.findSophatTerm(termOrSlug);
+    const slug = term?.slug || termOrSlug.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+    return `https://sophat.space/khmer-terms/${encodeURIComponent(slug)}`;
   }
 
   private dictChannel: BroadcastChannel | null = null;

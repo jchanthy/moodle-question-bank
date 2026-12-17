@@ -49,7 +49,7 @@ export class SupabaseService {
 
   // State management with Signals
   currentUser = signal<User | null>(null);
-  currentUserRole = signal<'teacher' | 'admin' | 'assistant_teacher' | 'super_admin' | null>(null);
+  currentUserRole = signal<'teacher' | 'admin' | 'assistant_teacher' | 'super_admin' | 'qa_auditor' | null>(null);
   currentUserProfile = signal<any | null>(null);
   isRecoveryMode = signal(false);
   compensationSettings = signal<CompensationSettings>(DEFAULT_COMPENSATION_SETTINGS);
@@ -188,56 +188,14 @@ export class SupabaseService {
     }
   }
 
-  // Master System User Registry (cached in fully-writable questions table)
+  // Master System User Registry (stored in dedicated system_settings table, with read-only legacy fallback)
   async getUserRegistry(): Promise<any> {
     try {
-      const { data: rows, error } = await this.supabase
-        .from('questions')
-        .select('*')
-        .eq('name', '__SYSTEM_USER_RECORDS__')
-        .order('created_at', { ascending: false })
-        .limit(1);
-
-      const data = rows && rows.length > 0 ? rows[0] : null;
-
-      if (data && !error && data.metadata?.users) {
-        return data.metadata.users;
+      const meta = await this.getSystemMetadata();
+      if (meta && meta.users && Object.keys(meta.users).length > 0) {
+        return meta.users;
       }
-
-      // If registry does not exist, seed it with default users
-      const { data: cats } = await this.supabase
-        .from('question_categories')
-        .select('id')
-        .limit(1);
-      
-      const categoryId = cats && cats.length > 0 ? cats[0].id : null;
-      if (!categoryId) {
-        console.warn('System User Registry: No category found yet. Returning defaults without seeding.');
-        return this.getDefaultRegistry();
-      }
-
-      const defaultRegistry = this.getDefaultRegistry();
-
-      // Insert the system record
-      const { error: insErr } = await this.supabase.from('questions').insert({
-        name: '__SYSTEM_USER_RECORDS__',
-        question_text: 'System configuration record for user roles and specializations.',
-        general_feedback: 'System use only.',
-        qtype: 'description',
-        version: 1,
-        status: 'approved',
-        category_id: categoryId,
-        created_by: this.currentUser()?.id || 'facb49a1-dffc-4497-bea0-15cc57d9f0f7', // Use logged in user ID to avoid RLS violation
-        metadata: { users: defaultRegistry }
-      });
-
-      if (insErr) {
-        console.error('Failed to auto-seed System User Registry record:', insErr);
-      } else {
-        console.log('Successfully seeded master System User Registry!');
-      }
-
-      return defaultRegistry;
+      return this.getDefaultRegistry();
     } catch (err) {
       console.error('getUserRegistry failed:', err);
       return this.getDefaultRegistry();
@@ -301,72 +259,76 @@ export class SupabaseService {
 
   async getSystemMetadata(): Promise<any> {
     try {
+      // 1. Primary source: dedicated system_settings table (atomic, safe, RLS-protected)
+      const { data: settingRow, error: settingErr } = await this.supabase
+        .from('system_settings')
+        .select('value')
+        .eq('key', 'system_config')
+        .maybeSingle();
+
+      if (!settingErr && settingRow?.value) {
+        return settingRow.value;
+      }
+
+      // 2. Backwards-compatible fallback while SQL migration 20261217 is pending
       const { data: rows, error } = await this.supabase
         .from('questions')
-        .select('*')
+        .select('metadata')
         .eq('name', '__SYSTEM_USER_RECORDS__')
         .order('created_at', { ascending: false })
         .limit(1);
 
       const data = rows && rows.length > 0 ? rows[0] : null;
-
       if (data && !error && data.metadata) {
         return data.metadata;
       }
       return { users: this.getDefaultRegistry(), rolePermissions: {}, customPermissions: [] };
-    } catch (e) {
+    } catch {
       return { users: this.getDefaultRegistry(), rolePermissions: {}, customPermissions: [] };
     }
   }
 
   async saveSystemMetadata(metadata: any): Promise<void> {
     try {
-      // 1. Fetch the existing registry row to get its category_id (must preserve foreign key!)
-      const { data: rows, error: fetchErr } = await this.supabase
+      // 1. Primary atomic upsert into system_settings (no destructive delete-then-insert!)
+      const { error: upsertErr } = await this.supabase
+        .from('system_settings')
+        .upsert({
+          key: 'system_config',
+          value: metadata,
+          updated_by: this.currentUser()?.id || null,
+          updated_at: new Date().toISOString()
+        }, { onConflict: 'key' });
+
+      if (!upsertErr) {
+        return;
+      }
+
+      // Only fall back to legacy storage if system_settings table doesn't exist yet
+      const errMsg = (upsertErr.message || '').toLowerCase();
+      const missingTable = upsertErr.code === '42P01' || upsertErr.code === 'PGRST205' || errMsg.includes('does not exist') || errMsg.includes('could not find the table');
+      if (!missingTable) {
+        throw upsertErr;
+      }
+
+      // Legacy fallback: update in-place if row exists (avoid delete-then-insert data loss)
+      const { data: rows } = await this.supabase
         .from('questions')
-        .select('category_id')
+        .select('id')
         .eq('name', '__SYSTEM_USER_RECORDS__')
         .order('created_at', { ascending: false })
         .limit(1);
 
-      if (fetchErr) throw fetchErr;
-
-      let categoryId = rows && rows.length > 0 ? rows[0].category_id : null;
-
-      // Fallback: get a valid category if not found
-      if (!categoryId) {
-        const { data: cats } = await this.supabase
-          .from('question_categories')
-          .select('id')
-          .limit(1);
-        categoryId = cats && cats.length > 0 ? cats[0].id : null;
+      if (rows && rows.length > 0) {
+        const { error: updErr } = await this.supabase
+          .from('questions')
+          .update({ metadata })
+          .eq('id', rows[0].id);
+        if (updErr) throw updErr;
       }
-
-      // 2. Delete the old row(s) to bypass the RLS UPDATE policy block
-      const { error: deleteErr } = await this.supabase
-        .from('questions')
-        .delete()
-        .eq('name', '__SYSTEM_USER_RECORDS__');
-
-      if (deleteErr) throw deleteErr;
-
-      // 3. Insert the fresh updated row containing the new users registry metadata
-      const { error: insertErr } = await this.supabase.from('questions').insert({
-        name: '__SYSTEM_USER_RECORDS__',
-        question_text: 'System configuration record for user roles and specializations.',
-        general_feedback: 'System use only.',
-        qtype: 'description',
-        version: 1,
-        status: 'approved',
-        category_id: categoryId,
-        created_by: this.currentUser()?.id || 'facb49a1-dffc-4497-bea0-15cc57d9f0f7', // Use logged in user ID to avoid RLS violation
-        metadata: metadata
-      });
-
-      if (insertErr) throw insertErr;
-      console.log('Successfully saved system metadata via delete-then-insert!');
     } catch (err) {
       console.error('saveSystemMetadata failed:', err);
+      throw err;
     }
   }
 
@@ -476,46 +438,40 @@ export class SupabaseService {
       const user = this.currentUser();
       if (!user) return;
 
-      // 0. Force superadmin@mail.com to super_admin immediately
-      if (user.email === 'superadmin@mail.com') {
-        this.currentUserRole.set('super_admin');
-        return;
-      }
-
-      // 1. Fallback to System User Registry first (to capture super_admin override!)
-      const registry = await this.getUserRegistry();
-      const regUser = registry[userId];
-
-      if (regUser) {
-        const finalRole = regUser.approval_status === 'pending' ? ('pending_' + regUser.role) : regUser.role;
-        this.currentUserRole.set(finalRole as any);
-        return;
-      }
-
-      // 2. Database table second
-      const { data, error } = await this.supabase
+      // 1. Primary source of truth: DB `user_roles` table (matches PostgreSQL RLS!)
+      const { data: roleRow, error: roleErr } = await this.supabase
         .from('user_roles')
         .select('role')
         .eq('user_id', userId)
         .maybeSingle();
 
-      if (data && !error) {
-        this.currentUserRole.set(data.role as any);
+      // 2. Check registry for approval_status ('pending') or super_admin role metadata
+      const registry = await this.getUserRegistry();
+      const regUser = registry?.[userId];
+
+      if (regUser?.approval_status === 'pending') {
+        const baseRole = roleRow?.role || regUser.role || 'teacher';
+        this.currentUserRole.set(('pending_' + baseRole) as any);
         return;
       }
 
-      // 3. Email defaults fallback
-      if (user.email === 'superadmin@mail.com') {
-        this.currentUserRole.set('super_admin');
-      } else if (user.email === 'teacher2@mail.com') {
-        this.currentUserRole.set('assistant_teacher');
-      } else if (user.email === 'teacher@mail.com' || user.email === 'user1@mail.com') {
-        this.currentUserRole.set('teacher');
-      } else if (user.email === 'admin@mail.com') {
-        this.currentUserRole.set('admin');
-      } else {
-        this.currentUserRole.set('teacher'); // default fallback
+      if (roleRow?.role && !roleErr) {
+        // Respect super_admin if stored in registry while user_roles is still 'admin'
+        if (roleRow.role === 'admin' && regUser?.role === 'super_admin') {
+          this.currentUserRole.set('super_admin');
+        } else {
+          this.currentUserRole.set(roleRow.role as any);
+        }
+        return;
       }
+
+      if (regUser?.role) {
+        this.currentUserRole.set(regUser.role as any);
+        return;
+      }
+
+      // Least-privilege fallback
+      this.currentUserRole.set('teacher');
     } catch (err) {
       console.error('Role fetch failed:', err);
       this.currentUserRole.set('teacher');

@@ -2,6 +2,7 @@ import { Component, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { SupabaseService } from '../services/supabase.service';
+import { BLOOM_LEVELS, QUALITY_RUBRIC_CRITERIA } from '../services/question-quality.service';
 
 interface QuestionGuideItem {
   type: string;
@@ -21,7 +22,9 @@ interface QuestionGuideItem {
 })
 export class QuestionGuideComponent {
   supabaseService = inject(SupabaseService);
-  activeSection = signal<'types' | 'import'>('types');
+  activeSection = signal<'types' | 'import' | 'quality'>('types');
+  readonly bloomLevels = BLOOM_LEVELS;
+  readonly rubricCriteria = QUALITY_RUBRIC_CRITERIA;
   guides: QuestionGuideItem[] = [
     // Standard
     {
