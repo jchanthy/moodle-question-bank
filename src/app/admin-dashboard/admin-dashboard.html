@@ -3,9 +3,10 @@
   <!-- Official CADT IDG Top Brand Strip -->
   <div class="idg-brand-strip w-full sticky top-0 z-50"></div>
 
-  <!-- Full-Width Sticky Top Navbar -->
-  <header class="bg-white border-b border-[#e6e6e6] sticky top-[4px] z-40 shadow-sm">
-    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+  <!-- Full-Width Sticky Top Navbar (Auto-hides on scroll down, shows on scroll up) -->
+  <header class="bg-white border-b border-[#e6e6e6] sticky top-[4px] z-40 shadow-sm transition-transform duration-200 ease-out"
+          [ngClass]="isNavbarHidden() ? '-translate-y-full pointer-events-none' : 'translate-y-0'">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
       <div class="flex items-center gap-3.5 min-w-0">
         <div class="pr-3.5 border-r border-[#e6e6e6] shrink-0">
           <a routerLink="/admin" (click)="currentView.set('questions')" title="Go to Home" class="inline-flex items-center hover:opacity-85 transition cursor-pointer">
@@ -219,7 +220,7 @@
     </div>
   </header>
 
-  <div class="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-0 sm:pt-8">
 
     <!-- Top Bar: View Switcher (Left) + Global Bank Summary Trigger (Right) -->
     <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
@@ -390,12 +391,43 @@
                 </option>
               </select>
 
-              <!-- Category Filter -->
-              <select [ngModel]="filterCategory()" (ngModelChange)="filterCategory.set($event)"
-                class="w-full px-3 py-2 border border-gray-100 rounded-none text-sm font-medium bg-gray-50 focus:bg-white focus:border-blue-400 focus:ring-2 focus:ring-blue-500/10 outline-none transition-all">
-                <option value="">All Categories ({{ totalCategoryFilterCount() }})</option>
-                <option *ngFor="let cat of filterableCategories()" [value]="cat.id">{{ cat.name }} ({{ getCategoryFilterCount(cat.id) }})</option>
-              </select>
+              <!-- Searchable Category Filter -->
+              <div class="w-full">
+                <p-select
+                  [ngModel]="filterCategory()"
+                  (ngModelChange)="onCategoryFilterChange($event)"
+                  [options]="categoryFilterOptions()"
+                  optionLabel="label"
+                  optionValue="id"
+                  [filter]="true"
+                  filterBy="searchLabel"
+                  filterPlaceholder="Search category..."
+                  placeholder="All Categories"
+                  appendTo="body"
+                  styleClass="w-full h-[38px] border border-gray-200 bg-gray-50 rounded-none text-sm font-medium text-[#13284c] flex items-center">
+                  <ng-template pTemplate="selectedItem" let-selected>
+                    <div class="flex items-center justify-between gap-2 w-full pr-1" *ngIf="selected">
+                      <span class="truncate font-bold text-[#13284c] text-xs">{{ selected.label }}</span>
+                      <span class="px-2 py-0.5 rounded-full bg-[#3db5e6] text-white text-[10px] font-black shrink-0">{{ selected.count }}</span>
+                    </div>
+                  </ng-template>
+                  <ng-template pTemplate="item" let-opt>
+                    <div class="flex items-center justify-between gap-2 w-full py-0.5" [style.padding-left.px]="opt.depth * 14">
+                      <div class="flex items-center gap-1.5 min-w-0">
+                        <span *ngIf="opt.depth > 0" class="text-[#999999] font-mono text-xs">↳</span>
+                        <span class="truncate text-xs" [ngClass]="opt.id === '' ? 'font-black text-[#13284c]' : 'font-bold text-[#13284c]'">
+                          {{ opt.label }}
+                        </span>
+                        <span *ngIf="opt.isGlobal" class="px-2 py-0.5 rounded-full bg-[#13284c] text-white text-[9px] font-black uppercase tracking-wider shrink-0">Global</span>
+                      </div>
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-black shrink-0"
+                            [ngClass]="opt.count > 0 ? 'bg-[#eef9fe] text-[#1c75a6]' : 'bg-[#f2f2f2] text-[#808080]'">
+                        {{ opt.count }}
+                      </span>
+                    </div>
+                  </ng-template>
+                </p-select>
+              </div>
 
               <!-- Tags Multi-Filter -->
               <div class="w-full relative">
@@ -451,7 +483,7 @@
             </svg>
             <span>Pending Review</span>
             <span *ngIf="totalCounts().pending > 0"
-              class="bg-amber-500 text-white text-[10px] font-black px-1.5 py-0.5 rounded-none leading-none">
+              class="bg-amber-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full leading-none">
               {{ totalCounts().pending }}
             </span>
           </button>
@@ -467,7 +499,7 @@
             </svg>
             <span>Ready</span>
             <span *ngIf="totalCounts().approved > 0"
-              class="bg-emerald-600 text-white text-[10px] font-black px-1.5 py-0.5 rounded-none leading-none">
+              class="bg-emerald-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full leading-none">
               {{ totalCounts().approved }}
             </span>
           </button>
@@ -483,7 +515,7 @@
             </svg>
             <span>Rejected</span>
             <span *ngIf="totalCounts().rejected > 0"
-              class="bg-rose-600 text-white text-[10px] font-black px-1.5 py-0.5 rounded-none leading-none">
+              class="bg-rose-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full leading-none">
               {{ totalCounts().rejected }}
             </span>
           </button>
@@ -499,7 +531,7 @@
             </svg>
             <span>Teacher Drafts</span>
             <span *ngIf="totalCounts().draft > 0"
-              class="bg-slate-600 text-white text-[10px] font-black px-1.5 py-0.5 rounded-none leading-none">
+              class="bg-slate-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full leading-none">
               {{ totalCounts().draft }}
             </span>
           </button>
@@ -515,12 +547,15 @@
             </svg>
             <span>Pre-Testing Pool</span>
             <span *ngIf="totalCounts().testing > 0"
-              class="bg-indigo-600 text-white text-[10px] font-black px-1.5 py-0.5 rounded-none leading-none">
+              class="bg-indigo-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full leading-none">
               {{ totalCounts().testing }}
             </span>
           </button>
         </div>
       </div>
+
+      <!-- Scroll Anchor for Sticky Pagination Page Changes -->
+      <div id="admin-question-list-top" class="scroll-mt-3"></div>
 
       <!-- ===== PENDING TAB ===== -->
       <div *ngIf="activeTab() === 'pending'" class="space-y-6">
@@ -627,22 +662,20 @@
 
         <div *ngFor="let q of paginatedQuestions()"
           id="question-card-{{ q.id }}"
-          [class.ring-4]="lastEditedId() === q.id"
-          [class.ring-amber-400]="lastEditedId() === q.id"
-          [class.ring-opacity-50]="lastEditedId() === q.id"
-          [class.shadow-xl]="lastEditedId() === q.id"
-          [class.bg-blue-50/30]="isQuestionSelected(q.id)"
-          [class.border-blue-300]="isQuestionSelected(q.id)"
-          class="bg-white rounded-3xl p-8 border border-gray-100 shadow-sm hover:shadow-md transition group animate-fade-in">
-          <div class="flex flex-col gap-6">
+          [class.ring-2]="lastEditedId() === q.id"
+          [class.ring-[#ffc600]]="lastEditedId() === q.id"
+          [class.bg-[#eef9fe]/30]="isQuestionSelected(q.id)"
+          [class.border-[#3db5e6]]="isQuestionSelected(q.id)"
+          class="scroll-mt-4 bg-white p-4 md:p-5 border border-[#e6e6e6] border-l-4 border-l-[#3db5e6] shadow-sm hover:shadow-md transition group animate-fade-in">
+          <div class="flex flex-col gap-3.5">
             <div class="w-full">
-              <div class="flex items-center gap-2 mb-2 flex-wrap">
+              <div class="flex items-center gap-2 mb-3 flex-wrap bg-[#f8fafb] -mx-4 md:-mx-5 -mt-4 md:-mt-5 px-4 md:px-5 py-2.5 border-b border-[#e6e6e6]">
                 <!-- Card Select Checkbox -->
                 <input type="checkbox" [checked]="isQuestionSelected(q.id)" (change)="toggleSelectQuestion(q.id)"
-                  class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 cursor-pointer shrink-0 mr-1" />
+                  class="w-4 h-4 border-[#cccccc] text-[#3db5e6] focus:ring-[#3db5e6] cursor-pointer shrink-0 mr-0.5" />
 
                 <!-- Question Number Badge -->
-                <span class="inline-flex items-center justify-center px-2 py-0.5 rounded bg-slate-800 text-white text-[10px] font-black tracking-wider uppercase shrink-0 shadow-sm border border-slate-700" title="Question Index Position">
+                <span class="inline-flex items-center justify-center px-2.5 py-0.5 rounded-full bg-[#13284c] text-white text-[10px] font-black font-mono tracking-wider uppercase shrink-0" title="Question Index Position">
                   #{{ q.sequenceNumber }}
                 </span>
 
@@ -660,42 +693,42 @@
                     <span>⚡ កែទាំងអស់</span>
                   </button>
                 </div>
-                <span *ngIf="q.status === 'testing'" class="px-2 py-0.5 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded text-[10px] font-black uppercase tracking-wider flex items-center gap-1">
+                <span *ngIf="q.status === 'testing'" class="px-2.5 py-0.5 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-full text-[10px] font-black uppercase tracking-wider flex items-center gap-1">
                   <span class="w-1.5 h-1.5 rounded-full bg-indigo-600 animate-pulse"></span>
                   Testing Pool
                 </span>
-                <span *ngIf="q.status === 'approved'" class="px-2 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded text-[10px] font-black uppercase tracking-wider">
+                <span *ngIf="q.status === 'approved'" class="px-2.5 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full text-[10px] font-black uppercase tracking-wider">
                   Approved
                 </span>
-                <span *ngIf="q.status === 'rejected'" class="px-2 py-0.5 bg-rose-50 text-rose-700 border border-rose-200 rounded text-[10px] font-black uppercase tracking-wider">
+                <span *ngIf="q.status === 'rejected'" class="px-2.5 py-0.5 bg-rose-50 text-rose-700 border border-rose-200 rounded-full text-[10px] font-black uppercase tracking-wider">
                   Rejected
                 </span>
-                <span *ngIf="q.status === 'draft'" class="px-2 py-0.5 bg-slate-100 text-slate-600 border border-slate-200 rounded text-[10px] font-black uppercase tracking-wider">
+                <span *ngIf="q.status === 'draft'" class="px-2.5 py-0.5 bg-slate-100 text-slate-600 border border-slate-200 rounded-full text-[10px] font-black uppercase tracking-wider">
                   Draft
                 </span>
 
                 <!-- Psychometric Quality Indicators -->
-                <span [class]="getAttemptsBadge(q).badgeClass" class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold border" [title]="getAttemptsBadge(q).subLabel">
+                <span [class]="getAttemptsBadge(q).badgeClass" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold border" [title]="getAttemptsBadge(q).subLabel">
                   Attempts: {{ getAttemptsBadge(q).label }}
                 </span>
-                <span [class]="getDifficultyBadge(q).badgeClass" class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] border" [title]="getDifficultyBadge(q).tooltip">
+                <span [class]="getDifficultyBadge(q).badgeClass" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] border" [title]="getDifficultyBadge(q).tooltip">
                   Diff (p): {{ getDifficultyBadge(q).label }}
                 </span>
-                <span [class]="getDiscriminationBadge(q).badgeClass" class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] border" [title]="getDiscriminationBadge(q).tooltip">
+                <span [class]="getDiscriminationBadge(q).badgeClass" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] border" [title]="getDiscriminationBadge(q).tooltip">
                   Discrim (D): {{ getDiscriminationBadge(q).label }}
                 </span>
-                <span [class]="getReadinessEvaluation(q).badgeClass" class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-black border uppercase tracking-wider" [title]="getReadinessEvaluation(q).summary">
+                <span [class]="getReadinessEvaluation(q).badgeClass" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black border uppercase tracking-wider" [title]="getReadinessEvaluation(q).summary">
                   {{ getReadinessEvaluation(q).label }}
                 </span>
 
                 <span
-                  class="px-2 py-0.5 bg-blue-100 text-blue-600 text-[10px] font-black uppercase tracking-widest rounded">{{
+                  class="px-2.5 py-0.5 bg-blue-100 text-blue-600 text-[10px] font-black uppercase tracking-widest rounded-full">{{
                   q.qtype }}</span>
                 <span
-                  class="px-2 py-0.5 bg-gray-100 text-gray-400 rounded text-[10px] font-bold border border-gray-200">v{{
+                  class="px-2.5 py-0.5 bg-gray-100 text-gray-500 rounded-full text-[10px] font-bold border border-gray-200">v{{
                   q.version || 1 }}</span>
                 <span *ngIf="getCategoryName(q.category_id)"
-                  class="px-2 py-0.5 bg-purple-50 text-purple-600 rounded text-[10px] font-bold border border-purple-100 flex items-center gap-1">
+                  class="px-2.5 py-0.5 bg-purple-50 text-purple-600 rounded-full text-[10px] font-bold border border-purple-100 flex items-center gap-1">
                   <svg xmlns="http://www.w3.org/2000/svg" class="h-2.5 w-2.5" fill="none" viewBox="0 0 24 24"
                     stroke="currentColor">
                     <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="3"
@@ -709,7 +742,7 @@
                 <!-- Tags Display -->
                 <div *ngIf="q.metadata?.tags?.length" class="flex flex-wrap gap-1 mt-1">
                   <span *ngFor="let tag of q.metadata?.tags"
-                    class="inline-flex items-center px-1.5 py-0.5 rounded bg-blue-50 text-blue-500 text-[9px] font-bold border border-blue-100/50">
+                    class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-600 text-[9px] font-bold border border-blue-100/50">
                     #{{ tag }}
                   </span>
                 </div>
@@ -737,11 +770,11 @@
               </div>
               <!-- Editable Question Text -->
               <div class="relative group/text mt-2">
-                <div *ngIf="editingTextQuestionId() !== q.id" (click)="onQuestionTextClick(q, $event)" class="text-xl font-bold text-gray-900 cursor-pointer hover:text-blue-600 hover:bg-slate-50/85 p-2 -m-2 rounded-xl transition relative group/text">
+                <div *ngIf="editingTextQuestionId() !== q.id"
+                     (click)="onQuestionTextClick(q, $event); $event.stopPropagation()"
+                     title="Click text to edit"
+                     class="text-xl font-bold text-[#13284c] cursor-pointer hover:text-[#3db5e6] hover:bg-[#f8fafb] p-2 -m-2 transition relative">
                   <div class="w-full leading-relaxed" [innerHTML]="getHighlightedSpellHtml(q.question_text)"></div>
-                  <span (click)="startEditingText(q); $event.stopPropagation()" class="absolute top-2 right-2 text-xs text-blue-600 bg-blue-50/95 backdrop-blur-xs px-2 py-0.5 rounded-lg border border-blue-200/60 shadow-xs opacity-0 group-hover/text:opacity-100 transition-opacity font-bold uppercase flex items-center gap-1 cursor-pointer">
-                    ✏️ Click to Edit
-                  </span>
                 </div>
                 <div *ngIf="editingTextQuestionId() === q.id" class="question-edit-box flex flex-col gap-2 mt-1 relative w-full">
                   <!-- Spell Quick Fix Chips -->
@@ -877,16 +910,11 @@
                         <span>↩</span> ត្រឡប់ដើម
                       </button>
                     </div>
-                    <div class="flex gap-2">
-                      <button (click)="editingTextQuestionId.set(null); activeSpellSuggestion.set(null)" 
-                              class="px-4 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-600 font-bold text-xs rounded-xl transition">
-                        Cancel
-                      </button>
-                      <button (click)="saveInlineText(q)" 
-                              [disabled]="savingInline()"
-                              class="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl transition flex items-center gap-1">
-                        {{ savingInline() ? 'Saving...' : 'Save' }}
-                      </button>
+                    <div *ngIf="savingInline()" class="flex items-center text-[10px] font-bold text-[#3db5e6]">
+                      <span class="flex items-center gap-1.5">
+                        <span class="w-2.5 h-2.5 border-2 border-[#3db5e6] border-t-transparent rounded-full animate-spin"></span>
+                        Saving...
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -902,28 +930,26 @@
               <div *ngIf="q.answers && q.answers.length > 0" class="border-t border-slate-100 pt-4 mt-3">
                 <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3">Choices Preview</div>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <div *ngFor="let ans of q.answers" 
-                       [class]="ans.fraction > 0 ? 'bg-emerald-50/50 text-emerald-800 border-emerald-200 font-bold' : 'bg-slate-50 text-slate-600 border-slate-200'"
-                       class="flex items-start gap-3 p-3.5 rounded-2xl border border-slate-100 shadow-sm text-sm transition-all hover:shadow-md relative group/choice">
+                  <div *ngFor="let ans of q.answers"
+                       (click)="editingChoiceId() !== ans.id && onChoiceTextClick(ans, $event); $event.stopPropagation()"
+                       [class]="ans.fraction > 0 ? 'bg-[#f3fae9] text-[#325115] border-[#c7ea9f] font-bold' : 'bg-[#f8fafb] text-[#4d4d4d] border-[#e6e6e6]'"
+                       [ngClass]="{ 'cursor-pointer hover:border-[#3db5e6]': editingChoiceId() !== ans.id }"
+                       class="flex items-start gap-2.5 p-2.5 border text-sm transition-all relative group/choice">
                     <!-- Toggle Correct Button -->
-                    <button (click)="toggleChoiceCorrect(ans, q)"
-                            [title]="ans.fraction > 0 ? 'Click to make Incorrect' : 'Click to make Correct'"
-                            class="mt-0.5 inline-flex items-center justify-center w-6 h-6 rounded-full shrink-0 shadow-sm transition-all transform hover:scale-110 active:scale-95 cursor-pointer" 
-                            [class]="ans.fraction > 0 ? 'bg-emerald-500 text-white hover:bg-emerald-600 ring-2 ring-emerald-200' : 'bg-slate-200 text-slate-400 hover:bg-slate-300 hover:text-slate-600'">
-                      <svg *ngIf="ans.fraction > 0" class="w-3.5 h-3.5 stroke-[3]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <button type="button" (click)="toggleChoiceCorrect(ans, q); $event.stopPropagation()"
+                            [title]="ans.fraction > 0 ? 'Correct answer (click to unmark)' : 'Click to mark as correct answer'"
+                            class="mt-0.5 inline-flex items-center justify-center w-6 h-6 rounded-full shrink-0 transition-all transform hover:scale-110 active:scale-95 cursor-pointer"
+                            [ngClass]="ans.fraction > 0 ? 'bg-[#76bd22] text-white hover:bg-[#5e9a19] ring-2 ring-[#c7ea9f] shadow-sm' : 'bg-white border border-slate-300 text-slate-300 hover:border-[#76bd22] hover:bg-[#f3fae9] hover:text-[#76bd22]'">
+                      <svg class="w-3.5 h-3.5 stroke-[3]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-                      </svg>
-                      <svg *ngIf="ans.fraction <= 0" class="w-3 h-3 stroke-[3]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
                       </svg>
                     </button>
                     <div class="flex-1 min-w-0">
                       <!-- Choice text display -->
                       <div *ngIf="editingChoiceId() !== ans.id"
-                           (click)="onChoiceTextClick(ans, $event)"
-                           class="break-words leading-relaxed cursor-pointer hover:bg-black/5 px-2 py-0.5 -mx-2 rounded transition flex items-start gap-1 justify-between">
+                           title="Click choice to edit"
+                           class="break-words leading-relaxed cursor-pointer">
                         <span class="dashboard-choice-text" [innerHTML]="getHighlightedSpellHtml(ans.answer_text)"></span>
-                        <span (click)="startEditingChoice(ans); $event.stopPropagation()" class="text-[9px] text-blue-500 opacity-0 group-hover/choice:opacity-100 transition-opacity font-bold uppercase shrink-0 mt-0.5 cursor-pointer">✏️ Edit</span>
                       </div>
                       
                       <!-- Choice text edit input -->
@@ -1025,16 +1051,8 @@
                           </div>
                         </div>
 
-                        <div class="flex gap-1 justify-end">
-                          <button (click)="editingChoiceId.set(null); activeSpellSuggestion.set(null)" 
-                                  class="px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-500 text-[10px] font-bold rounded transition">
-                            Cancel
-                          </button>
-                          <button (click)="saveChoiceText(ans, q)" 
-                                  [disabled]="savingInline()"
-                                  class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-bold rounded transition">
-                            Save
-                          </button>
+                        <div *ngIf="savingInline()" class="flex items-center justify-end text-[10px] font-bold text-[#3db5e6]">
+                          <span>Saving...</span>
                         </div>
                       </div>
 
@@ -1167,21 +1185,6 @@
               </button>
             </div>
           </div>
-        </div>
-        <!-- Infinite Scroll Footer Stats -->
-        <div class="py-8 text-center border-t border-slate-100 mt-8">
-          <p class="text-xs font-black uppercase tracking-widest text-slate-400">
-            Showing {{ paginatedQuestions().length }} of {{ filteredQuestions().length }} questions
-          </p>
-          <div *ngIf="paginatedQuestions().length < filteredQuestions().length" class="mt-3 flex items-center justify-center gap-2">
-            <span class="w-2.5 h-2.5 bg-blue-600 rounded-full animate-bounce"></span>
-            <span class="w-2.5 h-2.5 bg-blue-600 rounded-full animate-bounce [animation-delay:0.2s]"></span>
-            <span class="w-2.5 h-2.5 bg-blue-600 rounded-full animate-bounce [animation-delay:0.4s]"></span>
-            <span class="text-[10px] font-bold text-slate-500 uppercase tracking-widest ml-2">Scroll down to load more...</span>
-          </div>
-          <p *ngIf="paginatedQuestions().length === filteredQuestions().length && filteredQuestions().length > 0" class="text-[10px] font-bold text-slate-400 uppercase mt-2 tracking-widest">
-            🎉 All questions loaded!
-          </p>
         </div>
       </ng-container>
     </div>
@@ -1332,23 +1335,21 @@
 
         <div *ngFor="let q of paginatedQuestions()"
           id="question-card-{{ q.id }}"
-          [class.ring-4]="lastEditedId() === q.id"
-          [class.ring-amber-400]="lastEditedId() === q.id"
-          [class.ring-opacity-50]="lastEditedId() === q.id"
-          [class.shadow-xl]="lastEditedId() === q.id"
-          [class.bg-emerald-50/40]="isQuestionSelected(q.id)"
-          [class.border-emerald-300]="isQuestionSelected(q.id)"
-          class="bg-white rounded-3xl p-8 border border-green-100 shadow-sm hover:shadow-md transition group animate-fade-in">
-          <div class="flex flex-col gap-6">
+          [class.ring-2]="lastEditedId() === q.id"
+          [class.ring-[#ffc600]]="lastEditedId() === q.id"
+          [class.bg-[#f3fae9]/40]="isQuestionSelected(q.id)"
+          [class.border-[#76bd22]]="isQuestionSelected(q.id)"
+          class="scroll-mt-4 bg-white p-4 md:p-5 border border-[#e6e6e6] border-l-4 border-l-[#76bd22] shadow-sm hover:shadow-md transition group animate-fade-in">
+          <div class="flex flex-col gap-3.5">
             <div class="w-full">
-              <div class="flex items-center gap-2 mb-2 flex-wrap">
+              <div class="flex items-center gap-2 mb-3 flex-wrap bg-[#f8fafb] -mx-4 md:-mx-5 -mt-4 md:-mt-5 px-4 md:px-5 py-2.5 border-b border-[#e6e6e6]">
                 <!-- Checkbox for Bulk Actions -->
                 <input type="checkbox"
                   [checked]="isQuestionSelected(q.id)"
                   (change)="toggleSelectQuestion(q.id)"
-                  class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 cursor-pointer shrink-0 mr-1" />
+                  class="w-4 h-4 border-[#cccccc] text-[#3db5e6] focus:ring-[#3db5e6] cursor-pointer shrink-0 mr-0.5" />
                 <!-- Question Number Badge -->
-                <span class="inline-flex items-center justify-center px-2 py-0.5 rounded bg-slate-800 text-white text-[10px] font-black tracking-wider uppercase shrink-0 shadow-sm border border-slate-700" title="Question Index Position">
+                <span class="inline-flex items-center justify-center px-2.5 py-0.5 rounded-full bg-[#13284c] text-white text-[10px] font-black font-mono tracking-wider uppercase shrink-0" title="Question Index Position">
                   #{{ q.sequenceNumber }}
                 </span>
                 <!-- Khmer Spell Check Warning Badge -->
@@ -1392,18 +1393,18 @@
                 <!-- Tags Display -->
                 <div *ngIf="q.metadata?.tags?.length" class="flex flex-wrap gap-1 mt-1">
                   <span *ngFor="let tag of q.metadata?.tags"
-                    class="inline-flex items-center px-1.5 py-0.5 rounded bg-blue-50 text-blue-500 text-[9px] font-bold border border-blue-100/50">
+                    class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-600 text-[9px] font-bold border border-blue-100/50">
                     #{{ tag }}
                   </span>
                 </div>
               </div>
               <!-- Editable Question Text -->
               <div class="relative group/text mt-2">
-                <div *ngIf="editingTextQuestionId() !== q.id" (click)="onQuestionTextClick(q, $event)" class="text-xl font-bold text-gray-900 cursor-pointer hover:text-blue-600 hover:bg-slate-50/85 p-2 -m-2 rounded-xl transition relative group/text">
+                <div *ngIf="editingTextQuestionId() !== q.id"
+                     (click)="onQuestionTextClick(q, $event); $event.stopPropagation()"
+                     title="Click text to edit"
+                     class="text-xl font-bold text-[#13284c] cursor-pointer hover:text-[#3db5e6] hover:bg-[#f8fafb] p-2 -m-2 transition relative">
                   <div class="w-full leading-relaxed" [innerHTML]="getHighlightedSpellHtml(q.question_text)"></div>
-                  <span (click)="startEditingText(q); $event.stopPropagation()" class="absolute top-2 right-2 text-xs text-blue-600 bg-blue-50/95 backdrop-blur-xs px-2 py-0.5 rounded-lg border border-blue-200/60 shadow-xs opacity-0 group-hover/text:opacity-100 transition-opacity font-bold uppercase flex items-center gap-1 cursor-pointer">
-                    ✏️ Click to Edit
-                  </span>
                 </div>
                 <div *ngIf="editingTextQuestionId() === q.id" class="question-edit-box flex flex-col gap-2 mt-1 relative w-full">
                   <!-- Spell Quick Fix Chips -->
@@ -1539,16 +1540,11 @@
                         <span>↩</span> ត្រឡប់ដើម
                       </button>
                     </div>
-                    <div class="flex gap-2">
-                      <button (click)="editingTextQuestionId.set(null); activeSpellSuggestion.set(null)" 
-                              class="px-4 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-600 font-bold text-xs rounded-xl transition">
-                        Cancel
-                      </button>
-                      <button (click)="saveInlineText(q)" 
-                              [disabled]="savingInline()"
-                              class="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl transition flex items-center gap-1">
-                        {{ savingInline() ? 'Saving...' : 'Save' }}
-                      </button>
+                    <div *ngIf="savingInline()" class="flex items-center text-[10px] font-bold text-[#3db5e6]">
+                      <span class="flex items-center gap-1.5">
+                        <span class="w-2.5 h-2.5 border-2 border-[#3db5e6] border-t-transparent rounded-full animate-spin"></span>
+                        Saving...
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -1564,28 +1560,26 @@
               <div *ngIf="q.answers && q.answers.length > 0" class="border-t border-slate-100 pt-4 mt-3">
                 <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3">Choices Preview</div>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <div *ngFor="let ans of q.answers" 
-                       [class]="ans.fraction > 0 ? 'bg-emerald-50/50 text-emerald-800 border-emerald-200 font-bold' : 'bg-slate-50 text-slate-600 border-slate-200'"
-                       class="flex items-start gap-3 p-3.5 rounded-2xl border border-slate-100 shadow-sm text-sm transition-all hover:shadow-md relative group/choice">
+                  <div *ngFor="let ans of q.answers"
+                       (click)="editingChoiceId() !== ans.id && onChoiceTextClick(ans, $event); $event.stopPropagation()"
+                       [class]="ans.fraction > 0 ? 'bg-[#f3fae9] text-[#325115] border-[#c7ea9f] font-bold' : 'bg-[#f8fafb] text-[#4d4d4d] border-[#e6e6e6]'"
+                       [ngClass]="{ 'cursor-pointer hover:border-[#3db5e6]': editingChoiceId() !== ans.id }"
+                       class="flex items-start gap-2.5 p-2.5 border text-sm transition-all relative group/choice">
                     <!-- Toggle Correct Button -->
-                    <button (click)="toggleChoiceCorrect(ans, q)"
-                            [title]="ans.fraction > 0 ? 'Click to make Incorrect' : 'Click to make Correct'"
-                            class="mt-0.5 inline-flex items-center justify-center w-6 h-6 rounded-full shrink-0 shadow-sm transition-all transform hover:scale-110 active:scale-95 cursor-pointer" 
-                            [class]="ans.fraction > 0 ? 'bg-emerald-500 text-white hover:bg-emerald-600 ring-2 ring-emerald-200' : 'bg-slate-200 text-slate-400 hover:bg-slate-300 hover:text-slate-600'">
-                      <svg *ngIf="ans.fraction > 0" class="w-3.5 h-3.5 stroke-[3]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <button type="button" (click)="toggleChoiceCorrect(ans, q); $event.stopPropagation()"
+                            [title]="ans.fraction > 0 ? 'Correct answer (click to unmark)' : 'Click to mark as correct answer'"
+                            class="mt-0.5 inline-flex items-center justify-center w-6 h-6 rounded-full shrink-0 transition-all transform hover:scale-110 active:scale-95 cursor-pointer"
+                            [ngClass]="ans.fraction > 0 ? 'bg-[#76bd22] text-white hover:bg-[#5e9a19] ring-2 ring-[#c7ea9f] shadow-sm' : 'bg-white border border-slate-300 text-slate-300 hover:border-[#76bd22] hover:bg-[#f3fae9] hover:text-[#76bd22]'">
+                      <svg class="w-3.5 h-3.5 stroke-[3]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-                      </svg>
-                      <svg *ngIf="ans.fraction <= 0" class="w-3 h-3 stroke-[3]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
                       </svg>
                     </button>
                     <div class="flex-1 min-w-0">
                       <!-- Choice text display -->
                       <div *ngIf="editingChoiceId() !== ans.id"
-                           (click)="onChoiceTextClick(ans, $event)"
-                           class="break-words leading-relaxed cursor-pointer hover:bg-black/5 px-2 py-0.5 -mx-2 rounded transition flex items-start gap-1 justify-between">
+                           title="Click choice to edit"
+                           class="break-words leading-relaxed cursor-pointer">
                         <span class="dashboard-choice-text" [innerHTML]="getHighlightedSpellHtml(ans.answer_text)"></span>
-                        <span (click)="startEditingChoice(ans); $event.stopPropagation()" class="text-[9px] text-blue-500 opacity-0 group-hover/choice:opacity-100 transition-opacity font-bold uppercase shrink-0 mt-0.5 cursor-pointer">✏️ Edit</span>
                       </div>
                       
                       <!-- Choice text edit input -->
@@ -1687,16 +1681,8 @@
                           </div>
                         </div>
 
-                        <div class="flex gap-1 justify-end">
-                          <button (click)="editingChoiceId.set(null); activeSpellSuggestion.set(null)" 
-                                  class="px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-500 text-[10px] font-bold rounded transition">
-                            Cancel
-                          </button>
-                          <button (click)="saveChoiceText(ans, q)" 
-                                  [disabled]="savingInline()"
-                                  class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-bold rounded transition">
-                            Save
-                          </button>
+                        <div *ngIf="savingInline()" class="flex items-center justify-end text-[10px] font-bold text-[#3db5e6]">
+                          <span>Saving...</span>
                         </div>
                       </div>
 
@@ -1732,22 +1718,6 @@
               </button>
             </div>
           </div>
-        </div>
-
-        <!-- Infinite Scroll Footer Stats -->
-        <div class="py-8 text-center border-t border-slate-100 mt-8">
-          <p class="text-xs font-black uppercase tracking-widest text-slate-400">
-            Showing {{ paginatedQuestions().length }} of {{ filteredQuestions().length }} questions
-          </p>
-          <div *ngIf="paginatedQuestions().length < filteredQuestions().length" class="mt-3 flex items-center justify-center gap-2">
-            <span class="w-2.5 h-2.5 bg-blue-600 rounded-full animate-bounce"></span>
-            <span class="w-2.5 h-2.5 bg-blue-600 rounded-full animate-bounce [animation-delay:0.2s]"></span>
-            <span class="w-2.5 h-2.5 bg-blue-600 rounded-full animate-bounce [animation-delay:0.4s]"></span>
-            <span class="text-[10px] font-bold text-slate-500 uppercase tracking-widest ml-2">Scroll down to load more...</span>
-          </div>
-          <p *ngIf="paginatedQuestions().length === filteredQuestions().length && filteredQuestions().length > 0" class="text-[10px] font-bold text-slate-400 uppercase mt-2 tracking-widest">
-            🎉 All questions loaded!
-          </p>
         </div>
       </ng-container>
     </div>
@@ -1814,16 +1784,14 @@
 
         <div *ngFor="let q of paginatedQuestions()"
           id="question-card-{{ q.id }}"
-          [class.ring-4]="lastEditedId() === q.id"
-          [class.ring-amber-400]="lastEditedId() === q.id"
-          [class.ring-opacity-50]="lastEditedId() === q.id"
-          [class.shadow-xl]="lastEditedId() === q.id"
-          class="bg-white rounded-3xl p-8 border border-red-100 shadow-sm hover:shadow-md transition group animate-fade-in">
-          <div class="flex flex-col gap-6">
+          [class.ring-2]="lastEditedId() === q.id"
+          [class.ring-[#ffc600]]="lastEditedId() === q.id"
+          class="scroll-mt-4 bg-white p-4 md:p-5 border border-[#e6e6e6] border-l-4 border-l-[#ff4539] shadow-sm hover:shadow-md transition group animate-fade-in">
+          <div class="flex flex-col gap-3.5">
             <div class="w-full">
-              <div class="flex items-center gap-2 mb-2 flex-wrap">
+              <div class="flex items-center gap-2 mb-3 flex-wrap bg-[#f8fafb] -mx-4 md:-mx-5 -mt-4 md:-mt-5 px-4 md:px-5 py-2.5 border-b border-[#e6e6e6]">
                 <!-- Question Number Badge -->
-                <span class="inline-flex items-center justify-center px-2 py-0.5 rounded bg-slate-800 text-white text-[10px] font-black tracking-wider uppercase shrink-0 shadow-sm border border-slate-700" title="Question Index Position">
+                <span class="inline-flex items-center justify-center px-2.5 py-0.5 rounded-full bg-[#13284c] text-white text-[10px] font-black font-mono tracking-wider uppercase shrink-0" title="Question Index Position">
                   #{{ q.sequenceNumber }}
                 </span>
                 <!-- Khmer Spell Check Warning Badge -->
@@ -1866,18 +1834,18 @@
                 <!-- Tags Display -->
                 <div *ngIf="q.metadata?.tags?.length" class="flex flex-wrap gap-1 mt-1">
                   <span *ngFor="let tag of q.metadata?.tags"
-                    class="inline-flex items-center px-1.5 py-0.5 rounded bg-blue-50 text-blue-500 text-[9px] font-bold border border-blue-100/50">
+                    class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-600 text-[9px] font-bold border border-blue-100/50">
                     #{{ tag }}
                   </span>
                 </div>
               </div>
               <!-- Editable Question Text -->
               <div class="relative group/text mt-2">
-                <div *ngIf="editingTextQuestionId() !== q.id" (click)="onQuestionTextClick(q, $event)" class="text-xl font-bold text-gray-900 cursor-pointer hover:text-blue-600 hover:bg-slate-50/85 p-2 -m-2 rounded-xl transition relative group/text">
+                <div *ngIf="editingTextQuestionId() !== q.id"
+                     (click)="onQuestionTextClick(q, $event); $event.stopPropagation()"
+                     title="Click text to edit"
+                     class="text-xl font-bold text-[#13284c] cursor-pointer hover:text-[#3db5e6] hover:bg-[#f8fafb] p-2 -m-2 transition relative">
                   <div class="w-full leading-relaxed" [innerHTML]="getHighlightedSpellHtml(q.question_text)"></div>
-                  <span (click)="startEditingText(q); $event.stopPropagation()" class="absolute top-2 right-2 text-xs text-blue-600 bg-blue-50/95 backdrop-blur-xs px-2 py-0.5 rounded-lg border border-blue-200/60 shadow-xs opacity-0 group-hover/text:opacity-100 transition-opacity font-bold uppercase flex items-center gap-1 cursor-pointer">
-                    ✏️ Click to Edit
-                  </span>
                 </div>
                 <div *ngIf="editingTextQuestionId() === q.id" class="question-edit-box flex flex-col gap-2 mt-1 relative w-full">
                   <!-- Spell Quick Fix Chips -->
@@ -2013,16 +1981,11 @@
                         <span>↩</span> ត្រឡប់ដើម
                       </button>
                     </div>
-                    <div class="flex gap-2">
-                      <button (click)="editingTextQuestionId.set(null); activeSpellSuggestion.set(null)" 
-                              class="px-4 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-600 font-bold text-xs rounded-xl transition">
-                        Cancel
-                      </button>
-                      <button (click)="saveInlineText(q)" 
-                              [disabled]="savingInline()"
-                              class="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl transition flex items-center gap-1">
-                        {{ savingInline() ? 'Saving...' : 'Save' }}
-                      </button>
+                    <div *ngIf="savingInline()" class="flex items-center text-[10px] font-bold text-[#3db5e6]">
+                      <span class="flex items-center gap-1.5">
+                        <span class="w-2.5 h-2.5 border-2 border-[#3db5e6] border-t-transparent rounded-full animate-spin"></span>
+                        Saving...
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -2038,28 +2001,26 @@
               <div *ngIf="q.answers && q.answers.length > 0" class="border-t border-slate-100 pt-4 mt-3">
                 <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3">Choices Preview</div>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <div *ngFor="let ans of q.answers" 
-                       [class]="ans.fraction > 0 ? 'bg-emerald-50/50 text-emerald-800 border-emerald-200 font-bold' : 'bg-slate-50 text-slate-600 border-slate-200'"
-                       class="flex items-start gap-3 p-3.5 rounded-2xl border border-slate-100 shadow-sm text-sm transition-all hover:shadow-md relative group/choice">
+                  <div *ngFor="let ans of q.answers"
+                       (click)="editingChoiceId() !== ans.id && onChoiceTextClick(ans, $event); $event.stopPropagation()"
+                       [class]="ans.fraction > 0 ? 'bg-[#f3fae9] text-[#325115] border-[#c7ea9f] font-bold' : 'bg-[#f8fafb] text-[#4d4d4d] border-[#e6e6e6]'"
+                       [ngClass]="{ 'cursor-pointer hover:border-[#3db5e6]': editingChoiceId() !== ans.id }"
+                       class="flex items-start gap-2.5 p-2.5 border text-sm transition-all relative group/choice">
                     <!-- Toggle Correct Button -->
-                    <button (click)="toggleChoiceCorrect(ans, q)"
-                            [title]="ans.fraction > 0 ? 'Click to make Incorrect' : 'Click to make Correct'"
-                            class="mt-0.5 inline-flex items-center justify-center w-6 h-6 rounded-full shrink-0 shadow-sm transition-all transform hover:scale-110 active:scale-95 cursor-pointer" 
-                            [class]="ans.fraction > 0 ? 'bg-emerald-500 text-white hover:bg-emerald-600 ring-2 ring-emerald-200' : 'bg-slate-200 text-slate-400 hover:bg-slate-300 hover:text-slate-600'">
-                      <svg *ngIf="ans.fraction > 0" class="w-3.5 h-3.5 stroke-[3]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <button type="button" (click)="toggleChoiceCorrect(ans, q); $event.stopPropagation()"
+                            [title]="ans.fraction > 0 ? 'Correct answer (click to unmark)' : 'Click to mark as correct answer'"
+                            class="mt-0.5 inline-flex items-center justify-center w-6 h-6 rounded-full shrink-0 transition-all transform hover:scale-110 active:scale-95 cursor-pointer"
+                            [ngClass]="ans.fraction > 0 ? 'bg-[#76bd22] text-white hover:bg-[#5e9a19] ring-2 ring-[#c7ea9f] shadow-sm' : 'bg-white border border-slate-300 text-slate-300 hover:border-[#76bd22] hover:bg-[#f3fae9] hover:text-[#76bd22]'">
+                      <svg class="w-3.5 h-3.5 stroke-[3]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-                      </svg>
-                      <svg *ngIf="ans.fraction <= 0" class="w-3 h-3 stroke-[3]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
                       </svg>
                     </button>
                     <div class="flex-1 min-w-0">
                       <!-- Choice text display -->
                       <div *ngIf="editingChoiceId() !== ans.id"
-                           (click)="onChoiceTextClick(ans, $event)"
-                           class="break-words leading-relaxed cursor-pointer hover:bg-black/5 px-2 py-0.5 -mx-2 rounded transition flex items-start gap-1 justify-between">
+                           title="Click choice to edit"
+                           class="break-words leading-relaxed cursor-pointer">
                         <span class="dashboard-choice-text" [innerHTML]="getHighlightedSpellHtml(ans.answer_text)"></span>
-                        <span (click)="startEditingChoice(ans); $event.stopPropagation()" class="text-[9px] text-blue-500 opacity-0 group-hover/choice:opacity-100 transition-opacity font-bold uppercase shrink-0 mt-0.5 cursor-pointer">✏️ Edit</span>
                       </div>
                       
                       <!-- Choice text edit input -->
@@ -2161,16 +2122,8 @@
                           </div>
                         </div>
 
-                        <div class="flex gap-1 justify-end">
-                          <button (click)="editingChoiceId.set(null); activeSpellSuggestion.set(null)" 
-                                  class="px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-500 text-[10px] font-bold rounded transition">
-                            Cancel
-                          </button>
-                          <button (click)="saveChoiceText(ans, q)" 
-                                  [disabled]="savingInline()"
-                                  class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-bold rounded transition">
-                            Save
-                          </button>
+                        <div *ngIf="savingInline()" class="flex items-center justify-end text-[10px] font-bold text-[#3db5e6]">
+                          <span>Saving...</span>
                         </div>
                       </div>
 
@@ -2201,21 +2154,6 @@
               </button>
             </div>
           </div>
-        </div>
-        <!-- Infinite Scroll Footer Stats -->
-        <div class="py-8 text-center border-t border-slate-100 mt-8">
-          <p class="text-xs font-black uppercase tracking-widest text-slate-400">
-            Showing {{ paginatedQuestions().length }} of {{ filteredQuestions().length }} questions
-          </p>
-          <div *ngIf="paginatedQuestions().length < filteredQuestions().length" class="mt-3 flex items-center justify-center gap-2">
-            <span class="w-2.5 h-2.5 bg-blue-600 rounded-full animate-bounce"></span>
-            <span class="w-2.5 h-2.5 bg-blue-600 rounded-full animate-bounce [animation-delay:0.2s]"></span>
-            <span class="w-2.5 h-2.5 bg-blue-600 rounded-full animate-bounce [animation-delay:0.4s]"></span>
-            <span class="text-[10px] font-bold text-slate-500 uppercase tracking-widest ml-2">Scroll down to load more...</span>
-          </div>
-          <p *ngIf="paginatedQuestions().length === filteredQuestions().length && filteredQuestions().length > 0" class="text-[10px] font-bold text-slate-400 uppercase mt-2 tracking-widest">
-            🎉 All questions loaded!
-          </p>
         </div>
       </ng-container>
     </div>
@@ -2282,18 +2220,16 @@
 
         <div *ngFor="let q of paginatedQuestions()"
           id="question-card-{{ q.id }}"
-          [class.ring-4]="lastEditedId() === q.id"
-          [class.ring-amber-400]="lastEditedId() === q.id"
-          [class.ring-opacity-50]="lastEditedId() === q.id"
-          [class.shadow-xl]="lastEditedId() === q.id"
-          [class.bg-blue-50/30]="isQuestionSelected(q.id)"
-          [class.border-blue-300]="isQuestionSelected(q.id)"
-          class="bg-white rounded-3xl p-8 border border-gray-100 shadow-sm hover:shadow-md transition group animate-fade-in">
-          <div class="flex flex-col gap-6">
+          [class.ring-2]="lastEditedId() === q.id"
+          [class.ring-[#ffc600]]="lastEditedId() === q.id"
+          [class.bg-[#eef9fe]/30]="isQuestionSelected(q.id)"
+          [class.border-[#3db5e6]]="isQuestionSelected(q.id)"
+          class="scroll-mt-4 bg-white p-4 md:p-5 border border-[#e6e6e6] border-l-4 border-l-[#cccccc] shadow-sm hover:shadow-md transition group animate-fade-in">
+          <div class="flex flex-col gap-3.5">
             <div class="w-full">
-              <div class="flex items-center gap-2 mb-2 flex-wrap">
+              <div class="flex items-center gap-2 mb-3 flex-wrap bg-[#f8fafb] -mx-4 md:-mx-5 -mt-4 md:-mt-5 px-4 md:px-5 py-2.5 border-b border-[#e6e6e6]">
                 <!-- Question Number Badge -->
-                <span class="inline-flex items-center justify-center px-2 py-0.5 rounded bg-slate-800 text-white text-[10px] font-black tracking-wider uppercase shrink-0 shadow-sm border border-slate-700" title="Question Index Position">
+                <span class="inline-flex items-center justify-center px-2.5 py-0.5 rounded-full bg-[#13284c] text-white text-[10px] font-black font-mono tracking-wider uppercase shrink-0" title="Question Index Position">
                   #{{ q.sequenceNumber }}
                 </span>
                 <!-- Khmer Spell Check Warning Badge -->
@@ -2329,11 +2265,11 @@
               </div>
               <!-- Editable Question Text -->
               <div class="relative group/text mt-2">
-                <div *ngIf="editingTextQuestionId() !== q.id" (click)="onQuestionTextClick(q, $event)" class="text-xl font-bold text-gray-900 cursor-pointer hover:text-blue-600 hover:bg-slate-50/85 p-2 -m-2 rounded-xl transition relative group/text">
+                <div *ngIf="editingTextQuestionId() !== q.id"
+                     (click)="onQuestionTextClick(q, $event); $event.stopPropagation()"
+                     title="Click text to edit"
+                     class="text-xl font-bold text-[#13284c] cursor-pointer hover:text-[#3db5e6] hover:bg-[#f8fafb] p-2 -m-2 transition relative">
                   <div class="w-full leading-relaxed" [innerHTML]="getHighlightedSpellHtml(q.question_text)"></div>
-                  <span (click)="startEditingText(q); $event.stopPropagation()" class="absolute top-2 right-2 text-xs text-blue-600 bg-blue-50/95 backdrop-blur-xs px-2 py-0.5 rounded-lg border border-blue-200/60 shadow-xs opacity-0 group-hover/text:opacity-100 transition-opacity font-bold uppercase flex items-center gap-1 cursor-pointer">
-                    ✏️ Click to Edit
-                  </span>
                 </div>
                 <div *ngIf="editingTextQuestionId() === q.id" class="question-edit-box flex flex-col gap-2 mt-1 relative w-full">
                   <!-- Spell Quick Fix Chips -->
@@ -2469,16 +2405,11 @@
                         <span>↩</span> ត្រឡប់ដើម
                       </button>
                     </div>
-                    <div class="flex gap-2">
-                      <button (click)="editingTextQuestionId.set(null); activeSpellSuggestion.set(null)" 
-                              class="px-4 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-600 font-bold text-xs rounded-xl transition">
-                        Cancel
-                      </button>
-                      <button (click)="saveInlineText(q)" 
-                              [disabled]="savingInline()"
-                              class="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl transition flex items-center gap-1">
-                        {{ savingInline() ? 'Saving...' : 'Save' }}
-                      </button>
+                    <div *ngIf="savingInline()" class="flex items-center text-[10px] font-bold text-[#3db5e6]">
+                      <span class="flex items-center gap-1.5">
+                        <span class="w-2.5 h-2.5 border-2 border-[#3db5e6] border-t-transparent rounded-full animate-spin"></span>
+                        Saving...
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -2494,28 +2425,26 @@
               <div *ngIf="q.answers && q.answers.length > 0" class="border-t border-slate-100 pt-4 mt-3">
                 <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3">Choices Preview</div>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <div *ngFor="let ans of q.answers" 
-                       [class]="ans.fraction > 0 ? 'bg-emerald-50/50 text-emerald-800 border-emerald-200 font-bold' : 'bg-slate-50 text-slate-600 border-slate-200'"
-                       class="flex items-start gap-3 p-3.5 rounded-2xl border border-slate-100 shadow-sm text-sm transition-all hover:shadow-md relative group/choice">
+                  <div *ngFor="let ans of q.answers"
+                       (click)="editingChoiceId() !== ans.id && onChoiceTextClick(ans, $event); $event.stopPropagation()"
+                       [class]="ans.fraction > 0 ? 'bg-[#f3fae9] text-[#325115] border-[#c7ea9f] font-bold' : 'bg-[#f8fafb] text-[#4d4d4d] border-[#e6e6e6]'"
+                       [ngClass]="{ 'cursor-pointer hover:border-[#3db5e6]': editingChoiceId() !== ans.id }"
+                       class="flex items-start gap-2.5 p-2.5 border text-sm transition-all relative group/choice">
                     <!-- Toggle Correct Button -->
-                    <button (click)="toggleChoiceCorrect(ans, q)"
-                            [title]="ans.fraction > 0 ? 'Click to make Incorrect' : 'Click to make Correct'"
-                            class="mt-0.5 inline-flex items-center justify-center w-6 h-6 rounded-full shrink-0 shadow-sm transition-all transform hover:scale-110 active:scale-95 cursor-pointer" 
-                            [class]="ans.fraction > 0 ? 'bg-emerald-500 text-white hover:bg-emerald-600 ring-2 ring-emerald-200' : 'bg-slate-200 text-slate-400 hover:bg-slate-300 hover:text-slate-600'">
-                      <svg *ngIf="ans.fraction > 0" class="w-3.5 h-3.5 stroke-[3]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <button type="button" (click)="toggleChoiceCorrect(ans, q); $event.stopPropagation()"
+                            [title]="ans.fraction > 0 ? 'Correct answer (click to unmark)' : 'Click to mark as correct answer'"
+                            class="mt-0.5 inline-flex items-center justify-center w-6 h-6 rounded-full shrink-0 transition-all transform hover:scale-110 active:scale-95 cursor-pointer"
+                            [ngClass]="ans.fraction > 0 ? 'bg-[#76bd22] text-white hover:bg-[#5e9a19] ring-2 ring-[#c7ea9f] shadow-sm' : 'bg-white border border-slate-300 text-slate-300 hover:border-[#76bd22] hover:bg-[#f3fae9] hover:text-[#76bd22]'">
+                      <svg class="w-3.5 h-3.5 stroke-[3]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-                      </svg>
-                      <svg *ngIf="ans.fraction <= 0" class="w-3 h-3 stroke-[3]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
                       </svg>
                     </button>
                     <div class="flex-1 min-w-0">
                       <!-- Choice text display -->
                       <div *ngIf="editingChoiceId() !== ans.id"
-                           (click)="onChoiceTextClick(ans, $event)"
-                           class="break-words leading-relaxed cursor-pointer hover:bg-black/5 px-2 py-0.5 -mx-2 rounded transition flex items-start gap-1 justify-between">
+                           title="Click choice to edit"
+                           class="break-words leading-relaxed cursor-pointer">
                         <span class="dashboard-choice-text" [innerHTML]="getHighlightedSpellHtml(ans.answer_text)"></span>
-                        <span (click)="startEditingChoice(ans); $event.stopPropagation()" class="text-[9px] text-blue-500 opacity-0 group-hover/choice:opacity-100 transition-opacity font-bold uppercase shrink-0 mt-0.5 cursor-pointer">✏️ Edit</span>
                       </div>
                       
                       <!-- Choice text edit input -->
@@ -2617,16 +2546,8 @@
                           </div>
                         </div>
 
-                        <div class="flex gap-1 justify-end">
-                          <button (click)="editingChoiceId.set(null); activeSpellSuggestion.set(null)" 
-                                  class="px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-500 text-[10px] font-bold rounded transition">
-                            Cancel
-                          </button>
-                          <button (click)="saveChoiceText(ans, q)" 
-                                  [disabled]="savingInline()"
-                                  class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-bold rounded transition">
-                            Save
-                          </button>
+                        <div *ngIf="savingInline()" class="flex items-center justify-end text-[10px] font-bold text-[#3db5e6]">
+                          <span>Saving...</span>
                         </div>
                       </div>
 
@@ -2653,21 +2574,6 @@
               </button>
             </div>
           </div>
-        </div>
-        <!-- Infinite Scroll Footer Stats -->
-        <div class="py-8 text-center border-t border-slate-100 mt-8">
-          <p class="text-xs font-black uppercase tracking-widest text-slate-400">
-            Showing {{ paginatedQuestions().length }} of {{ filteredQuestions().length }} questions
-          </p>
-          <div *ngIf="paginatedQuestions().length < filteredQuestions().length" class="mt-3 flex items-center justify-center gap-2">
-            <span class="w-2.5 h-2.5 bg-blue-600 rounded-full animate-bounce"></span>
-            <span class="w-2.5 h-2.5 bg-blue-600 rounded-full animate-bounce [animation-delay:0.2s]"></span>
-            <span class="w-2.5 h-2.5 bg-blue-600 rounded-full animate-bounce [animation-delay:0.4s]"></span>
-            <span class="text-[10px] font-bold text-slate-500 uppercase tracking-widest ml-2">Scroll down to load more...</span>
-          </div>
-          <p *ngIf="paginatedQuestions().length === filteredQuestions().length && filteredQuestions().length > 0" class="text-[10px] font-bold text-slate-400 uppercase mt-2 tracking-widest">
-            🎉 All questions loaded!
-          </p>
         </div>
       </ng-container>
     </div>
@@ -3013,13 +2919,41 @@
                   </select>
                 </div>
 
-                <!-- Category / Subject Filter -->
-                <div class="w-44">
-                  <select [ngModel]="filterCategory()" (ngModelChange)="filterCategory.set($event)"
-                    class="w-full px-3 py-2 border border-slate-200 rounded-none text-xs font-semibold bg-slate-50 focus:bg-white focus:border-indigo-400 outline-none">
-                    <option value="">All Subjects ({{ totalCategoryFilterCount() }})</option>
-                    <option *ngFor="let cat of filterableCategories()" [value]="cat.id">{{ cat.name }} ({{ getCategoryFilterCount(cat.id) }})</option>
-                  </select>
+                <!-- Searchable Category / Subject Filter -->
+                <div class="w-56">
+                  <p-select
+                    [ngModel]="filterCategory()"
+                    (ngModelChange)="onCategoryFilterChange($event)"
+                    [options]="categoryFilterOptions()"
+                    optionLabel="label"
+                    optionValue="id"
+                    [filter]="true"
+                    filterBy="searchLabel"
+                    filterPlaceholder="Search category..."
+                    placeholder="All Subjects"
+                    appendTo="body"
+                    styleClass="w-full h-[34px] border border-slate-200 bg-slate-50 rounded-none text-xs font-semibold text-[#13284c] flex items-center">
+                    <ng-template pTemplate="selectedItem" let-selected>
+                      <div class="flex items-center justify-between gap-2 w-full pr-1" *ngIf="selected">
+                        <span class="truncate font-bold text-[#13284c] text-xs">{{ selected.id === '' ? 'All Subjects' : selected.label }}</span>
+                        <span class="px-1.5 py-0.5 rounded-full bg-[#3db5e6] text-white text-[10px] font-black shrink-0">{{ selected.count }}</span>
+                      </div>
+                    </ng-template>
+                    <ng-template pTemplate="item" let-opt>
+                      <div class="flex items-center justify-between gap-2 w-full py-0.5" [style.padding-left.px]="opt.depth * 14">
+                        <div class="flex items-center gap-1.5 min-w-0">
+                          <span *ngIf="opt.depth > 0" class="text-[#999999] font-mono text-xs">↳</span>
+                          <span class="truncate text-xs" [ngClass]="opt.id === '' ? 'font-black text-[#13284c]' : 'font-bold text-[#13284c]'">
+                            {{ opt.id === '' ? 'All Subjects' : opt.label }}
+                          </span>
+                        </div>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-black shrink-0"
+                              [ngClass]="opt.count > 0 ? 'bg-[#eef9fe] text-[#1c75a6]' : 'bg-[#f2f2f2] text-[#808080]'">
+                          {{ opt.count }}
+                        </span>
+                      </div>
+                    </ng-template>
+                  </p-select>
                 </div>
 
                 <!-- Teacher Filter -->
@@ -3318,60 +3252,60 @@
             [class.ring-indigo-400]="lastEditedId() === q.id"
             [class.bg-indigo-50/30]="isQuestionSelected(q.id)"
             [class.border-indigo-300]="isQuestionSelected(q.id)"
-            class="bg-white rounded-3xl p-8 border border-gray-100 shadow-sm hover:shadow-md transition group animate-fade-in">
-            <div class="flex flex-col gap-6">
+            class="scroll-mt-4 bg-white p-4 md:p-5 border border-[#e6e6e6] border-l-4 border-l-[#3db5e6] shadow-sm hover:shadow-md transition group animate-fade-in">
+            <div class="flex flex-col gap-3.5">
               <div class="w-full">
                 <!-- Header Badges -->
                 <div class="flex items-center gap-2 mb-3 flex-wrap">
                   <input type="checkbox" [checked]="isQuestionSelected(q.id)" (change)="toggleSelectQuestion(q.id)"
                     class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer shrink-0 mr-1" />
 
-                  <span class="inline-flex items-center justify-center px-2 py-0.5 rounded bg-slate-800 text-white text-[10px] font-black tracking-wider uppercase shrink-0 shadow-sm border border-slate-700">
+                  <span class="inline-flex items-center justify-center px-2.5 py-0.5 rounded-full bg-[#13284c] text-white text-[10px] font-black tracking-wider uppercase shrink-0">
                     #{{ q.sequenceNumber }}
                   </span>
 
                   <!-- Origin Badge: Clearly shows if question came from Ready or elsewhere -->
                   <span *ngIf="q.metadata && q.metadata['pretest_origin'] === 'ready'"
-                    class="px-2.5 py-0.5 bg-emerald-100 text-emerald-800 border border-emerald-300 rounded text-[10px] font-black uppercase tracking-wider flex items-center gap-1 shadow-sm"
+                    class="px-2.5 py-0.5 bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-full text-[10px] font-black uppercase tracking-wider flex items-center gap-1"
                     title="Moved directly from Ready / Approved Bank">
                     <span>🟢</span>
                     <span>From Ready Tab</span>
                   </span>
                   <span *ngIf="q.metadata && q.metadata['pretest_origin'] && q.metadata['pretest_origin'] !== 'ready'"
-                    class="px-2 py-0.5 bg-slate-100 text-slate-600 border border-slate-200 rounded text-[10px] font-bold uppercase tracking-wider">
+                    class="px-2.5 py-0.5 bg-slate-100 text-slate-600 border border-slate-200 rounded-full text-[10px] font-bold uppercase tracking-wider">
                     From {{ q.metadata['pretest_origin'] }}
                   </span>
 
-                  <span class="px-2 py-0.5 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded text-[10px] font-black uppercase tracking-wider flex items-center gap-1">
+                  <span class="px-2.5 py-0.5 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-full text-[10px] font-black uppercase tracking-wider flex items-center gap-1">
                     <span class="w-1.5 h-1.5 rounded-full bg-indigo-600 animate-pulse"></span>
                     Testing Pool
                   </span>
 
-                  <span class="px-2 py-0.5 bg-blue-100 text-blue-600 text-[10px] font-black uppercase tracking-widest rounded">
+                  <span class="px-2.5 py-0.5 bg-blue-100 text-blue-600 text-[10px] font-black uppercase tracking-widest rounded-full">
                     {{ q.qtype }}
                   </span>
 
-                  <span class="px-2 py-0.5 bg-gray-100 text-gray-400 rounded text-[10px] font-bold border border-gray-200">
+                  <span class="px-2.5 py-0.5 bg-gray-100 text-gray-500 rounded-full text-[10px] font-bold border border-gray-200">
                     v{{ q.version || 1 }}
                   </span>
 
                   <span *ngIf="getCategoryName(q.category_id)"
-                    class="px-2 py-0.5 bg-purple-50 text-purple-600 rounded text-[10px] font-bold border border-purple-100 flex items-center gap-1">
+                    class="px-2.5 py-0.5 bg-purple-50 text-purple-600 rounded-full text-[10px] font-bold border border-purple-100 flex items-center gap-1">
                     {{ getCategoryName(q.category_id) }}
                   </span>
 
                   <!-- Psychometric Quality Indicators -->
                   <div class="flex items-center gap-1.5 flex-wrap ml-auto">
-                    <span [class]="getAttemptsBadge(q).badgeClass" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded text-[10px] font-bold border" [title]="getAttemptsBadge(q).subLabel">
+                    <span [class]="getAttemptsBadge(q).badgeClass" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold border" [title]="getAttemptsBadge(q).subLabel">
                       Attempts: {{ getAttemptsBadge(q).label }}
                     </span>
-                    <span [class]="getDifficultyBadge(q).badgeClass" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded text-[10px] border" [title]="getDifficultyBadge(q).tooltip">
+                    <span [class]="getDifficultyBadge(q).badgeClass" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] border" [title]="getDifficultyBadge(q).tooltip">
                       Diff (p): {{ getDifficultyBadge(q).label }}
                     </span>
-                    <span [class]="getDiscriminationBadge(q).badgeClass" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded text-[10px] border" [title]="getDiscriminationBadge(q).tooltip">
+                    <span [class]="getDiscriminationBadge(q).badgeClass" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] border" [title]="getDiscriminationBadge(q).tooltip">
                       Discrim (D): {{ getDiscriminationBadge(q).label }}
                     </span>
-                    <span [class]="getReadinessEvaluation(q).badgeClass" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded text-[10px] font-black border uppercase tracking-wider" [title]="getReadinessEvaluation(q).summary">
+                    <span [class]="getReadinessEvaluation(q).badgeClass" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black border uppercase tracking-wider" [title]="getReadinessEvaluation(q).summary">
                       {{ getReadinessEvaluation(q).label }}
                     </span>
                   </div>
@@ -3379,11 +3313,11 @@
 
                 <!-- Question Text -->
                 <div class="relative group/text mt-2">
-                  <div *ngIf="editingTextQuestionId() !== q.id" (click)="onQuestionTextClick(q, $event)" class="text-xl font-bold text-gray-900 cursor-pointer hover:text-blue-600 hover:bg-slate-50/85 p-2 -m-2 rounded-xl transition relative group/text">
+                  <div *ngIf="editingTextQuestionId() !== q.id"
+                     (click)="onQuestionTextClick(q, $event); $event.stopPropagation()"
+                     title="Click text to edit"
+                     class="text-xl font-bold text-[#13284c] cursor-pointer hover:text-[#3db5e6] hover:bg-[#f8fafb] p-2 -m-2 transition relative">
                   <div class="w-full leading-relaxed" [innerHTML]="getHighlightedSpellHtml(q.question_text)"></div>
-                  <span (click)="startEditingText(q); $event.stopPropagation()" class="absolute top-2 right-2 text-xs text-blue-600 bg-blue-50/95 backdrop-blur-xs px-2 py-0.5 rounded-lg border border-blue-200/60 shadow-xs opacity-0 group-hover/text:opacity-100 transition-opacity font-bold uppercase flex items-center gap-1 cursor-pointer">
-                    ✏️ Click to Edit
-                  </span>
                 </div>
                   <div *ngIf="editingTextQuestionId() === q.id" class="question-edit-box flex flex-col gap-2 mt-1 relative w-full">
                     <!-- Text Editor Container with Wavy Underline Backdrop -->
@@ -3485,27 +3419,36 @@
                       </div>
                     </div>
 
-                    <div class="flex gap-2 justify-end">
-                      <button (click)="editingTextQuestionId.set(null); activeSpellSuggestion.set(null)" class="px-4 py-1.5 bg-gray-100 text-gray-600 font-bold text-xs rounded-xl">Cancel</button>
-                      <button (click)="saveInlineText(q)" [disabled]="savingInline()" class="px-4 py-1.5 bg-blue-600 text-white font-bold text-xs rounded-xl">Save</button>
+                    <div *ngIf="savingInline()" class="flex items-center justify-end text-[10px] font-bold text-[#3db5e6]">
+                      <span>Saving...</span>
                     </div>
                   </div>
                 </div>
                 <p class="text-sm font-semibold text-gray-500 mt-2">{{ q.name }}</p>
 
-                <!-- Answers Preview -->
+                <!-- Answers Preview (1-click inline editable) -->
                 <div *ngIf="q.answers && q.answers.length > 0" class="mt-4 pt-3 border-t border-slate-100 space-y-2">
                   <span class="text-[10px] font-black uppercase tracking-wider text-slate-400">Answer Choices:</span>
-                  <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                  <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                     <div *ngFor="let ans of q.answers"
-                      class="p-2.5 rounded-xl border text-xs flex items-center justify-between gap-2"
-                      [class.bg-emerald-50]="ans.fraction >= 100"
-                      [class.border-emerald-200]="ans.fraction >= 100"
-                      [class.text-emerald-950]="ans.fraction >= 100"
-                      [class.bg-slate-50]="ans.fraction < 100"
-                      [class.border-slate-200]="ans.fraction < 100">
-                      <div class="font-medium flex-1 truncate" [innerHTML]="ans.answer_text"></div>
-                      <span *ngIf="ans.fraction >= 100" class="text-[10px] font-black text-emerald-600 px-1.5 py-0.5 bg-emerald-100 rounded shrink-0">Correct (100%)</span>
+                      (click)="editingChoiceId() !== ans.id && onChoiceTextClick(ans, $event); $event.stopPropagation()"
+                      class="p-2.5 border text-xs flex items-start justify-between gap-2 transition-colors"
+                      [ngClass]="{
+                        'bg-[#f3fae9] border-[#c7ea9f] text-[#325115] font-bold': ans.fraction > 0,
+                        'bg-[#f8fafb] border-[#e6e6e6] text-[#4d4d4d]': ans.fraction <= 0,
+                        'cursor-pointer hover:border-[#3db5e6]': editingChoiceId() !== ans.id
+                      }">
+                      <div *ngIf="editingChoiceId() !== ans.id" class="font-medium flex-1 break-words leading-relaxed" [innerHTML]="getHighlightedSpellHtml(ans.answer_text)"></div>
+                      <div *ngIf="editingChoiceId() === ans.id" class="choice-edit-box flex-1 flex flex-col gap-1">
+                        <textarea [ngModel]="editingChoiceText"
+                                  (ngModelChange)="onEditingChoiceChange($event)"
+                                  (keydown)="onChoiceKeyDown($event, ans, q)"
+                                  rows="2"
+                                  class="w-full px-2.5 py-1.5 text-xs font-bold text-[#13284c] bg-white border border-[#3db5e6] outline-none resize-y inline-edit-choice-textarea"
+                                  placeholder="Edit answer choice..."></textarea>
+                        <div *ngIf="savingInline()" class="text-[10px] font-bold text-[#3db5e6] text-right">Saving...</div>
+                      </div>
+                      <span *ngIf="ans.fraction > 0" class="text-[10px] font-black text-[#4b7a16] px-2 py-0.5 bg-[#e2f4cc] rounded-full shrink-0">Correct ({{ ans.fraction }}%)</span>
                       <span *ngIf="ans.fraction < 100" class="text-[10px] font-bold text-slate-400 shrink-0">{{ ans.fraction }}%</span>
                     </div>
                   </div>
@@ -3540,15 +3483,23 @@
             </div>
           </div>
           </div>
-
-          <!-- Infinite Scroll Footer -->
-          <div *ngIf="filteredQuestions().length > 0" class="py-8 text-center border-t border-slate-100 mt-8">
-            <p class="text-xs font-black uppercase tracking-widest text-slate-400">
-              Showing {{ paginatedQuestions().length }} of {{ filteredQuestions().length }} questions
-            </p>
-          </div>
           </div>
         </ng-container>
+        </div>
+      </div>
+
+      <!-- Sticky Bottom Question Pagination Bar (Shared across Pending, Ready, Rejected, Draft & Pre-Testing Pool) -->
+      <div class="sticky bottom-0 z-30 pb-0 pt-2"
+           *ngIf="!loading() && filteredQuestions().length > 0">
+        <app-question-pagination
+          [sticky]="true"
+          [totalItems]="filteredQuestions().length"
+          [currentPage]="safeCurrentPage()"
+          [pageSize]="pageSize()"
+          [pageSizeOptions]="itemsPerPageOptions"
+          (pageChange)="onAdminPageChange($event, true)"
+          (pageSizeChange)="onAdminPageSizeChange($event)">
+        </app-question-pagination>
       </div>
 
     </div>

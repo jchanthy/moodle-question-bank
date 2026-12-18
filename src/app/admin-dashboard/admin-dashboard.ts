@@ -13,6 +13,7 @@ import { PaginatorModule } from 'primeng/paginator';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
+import { SelectModule } from 'primeng/select';
 import { MatIcon } from '@angular/material/icon';
 import { MatButton } from '@angular/material/button';
 import { MatTooltip } from '@angular/material/tooltip';
@@ -23,6 +24,7 @@ import { KhmerSpellCheckService, SpellCheckToken, SpellCheckReport, SophatTerm }
 import { QuestionQualityService } from '../services/question-quality.service';
 import { QuestionCollaborationService } from '../services/question-collaboration.service';
 import { QuestionReviewDrawerComponent, ReviewDrawerTab } from '../components/question-review-drawer/question-review-drawer';
+import { QuestionPaginationComponent } from '../components/question-pagination/question-pagination';
 
 interface Question {
   id: string;
@@ -96,7 +98,7 @@ interface Category {
   imports: [
     CommonModule, RouterModule, FormsModule,
     AutoCompleteModule, ToastModule, PaginatorModule, ButtonModule,
-    DialogModule, MatIcon, QuestionReviewDrawerComponent
+    DialogModule, SelectModule, MatIcon, QuestionReviewDrawerComponent, QuestionPaginationComponent
   ],
   providers: [MessageService],
   templateUrl: './admin-dashboard.html',
@@ -247,6 +249,88 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
         this.activeSelectionLookup.set(null);
       }
     }
+
+    // Auto-save inline question text when clicking outside the edit box
+    const editingQId = this.editingTextQuestionId();
+    if (editingQId && !this.savingInline()) {
+      const target = event.target as HTMLElement;
+      if (
+        !target.closest('.question-edit-box') &&
+        !target.closest('.inline-edit-textarea') &&
+        !target.closest('.spell-suggestion-popup') &&
+        !target.closest('.dict-lookup-popup')
+      ) {
+        const q = this.filteredQuestions().find(item => item.id === editingQId);
+        if (q) {
+          this.autoSaveOrCloseQuestionText(q);
+        } else {
+          this.editingTextQuestionId.set(null);
+        }
+      }
+    }
+
+    // Auto-save inline choice text when clicking outside the edit box
+    const editingCId = this.editingChoiceId();
+    if (editingCId && !this.savingInline()) {
+      const target = event.target as HTMLElement;
+      if (
+        !target.closest('.choice-edit-box') &&
+        !target.closest('.inline-edit-choice-textarea') &&
+        !target.closest('.spell-suggestion-popup') &&
+        !target.closest('.dict-lookup-popup')
+      ) {
+        const match = this.findQuestionAndChoiceById(editingCId);
+        if (match) {
+          this.autoSaveOrCloseChoiceText(match.ans, match.question);
+        } else {
+          this.editingChoiceId.set(null);
+        }
+      }
+    }
+  }
+
+  private findQuestionAndChoiceById(choiceId: string): { question: Question; ans: any } | null {
+    for (const q of this.filteredQuestions()) {
+      const ans = q.answers?.find((a: any) => a.id === choiceId);
+      if (ans) return { question: q, ans };
+    }
+    return null;
+  }
+
+  private autoSaveOrCloseQuestionText(q: Question) {
+    const trimmed = (this.editingTextValue || '').trim();
+    if (!trimmed) {
+      this.editingTextQuestionId.set(null);
+      return;
+    }
+    const original = q.question_text || '';
+    let candidate = normalizeSpecialGlyphs(trimmed);
+    if (original.toLowerCase().startsWith('<p>') && original.toLowerCase().endsWith('</p>')) {
+      candidate = `<p>${candidate}</p>`;
+    }
+    if (candidate === original) {
+      this.editingTextQuestionId.set(null);
+      return;
+    }
+    this.saveInlineText(q);
+  }
+
+  private autoSaveOrCloseChoiceText(ans: any, q: Question) {
+    const trimmed = (this.editingChoiceText || '').trim();
+    if (!trimmed) {
+      this.editingChoiceId.set(null);
+      return;
+    }
+    const original = ans.answer_text || '';
+    let candidate = normalizeSpecialGlyphs(trimmed);
+    if (original.toLowerCase().startsWith('<p>') && original.toLowerCase().endsWith('</p>')) {
+      candidate = `<p>${candidate}</p>`;
+    }
+    if (candidate === original) {
+      this.editingChoiceId.set(null);
+      return;
+    }
+    this.saveChoiceText(ans, q);
   }
 
   private clickEditTimer: any = null;
@@ -664,8 +748,38 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
       }, 50);
     }
 
-    // Close on Escape or clear search text filter
+    // ArrowLeft / ArrowRight pagination shortcuts on Question Bank view
+    const isModalOpen =
+      this.showCommandPalette() ||
+      this.showReviewDrawer() ||
+      this.showNotifications() ||
+      this.showQaToolsMenu();
+
+    if (this.currentView() === 'questions' && !isEditing && !isModalOpen && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      if (event.key === 'ArrowRight' && this.safeCurrentPage() < this.totalPages()) {
+        event.preventDefault();
+        this.onAdminPageChange(this.safeCurrentPage() + 1, true);
+        return;
+      }
+      if (event.key === 'ArrowLeft' && this.safeCurrentPage() > 1) {
+        event.preventDefault();
+        this.onAdminPageChange(this.safeCurrentPage() - 1, true);
+        return;
+      }
+    }
+
+    // Close on Escape or cancel inline edit / clear search text filter
     if (event.key === 'Escape') {
+      if (this.editingTextQuestionId()) {
+        this.editingTextQuestionId.set(null);
+        this.activeSpellSuggestion.set(null);
+        return;
+      }
+      if (this.editingChoiceId()) {
+        this.editingChoiceId.set(null);
+        this.activeSpellSuggestion.set(null);
+        return;
+      }
       if (this.showCommandPalette()) {
         this.showCommandPalette.set(false);
       } else {
@@ -680,23 +794,30 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     }
   }
 
+  // Headroom-style auto-hide navbar: hides on scroll down to maximize question space, reveals on scroll up
+  isNavbarHidden = signal(false);
+  private lastScrollY = 0;
+  private ignoreNavbarScrollUntil = 0;
+
   @HostListener('window:scroll', [])
   onWindowScroll() {
-    // Only trigger infinite scroll if we are looking at the questions tab view
-    if (this.currentView() !== 'questions') return;
-
-    const threshold = 300; // px from bottom of the page
-    const position = window.scrollY + window.innerHeight;
-    const height = document.documentElement.scrollHeight;
-
-    if (position >= height - threshold) {
-      const totalMatching = this.filteredQuestions().length;
-      const currentlyLoaded = this.currentPage() * this.pageSize();
-      
-      if (currentlyLoaded < totalMatching) {
-        // Load the next page/chunk of questions dynamically!
-        this.currentPage.update(val => val + 1);
-      }
+    const currentY = window.scrollY || document.documentElement.scrollTop || 0;
+    if (Date.now() < this.ignoreNavbarScrollUntil) {
+      this.lastScrollY = currentY;
+      return;
+    }
+    if (currentY < 80 || this.showNotifications() || this.showQaToolsMenu()) {
+      this.isNavbarHidden.set(false);
+      this.lastScrollY = currentY;
+      return;
+    }
+    const delta = currentY - this.lastScrollY;
+    if (delta > 8) {
+      this.isNavbarHidden.set(true);
+      this.lastScrollY = currentY;
+    } else if (delta < -6) {
+      this.isNavbarHidden.set(false);
+      this.lastScrollY = currentY;
     }
   }
 
@@ -710,8 +831,7 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
       const pageNum = parseInt(pageMatch[1], 10);
       const totalPages = Math.ceil(this.filteredQuestions().length / this.pageSize());
       if (pageNum >= 1 && pageNum <= totalPages) {
-        this.currentPage.set(pageNum);
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        this.onAdminPageChange(pageNum, true);
       } else {
         this.showToast(`Invalid page. Max page is ${totalPages}`, 'error');
       }
@@ -754,19 +874,24 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
 
   scrollToQuestion(qId: string) {
     this.lastEditedId.set(qId);
-    
-    // We execute scrolling twice to ensure perfect centering regardless of rendering or layout delays!
-    const performScroll = () => {
+    this.isNavbarHidden.set(true);
+    this.ignoreNavbarScrollUntil = Date.now() + 900;
+
+    // Align the top of the chosen question card cleanly into view so its header & question text are always visible
+    const performScroll = (behavior: ScrollBehavior) => {
       const el = document.getElementById('question-card-' + qId);
       if (el) {
-        el.scrollIntoView({ behavior: 'auto', block: 'center' });
+        el.scrollIntoView({ behavior, block: 'start' });
       }
     };
 
-    // First snappy jump
-    setTimeout(performScroll, 100);
-    // Second deep centering check to account for asynchronous template reflows/choices loading
-    setTimeout(performScroll, 450);
+    // First smooth scroll once Angular renders the target page
+    setTimeout(() => performScroll('smooth'), 60);
+    // Second snap check after any async images/choices settle
+    setTimeout(() => {
+      this.ignoreNavbarScrollUntil = Date.now() + 500;
+      performScroll('auto');
+    }, 420);
 
     // Clear highlight after 3 seconds
     setTimeout(() => {
@@ -998,9 +1123,19 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
 
   protected readonly Math = Math;
 
-  // Pagination
+  // Unified Pagination (Default: 1 question per screen, persisted)
+  readonly itemsPerPageOptions = [1, 5, 10, 20, 50];
   currentPage = signal(1);
-  pageSize = signal(10);
+  pageSize = signal<number>(
+    (() => {
+      try {
+        const saved = typeof localStorage !== 'undefined' ? Number(localStorage.getItem('admin_questions_page_size')) : NaN;
+        return [1, 5, 10, 20, 50].includes(saved) ? saved : 1;
+      } catch {
+        return 1;
+      }
+    })()
+  );
   totalCounts = computed(() => {
     const allQs = this.allQuestions();
     
@@ -1477,6 +1612,17 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   }
 
   startEditingText(q: Question) {
+    // Auto-save any open choice edit before switching to question text edit
+    const openChoiceId = this.editingChoiceId();
+    if (openChoiceId && !this.savingInline()) {
+      const match = this.findQuestionAndChoiceById(openChoiceId);
+      if (match) {
+        this.autoSaveOrCloseChoiceText(match.ans, match.question);
+      } else {
+        this.editingChoiceId.set(null);
+      }
+    }
+
     this.editingTextQuestionId.set(q.id);
     let text = q.question_text || '';
     if (text.toLowerCase().startsWith('<p>') && text.toLowerCase().endsWith('</p>')) {
@@ -1486,6 +1632,16 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     if (this.spellCheckActive()) {
       this.runInlineSpellCheck();
     }
+
+    // Immediately focus textarea so admin can type on first click
+    setTimeout(() => {
+      const ta = document.querySelector('textarea.inline-edit-textarea') as HTMLTextAreaElement | null;
+      if (ta) {
+        ta.focus();
+        const len = ta.value.length;
+        ta.setSelectionRange(len, len);
+      }
+    }, 0);
   }
 
   getTextareaRows(text: string, defaultRows: number = 4): number {
@@ -1552,15 +1708,43 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   }
 
   startEditingChoice(ans: any) {
+    // Auto-save any open question text or other choice edit before switching
+    const openQId = this.editingTextQuestionId();
+    if (openQId && !this.savingInline()) {
+      const q = this.filteredQuestions().find(item => item.id === openQId);
+      if (q) {
+        this.autoSaveOrCloseQuestionText(q);
+      } else {
+        this.editingTextQuestionId.set(null);
+      }
+    }
+    const openChoiceId = this.editingChoiceId();
+    if (openChoiceId && openChoiceId !== ans.id && !this.savingInline()) {
+      const match = this.findQuestionAndChoiceById(openChoiceId);
+      if (match) {
+        this.autoSaveOrCloseChoiceText(match.ans, match.question);
+      }
+    }
+
     this.editingChoiceId.set(ans.id);
     let text = ans.answer_text || '';
     if (text.toLowerCase().startsWith('<p>') && text.toLowerCase().endsWith('</p>')) {
       text = text.substring(3, text.length - 4);
     }
-    this.editingChoiceText = text;
+    this.editingChoiceText = normalizeSpecialGlyphs(text);
     if (this.spellCheckActive()) {
       this.runChoiceSpellCheck();
     }
+
+    // Immediately focus choice textarea so admin can type on first click
+    setTimeout(() => {
+      const ta = document.querySelector('textarea.inline-edit-choice-textarea') as HTMLTextAreaElement | null;
+      if (ta) {
+        ta.focus();
+        const len = ta.value.length;
+        ta.setSelectionRange(len, len);
+      }
+    }, 0);
   }
 
   async persistChoiceText(ans: any, finalValue: string): Promise<boolean> {
@@ -2091,6 +2275,73 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     return this.categories().filter(cat => (counts.get(cat.id) || 0) > 0);
   });
 
+  categoryFilterOptions = computed(() => {
+    const allCats = this.categories();
+    const counts = this.categoryFilterCounts().counts;
+    const byId = new Map<string, any>();
+    allCats.forEach(c => byId.set(c.id, c));
+
+    const getDepth = (cat: any): number => {
+      let depth = 0;
+      let curr = cat;
+      const seen = new Set<string>();
+      while (curr?.parent_id && byId.has(curr.parent_id) && !seen.has(curr.parent_id)) {
+        seen.add(curr.parent_id);
+        depth++;
+        curr = byId.get(curr.parent_id);
+      }
+      return depth;
+    };
+
+    const getPathLabel = (cat: any): string => {
+      const parts: string[] = [cat.name];
+      let curr = cat;
+      const seen = new Set<string>();
+      while (curr?.parent_id && byId.has(curr.parent_id) && !seen.has(curr.parent_id)) {
+        seen.add(curr.parent_id);
+        curr = byId.get(curr.parent_id);
+        parts.unshift(curr.name);
+      }
+      return parts.join(' / ');
+    };
+
+    const options: Array<{
+      id: string;
+      label: string;
+      searchLabel: string;
+      count: number;
+      depth: number;
+      isGlobal: boolean;
+    }> = [
+      {
+        id: '',
+        label: 'All Categories',
+        searchLabel: 'All Categories All Subjects',
+        count: this.totalCategoryFilterCount(),
+        depth: 0,
+        isGlobal: false
+      }
+    ];
+
+    this.filterableCategories().forEach(cat => {
+      options.push({
+        id: cat.id,
+        label: cat.name,
+        searchLabel: getPathLabel(cat),
+        count: counts.get(cat.id) || 0,
+        depth: getDepth(cat),
+        isGlobal: !!cat.is_global
+      });
+    });
+
+    return options;
+  });
+
+  onCategoryFilterChange(catId: string | null) {
+    this.filterCategory.set(catId || '');
+    this.currentPage.set(1);
+  }
+
   filteredQuestions = computed(() => {
     const base = this.baseFilteredQuestions();
     if (!this.filterMisspelledOnly()) {
@@ -2105,11 +2356,61 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     });
   });
 
-  paginatedQuestions = computed(() => {
-    const questions = this.filteredQuestions();
-    const countToLoad = this.currentPage() * this.pageSize();
-    return questions.slice(0, countToLoad);
+  totalPages = computed(() => {
+    const total = this.filteredQuestions().length;
+    const size = Math.max(1, this.pageSize());
+    return Math.max(1, Math.ceil(total / size));
   });
+
+  safeCurrentPage = computed(() => {
+    return Math.max(1, Math.min(this.currentPage(), this.totalPages()));
+  });
+
+  paginatedQuestions = computed(() => {
+    const all = this.filteredQuestions();
+    if (all.length === 0) return [];
+    const size = Math.max(1, this.pageSize());
+    const start = (this.safeCurrentPage() - 1) * size;
+    return all.slice(start, start + size);
+  });
+
+  onAdminPageChange(page: number, scrollToListTop = true) {
+    const clamped = Math.max(1, Math.min(Number(page) || 1, this.totalPages()));
+    this.currentPage.set(clamped);
+    if (scrollToListTop) {
+      this.isNavbarHidden.set(true);
+      this.ignoreNavbarScrollUntil = Date.now() + 850;
+      setTimeout(() => {
+        const firstQ = this.paginatedQuestions()[0];
+        const el =
+          (firstQ ? document.getElementById('question-card-' + firstQ.id) : null) ||
+          document.getElementById('admin-question-list-top');
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }, 30);
+    }
+  }
+
+  onAdminPageSizeChange(size: number) {
+    const nextSize = Math.max(1, Number(size) || 1);
+    this.pageSize.set(nextSize);
+    this.currentPage.set(1);
+    try {
+      localStorage.setItem('admin_questions_page_size', String(nextSize));
+    } catch {}
+    this.isNavbarHidden.set(true);
+    this.ignoreNavbarScrollUntil = Date.now() + 850;
+    setTimeout(() => {
+      const firstQ = this.paginatedQuestions()[0];
+      const el =
+        (firstQ ? document.getElementById('question-card-' + firstQ.id) : null) ||
+        document.getElementById('admin-question-list-top');
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }, 30);
+  }
 
   private applyFilters(questions: Question[]): Question[] {
     let result = questions;
@@ -3881,11 +4182,6 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
       }
     }
   }
-
-  totalPages = computed(() => {
-    const count = this.filteredQuestions().length;
-    return Math.ceil(count / this.pageSize());
-  });
 
   async loadAssignments() {
     const { data, error } = await this.supabaseService.db
