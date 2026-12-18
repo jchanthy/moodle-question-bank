@@ -705,6 +705,12 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
         this.showNotifications.set(false);
       }
     }
+    if (this.openActionMenuQuestionId()) {
+      const target = event.target as HTMLElement;
+      if (!target.closest('.question-action-menu')) {
+        this.openActionMenuQuestionId.set(null);
+      }
+    }
     if (this.activeSpellSuggestion()) {
       const target = event.target as HTMLElement;
       if (!target.closest('.spell-suggestion-popup') && !target.closest('.spell-trigger-chip') && !target.closest('.inline-edit-textarea') && !target.closest('.inline-edit-choice-textarea')) {
@@ -3111,6 +3117,46 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
     }
 
     return false;
+  }
+
+  openActionMenuQuestionId = signal<string | null>(null);
+
+  toggleQuestionActionMenu(questionId: string, event: MouseEvent) {
+    event.stopPropagation();
+    this.openActionMenuQuestionId.set(this.openActionMenuQuestionId() === questionId ? null : questionId);
+  }
+
+  canSubmitToReview(q: Question | null | undefined): boolean {
+    if (!q) return false;
+    const role = this.supabaseService.currentUserRole();
+    const user = this.supabaseService.currentUser();
+    const isAuthor = !!user && this.isMyAuthoredQuestion(q, user);
+
+    if (q.status === 'draft' || q.status === 'rejected' || q.status === 'changes_requested') {
+      return isAuthor || role === 'admin' || role === 'super_admin';
+    }
+    if (q.status === 'pending_teacher_review') {
+      return (role === 'teacher' && !isAuthor) || role === 'admin' || role === 'super_admin';
+    }
+    return false;
+  }
+
+  getSubmitTargetStatus(q: Question): 'pending_review' | 'pending_teacher_review' {
+    const role = this.supabaseService.currentUserRole();
+    if (role === 'assistant_teacher' && (q.status === 'draft' || q.status === 'rejected' || q.status === 'changes_requested')) {
+      return 'pending_teacher_review';
+    }
+    return 'pending_review';
+  }
+
+  getSubmitButtonLabel(q: Question): string {
+    if (q.status === 'pending_teacher_review') {
+      return 'Approve & Submit to Admin';
+    }
+    if (this.supabaseService.currentUserRole() === 'assistant_teacher') {
+      return 'Submit to Teacher Review';
+    }
+    return 'Submit to Admin Review';
   }
 
   canWithdrawQuestion(q: Question | null | undefined): boolean {

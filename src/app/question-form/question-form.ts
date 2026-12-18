@@ -90,7 +90,7 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
 
   async withdrawToDraft() {
     const qId = this.questionId();
-    if (!qId || !this.canWithdrawToDraft()) return;
+    if (!qId || !this.canWithdrawToDraft) return;
     this.withdrawing.set(true);
     try {
       const { error } = await this.supabase.db
