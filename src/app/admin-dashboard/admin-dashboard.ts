@@ -1155,8 +1155,8 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     if (this.filterQtype()) list = list.filter(q => q.qtype === this.filterQtype());
     if (this.filterCategory()) list = list.filter(q => q.category_id === this.filterCategory());
     if (this.filterTeacher()) {
-      const teacher = this.filterTeacher().toLowerCase();
-      list = list.filter(q => q.metadata?.author_name?.toLowerCase().includes(teacher));
+      const teacher = this.filterTeacher();
+      list = list.filter(q => this.matchesTeacherFilter(q, teacher));
     }
     
     const selectedTags = this.filterSelectedTags();
@@ -1169,11 +1169,7 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     
     const search = this.debouncedSearch().toLowerCase().trim();
     if (search) {
-      list = list.filter(q => {
-        const nameMatch = q.name.toLowerCase().includes(search);
-        const textMatch = q.question_text.toLowerCase().includes(search);
-        return nameMatch || textMatch;
-      });
+      list = list.filter(q => this.matchesSearchQuery(q, search));
     }
 
     return {
@@ -1200,24 +1196,96 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   // Unique teachers from the database (Source of Truth)
   availableTeachers = computed(() => {
     const qMeta = this.allQuestionsMeta();
+    const allQs = this.allQuestions();
     const authorIds = new Set<string>();
     
     qMeta.forEach(q => {
       const authorId = q.metadata?.author_id || q.created_by;
-      if (authorId) {
-        authorIds.add(authorId);
-      }
+      if (authorId) authorIds.add(authorId);
+    });
+    allQs.forEach(q => {
+      const authorId = q.metadata?.author_id || q.created_by;
+      if (authorId) authorIds.add(authorId);
     });
 
     return [...this.allRegisteredTeachers()]
-      .filter(t => 
-        authorIds.has(t.id) && 
-        t.role !== 'admin' && 
-        !t.name.toLowerCase().includes('admin') && 
-        !t.email?.toLowerCase().includes('admin')
-      )
-      .sort((a, b) => a.name.localeCompare(b.name));
+      .filter(t => {
+        const nameLower = (t.name || '').toLowerCase();
+        const emailLower = (t.email || '').toLowerCase();
+        return (
+          authorIds.has(t.id) &&
+          t.role !== 'admin' &&
+          !nameLower.includes('admin') &&
+          !emailLower.includes('admin')
+        );
+      })
+      .sort((a, b) => (a.name || a.email || '').localeCompare(b.name || b.email || ''));
   });
+
+  private matchesTeacherFilter(q: Question, teacherFilter: string): boolean {
+    const query = (teacherFilter || '').trim().toLowerCase();
+    if (!query) return true;
+
+    const matchingTeachers = this.allRegisteredTeachers().filter(t =>
+      t.id === teacherFilter ||
+      (t.name || '').trim().toLowerCase() === query ||
+      (t.email || '').trim().toLowerCase() === query ||
+      (t.name || '').toLowerCase().includes(query) ||
+      (t.email || '').toLowerCase().includes(query)
+    );
+
+    const matchedIds = new Set(matchingTeachers.map(t => t.id));
+    if ((q.created_by && matchedIds.has(q.created_by)) || (q.metadata?.author_id && matchedIds.has(q.metadata.author_id))) {
+      return true;
+    }
+
+    const authorName = (q.metadata?.author_name || '').toLowerCase();
+    const authorEmail = (q.metadata?.author_email || '').toLowerCase();
+    return authorName.includes(query) || authorEmail.includes(query);
+  }
+
+  private matchesSearchQuery(q: Question, search: string, seqNumber?: number): boolean {
+    const query = (search || '').toLowerCase().trim();
+    if (!query) return true;
+
+    if ((q.name || '').toLowerCase().includes(query)) return true;
+    if ((q.question_text || '').toLowerCase().includes(query)) return true;
+    if ((q.metadata?.author_name || '').toLowerCase().includes(query)) return true;
+    if ((q.metadata?.author_email || '').toLowerCase().includes(query)) return true;
+
+    const authorId = q.metadata?.author_id || q.created_by;
+    if (authorId) {
+      const profile = this.allRegisteredTeachers().find(t => t.id === authorId);
+      if (profile) {
+        if ((profile.name || '').toLowerCase().includes(query)) return true;
+        if ((profile.email || '').toLowerCase().includes(query)) return true;
+      }
+    }
+
+    if (seqNumber !== undefined) {
+      const parsedSeq = parseInt(query.replace(/no\.|no|#| /g, ''), 10);
+      if (!isNaN(parsedSeq) && seqNumber === parsedSeq) return true;
+    }
+
+    return false;
+  }
+
+  private async fetchAllRows<T>(
+    buildQuery: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: any }>,
+    batchSize = 1000
+  ): Promise<T[]> {
+    const all: T[] = [];
+    let from = 0;
+    while (true) {
+      const { data, error } = await buildQuery(from, from + batchSize - 1);
+      if (error) throw error;
+      const rows = data || [];
+      all.push(...rows);
+      if (rows.length < batchSize) break;
+      from += batchSize;
+    }
+    return all;
+  }
 
   // Billing & Monthly Settlement State
   selectedBillingMonth = signal<string>('all');
@@ -2003,14 +2071,17 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   async loadAllQuestionsData() {
     this.loading.set(true);
     try {
-      const { data, error } = await this.supabaseService.db
-        .from('questions')
-        .select('*, answers(*)')
-        .is('deleted_at', null);
+      const data = await this.fetchAllRows<Question>((from, to) =>
+        this.supabaseService.db
+          .from('questions')
+          .select('*, answers(*)')
+          .is('deleted_at', null)
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: true })
+          .range(from, to)
+      );
 
-      if (error) throw error;
-      
-      const questions = (data as Question[])
+      const questions = data
         .filter(q => q.name !== '__SYSTEM_USER_RECORDS__')
         .map(q => this.sanitizeQuestionGlyphs(q));
       this.allQuestions.set(questions);
@@ -2100,8 +2171,8 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     if (this.filterQtype()) result = result.filter(q => q.qtype === this.filterQtype());
     if (this.filterCategory()) result = result.filter(q => q.category_id === this.filterCategory());
     if (this.filterTeacher()) {
-      const teacher = this.filterTeacher().toLowerCase();
-      result = result.filter(q => q.metadata?.author_name?.toLowerCase().includes(teacher));
+      const teacher = this.filterTeacher();
+      result = result.filter(q => this.matchesTeacherFilter(q, teacher));
     }
 
     // 2b. Pre-testing specific sub-tab filter
@@ -2153,16 +2224,10 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
       sequenceNumber: idx + 1
     }));
 
-    // 5. Apply search filter (supporting sequence number "#45" or just "45")
+    // 5. Apply search filter (supporting sequence number "#45", keywords, and teacher name/email)
     const search = this.debouncedSearch().toLowerCase().trim();
     if (search) {
-      result = result.filter(q => {
-        const nameMatch = q.name.toLowerCase().includes(search);
-        const textMatch = q.question_text.toLowerCase().includes(search);
-        const parsedSeq = parseInt(search.replace(/no\.|no|#| /g, ''), 10);
-        const seqMatch = !isNaN(parsedSeq) && q.sequenceNumber === parsedSeq;
-        return nameMatch || textMatch || seqMatch;
-      });
+      result = result.filter(q => this.matchesSearchQuery(q, search, q.sequenceNumber));
     }
 
     const selectedTags = this.filterSelectedTags();
@@ -2202,8 +2267,8 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
 
     if (this.filterQtype()) result = result.filter(q => q.qtype === this.filterQtype());
     if (this.filterTeacher()) {
-      const teacher = this.filterTeacher().toLowerCase();
-      result = result.filter(q => q.metadata?.author_name?.toLowerCase().includes(teacher));
+      const teacher = this.filterTeacher();
+      result = result.filter(q => this.matchesTeacherFilter(q, teacher));
     }
 
     if (this.activeTab() === 'testing') {
@@ -2233,11 +2298,7 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
 
     const search = this.debouncedSearch().toLowerCase().trim();
     if (search) {
-      result = result.filter(q => {
-        const nameMatch = q.name.toLowerCase().includes(search);
-        const textMatch = q.question_text.toLowerCase().includes(search);
-        return nameMatch || textMatch;
-      });
+      result = result.filter(q => this.matchesSearchQuery(q, search));
     }
 
     const selectedTags = this.filterSelectedTags();
@@ -2417,7 +2478,7 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
 
     const teacher = this.filterTeacher();
     if (teacher) {
-      result = result.filter(q => q.metadata?.author_name === teacher);
+      result = result.filter(q => this.matchesTeacherFilter(q, teacher));
     }
 
     const qtype = this.filterQtype();
@@ -2432,10 +2493,7 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
 
     const search = this.debouncedSearch()?.toLowerCase();
     if (search) {
-      result = result.filter(q => 
-        q.name?.toLowerCase().includes(search) || 
-        q.question_text?.toLowerCase().includes(search)
-      );
+      result = result.filter(q => this.matchesSearchQuery(q, search));
     }
 
     return result;
@@ -2575,11 +2633,21 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
       .from('profiles')
       .select('id, full_name, email');
 
-    // 3. Get all unique authors from questions
-    const { data: qMeta } = await this.supabaseService.db
-      .from('questions')
-      .select('id, created_by, status, metadata')
-      .is('deleted_at', null);
+    // 3. Get all unique authors from questions (paginated to bypass 1,000-row PostgREST cap)
+    let qMeta: any[] = [];
+    try {
+      qMeta = await this.fetchAllRows<any>((from, to) =>
+        this.supabaseService.db
+          .from('questions')
+          .select('id, created_by, status, metadata')
+          .is('deleted_at', null)
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: true })
+          .range(from, to)
+      );
+    } catch (err) {
+      console.error('Failed to load question author metadata:', err);
+    }
 
     const profileMap = new Map<string, {id: string, name: string, email?: string, isExplicitTeacher: boolean}>();
 
@@ -2653,7 +2721,7 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     const teachers: Teacher[] = Array.from(profileMap.values())
       .map(u => ({
         id: u.id,
-        name: u.name,
+        name: u.name || u.email || `Teacher (${u.id.substring(0, 5)})`,
         email: u.email,
         role: roles?.find(r => r.user_id === u.id)?.role || 'teacher'
       }));
@@ -4304,17 +4372,20 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   async exportReadyQuestions() {
     this.loading.set(true);
     try {
-      // 1. Fetch all approved questions
-      const { data: questions, error: qError } = await this.supabaseService.db
-        .from('questions')
-        .select('*')
-        .eq('status', 'approved')
-        .is('deleted_at', null);
-
-      if (qError) throw qError;
+      // 1. Fetch all approved questions (paginated to bypass 1,000-row PostgREST cap)
+      const questions = await this.fetchAllRows<Question>((from, to) =>
+        this.supabaseService.db
+          .from('questions')
+          .select('*')
+          .eq('status', 'approved')
+          .is('deleted_at', null)
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: true })
+          .range(from, to)
+      );
 
       // Filter out system registry records
-      const validQuestions = (questions as Question[] || []).filter(q => q.name !== '__SYSTEM_USER_RECORDS__');
+      const validQuestions = questions.filter(q => q.name !== '__SYSTEM_USER_RECORDS__');
 
       if (validQuestions.length === 0) {
         this.messageService.add({ severity: 'info', summary: 'No Questions', detail: 'There are no questions with status "Ready" to export.' });
@@ -4343,16 +4414,13 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
       }
       
       if (this.filterTeacher()) {
-        const teacher = this.filterTeacher().toLowerCase();
-        filtered = filtered.filter(q => q.metadata?.author_name?.toLowerCase().includes(teacher));
+        const teacher = this.filterTeacher();
+        filtered = filtered.filter(q => this.matchesTeacherFilter(q, teacher));
       }
       
       const search = this.debouncedSearch()?.toLowerCase();
       if (search) {
-        filtered = filtered.filter(q => 
-          q.name?.toLowerCase().includes(search) || 
-          q.question_text?.toLowerCase().includes(search)
-        );
+        filtered = filtered.filter(q => this.matchesSearchQuery(q, search));
       }
 
       if (filtered.length === 0) {

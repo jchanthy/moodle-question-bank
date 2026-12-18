@@ -1161,6 +1161,8 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
 
   // Bulk Actions
   bulkTargetCategoryId = signal<string>('');
+  bulkTargetParentCategoryId = signal<string>('');
+  bulkTargetSubCategoryId = signal<string>('');
 
   // Import / Export
   showImportModal = signal(false);
@@ -2202,6 +2204,124 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
       });
     }
     return items;
+  });
+
+  // Top-level categories for the "Move to category" picker (shows sub-category count)
+  moveParentCategoryOptions = computed(() => {
+    const allCats = this.categories();
+    const idSet = new Set(allCats.map(c => c.id));
+    const topLevel = allCats.filter(c => !c.parent_id || !idSet.has(c.parent_id));
+
+    return topLevel.map(cat => {
+      const label = this.formatCategoryName(cat.name);
+      const branchSize = this.getCategoryBranchIds(cat.id).size - 1;
+      return {
+        id: cat.id,
+        label,
+        searchLabel: `${label} ${cat.is_global ? 'global' : ''}`,
+        subCount: Math.max(0, branchSize),
+        isGlobal: !!cat.is_global
+      };
+    });
+  });
+
+  // Sub-categories under the chosen parent category in the "Move to category" picker
+  moveSubCategoryOptions = computed(() => {
+    const parentId = this.bulkTargetParentCategoryId();
+    if (!parentId) return [];
+
+    const allCats = this.categories();
+    const byId = new Map(allCats.map(c => [c.id, c]));
+    const flatSubs: Array<{
+      id: string;
+      label: string;
+      searchLabel: string;
+      depth: number;
+      isGlobal: boolean;
+    }> = [];
+    const visited = new Set<string>([parentId]);
+
+    const walk = (currParentId: string, depth: number, prefix: string[]) => {
+      const children = allCats.filter(c => c.parent_id === currParentId && !visited.has(c.id));
+      for (const child of children) {
+        visited.add(child.id);
+        const label = this.formatCategoryName(child.name);
+        const pathParts = [...prefix, label];
+        flatSubs.push({
+          id: child.id,
+          label,
+          searchLabel: pathParts.join(' / '),
+          depth,
+          isGlobal: !!child.is_global
+        });
+        walk(child.id, depth + 1, pathParts);
+      }
+    };
+
+    walk(parentId, 0, []);
+
+    if (flatSubs.length === 0) return [];
+
+    const parentCat = byId.get(parentId);
+    const parentLabel = parentCat ? this.formatCategoryName(parentCat.name) : 'Parent';
+    return [
+      {
+        id: '',
+        label: `Parent only (${parentLabel})`,
+        searchLabel: `Parent only ${parentLabel}`,
+        depth: 0,
+        isGlobal: false
+      },
+      ...flatSubs
+    ];
+  });
+
+  onBulkMoveParentChange(parentId: string | null) {
+    const id = parentId || '';
+    this.bulkTargetParentCategoryId.set(id);
+    this.bulkTargetSubCategoryId.set('');
+    this.bulkTargetCategoryId.set(id);
+  }
+
+  onBulkMoveSubChange(subId: string | null) {
+    const id = subId || '';
+    this.bulkTargetSubCategoryId.set(id);
+    this.bulkTargetCategoryId.set(id || this.bulkTargetParentCategoryId());
+  }
+
+  // Hierarchical options for the "Move to category..." bulk action dropdown (shows full parent > sub-category path)
+  moveCategoryOptions = computed(() => {
+    const allCats = this.categories();
+    const byId = new Map(allCats.map(c => [c.id, c]));
+
+    const getAncestorNames = (cat: { parent_id?: string | null }): string[] => {
+      const parents: string[] = [];
+      let currParentId = cat.parent_id;
+      const seen = new Set<string>();
+      while (currParentId && byId.has(currParentId) && !seen.has(currParentId)) {
+        seen.add(currParentId);
+        const parent = byId.get(currParentId)!;
+        parents.unshift(this.formatCategoryName(parent.name));
+        currParentId = parent.parent_id;
+      }
+      return parents;
+    };
+
+    return this.flatCategories().map(cat => {
+      const label = this.formatCategoryName(cat.name);
+      const parents = getAncestorNames(cat);
+      const parentPath = parents.join(' / ');
+      const fullPath = parentPath ? `${parentPath} / ${label}` : label;
+      return {
+        id: cat.id,
+        label,
+        parentPath,
+        fullPath,
+        searchLabel: `${fullPath} ${cat.is_global ? 'global' : ''}`,
+        depth: cat.depth,
+        isGlobal: !!cat.is_global
+      };
+    });
   });
 
   selectedCategoryPath = computed(() => {
@@ -4956,6 +5076,9 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
     
     if (!error) {
       this.showToast(`Moved ${ids.length} questions`, 'success');
+      this.bulkTargetCategoryId.set('');
+      this.bulkTargetParentCategoryId.set('');
+      this.bulkTargetSubCategoryId.set('');
       this.clearSelection();
       this.loadMyQuestions();
       this.loadCategories();

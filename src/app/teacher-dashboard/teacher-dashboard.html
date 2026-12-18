@@ -644,85 +644,139 @@
       </p-dialog>
     </div>
 
-    <!-- Floating Bulk Actions Bar (Modern Fixed Bottom) -->
-    <div *ngIf="selectedIds().size > 0" 
-         class="fixed bottom-8 left-1/2 -translate-x-1/2 z-[100] animate-in slide-in-from-bottom-8 duration-300 w-full max-w-fit px-4">
-      <div class="bg-brand-dark text-white rounded-none shadow-2xl px-6 py-4 flex flex-wrap items-center gap-4 sm:gap-6 border border-white/20 backdrop-blur-xl bg-opacity-98">
+    <!-- Floating Bulk Actions Dock (Clean 2-row CADT card anchored above sticky pagination) -->
+    <div *ngIf="selectedIds().size > 0"
+         class="fixed bottom-16 left-1/2 -translate-x-1/2 z-[100] animate-in slide-in-from-bottom-6 duration-200 w-[calc(100%-2rem)] max-w-3xl">
+      <div class="bg-white border border-[#13284c]/25 border-t-[3px] border-t-[#3db5e6] shadow-[0_14px_38px_-10px_rgba(19,40,76,0.35)]">
         
-        <!-- Selection Info -->
-        <div class="flex items-center gap-3 border-r border-white/10 pr-4 sm:pr-6">
-          <div class="w-9 h-9 rounded-none bg-blue-500 flex items-center justify-center font-black text-sm shadow-lg shadow-blue-500/20">
-            {{ selectedIds().size }}
-          </div>
-          <div class="hidden sm:flex flex-col">
-            <span class="text-[11px] font-black uppercase tracking-widest text-blue-400">Selected</span>
-            <span class="text-[11px] text-gray-400 font-bold">Questions</span>
-          </div>
-          <button *ngIf="selectedIds().size < filteredQuestions().length" (click)="selectAllQuestions()"
-            class="ml-2 text-xs font-bold text-white bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded-none border border-white/20 transition flex items-center gap-1.5 cursor-pointer">
-            <span>Select All ({{ filteredQuestions().length }})</span>
-          </button>
-          <span class="text-xs text-slate-400 font-medium ml-2">
-            Showing {{ paginatedQuestions().length }} of {{ filteredQuestions().length }}
-            <button *ngIf="paginatedQuestions().length < filteredQuestions().length" type="button"
-              (click)="loadAllQuestionsToView()"
-              class="ml-1 text-blue-400 hover:text-blue-300 hover:underline font-bold text-[11px] cursor-pointer">
-              (Load all)
+        <!-- Row 1: Compact Navy Selection Header + Quick Actions -->
+        <div class="bg-[#13284c] text-white px-4 py-2 flex items-center justify-between gap-3 flex-wrap">
+          <div class="flex items-center gap-2.5">
+            <span class="inline-flex items-center justify-center min-w-[26px] h-6 px-2 rounded-full bg-[#3db5e6] text-white text-xs font-black tabular-nums">
+              {{ selectedIds().size }}
+            </span>
+            <span class="text-xs font-black uppercase tracking-wider text-white">
+              {{ selectedIds().size === 1 ? 'Question Selected' : 'Questions Selected' }}
+            </span>
+            <button *ngIf="selectedIds().size < filteredQuestions().length"
+                    type="button"
+                    (click)="selectAllQuestions()"
+                    class="text-[11px] font-bold text-[#9be1ff] hover:text-white bg-white/10 hover:bg-white/20 px-2.5 py-1 border border-white/20 transition cursor-pointer whitespace-nowrap">
+              Select All ({{ filteredQuestions().length }})
             </button>
-          </span>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <!-- Normal View: Soft Delete -->
+            <button *ngIf="currentView() !== 'archive'"
+                    type="button"
+                    (click)="bulkDeleteQuestions()"
+                    class="px-2.5 py-1 text-[11px] font-bold text-[#ff8a82] hover:text-white hover:bg-[#ff4539]/25 border border-[#ff4539]/40 transition flex items-center gap-1.5 cursor-pointer">
+              <i class="pi pi-trash text-[11px]"></i>
+              <span>Delete</span>
+            </button>
+
+            <!-- Archive View: Permanent Delete -->
+            <button *ngIf="currentView() === 'archive'"
+                    type="button"
+                    (click)="bulkPurgeQuestions()"
+                    class="px-2.5 py-1 text-[11px] font-bold text-[#ff8a82] hover:text-white hover:bg-[#ff4539]/25 border border-[#ff4539]/40 transition flex items-center gap-1.5 cursor-pointer">
+              <i class="pi pi-trash text-[11px]"></i>
+              <span>Delete Permanently</span>
+            </button>
+
+            <button type="button"
+                    (click)="clearSelection()"
+                    title="Clear selection"
+                    class="px-2.5 py-1 text-[11px] font-bold text-slate-300 hover:text-white bg-white/10 hover:bg-white/20 border border-white/20 transition flex items-center gap-1 cursor-pointer">
+              <span>✕</span>
+              <span>Clear</span>
+            </button>
+          </div>
         </div>
 
-        <!-- Bulk Move -->
-        <div class="flex items-center gap-3">
-          <p-select [ngModel]="bulkTargetCategoryId()" 
-                    (ngModelChange)="bulkTargetCategoryId.set($event)"
-                    [options]="categories()"
-                    optionLabel="name"
-                    optionValue="id"
-                    placeholder="Move to category..."
-                    [filter]="true"
-                    filterBy="name"
-                    appendTo="body"
-                    styleClass="w-56 text-xs bg-white/10 border-white/20 text-white rounded-none"
-                    panelStyleClass="bg-brand-dark text-gray-100 border-gray-700 shadow-2xl">
-          </p-select>
-          <p-button label="Move" 
-                    icon="pi pi-directions"
-                    severity="info"
-                    [loading]="loading()" 
-                    (onClick)="moveSelectedQuestions(bulkTargetCategoryId())"
-                    [disabled]="!bulkTargetCategoryId() || loading()"
-                    styleClass="p-button-sm rounded-none shadow-lg shadow-blue-500/10">
-          </p-button>
-        </div>
+        <!-- Row 2: Clean Labeled 2-Step Move Form (Category -> Sub-Category -> Move) -->
+        <div class="px-4 py-3 bg-[#f8fafb] grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-3 items-end">
+          <!-- Step 1: Parent Category -->
+          <div class="min-w-0">
+            <label class="block text-[10px] font-black uppercase tracking-wider text-[#666666] mb-1">
+              1. Category
+            </label>
+            <p-select [ngModel]="bulkTargetParentCategoryId()"
+                      (ngModelChange)="onBulkMoveParentChange($event)"
+                      [options]="moveParentCategoryOptions()"
+                      optionLabel="label"
+                      optionValue="id"
+                      placeholder="Choose category..."
+                      [filter]="true"
+                      filterBy="searchLabel"
+                      filterPlaceholder="Search category..."
+                      appendTo="body"
+                      styleClass="w-full h-9 text-xs bg-white border border-[#cccccc] text-[#13284c] rounded-none flex items-center"
+                      panelStyleClass="bg-white text-[#13284c] border border-[#cccccc] shadow-2xl min-w-[260px]">
+              <ng-template pTemplate="selectedItem" let-selected>
+                <div class="flex items-center justify-between gap-1.5 w-full min-w-0 pr-1" *ngIf="selected">
+                  <span class="truncate font-bold text-[#13284c] text-xs">{{ selected.label }}</span>
+                  <span *ngIf="selected.subCount > 0" class="px-2 py-0.5 rounded-full bg-[#eef9fe] text-[#1c75a6] text-[9px] font-black shrink-0">{{ selected.subCount }} sub</span>
+                </div>
+              </ng-template>
+              <ng-template pTemplate="item" let-opt>
+                <div class="flex items-center justify-between gap-2 w-full py-0.5 min-w-0">
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <span class="truncate text-xs font-bold text-[#13284c]">{{ opt.label }}</span>
+                    <span *ngIf="opt.isGlobal" class="px-2 py-0.5 rounded-full bg-[#13284c] text-white text-[9px] font-black uppercase tracking-wider shrink-0">Global</span>
+                  </div>
+                  <span *ngIf="opt.subCount > 0" class="px-2 py-0.5 rounded-full bg-[#eef9fe] text-[#1c75a6] text-[10px] font-black shrink-0">{{ opt.subCount }} sub</span>
+                </div>
+              </ng-template>
+            </p-select>
+          </div>
 
-        <div class="w-px h-10 bg-white/10"></div>
+          <!-- Step 2: Sub-Category -->
+          <div class="min-w-0">
+            <label class="block text-[10px] font-black uppercase tracking-wider text-[#666666] mb-1">
+              2. Sub-Category <span class="font-semibold normal-case text-[#999999]">(optional)</span>
+            </label>
+            <p-select [ngModel]="bulkTargetSubCategoryId()"
+                      (ngModelChange)="onBulkMoveSubChange($event)"
+                      [options]="moveSubCategoryOptions()"
+                      optionLabel="label"
+                      optionValue="id"
+                      [disabled]="!bulkTargetParentCategoryId() || moveSubCategoryOptions().length === 0"
+                      [placeholder]="!bulkTargetParentCategoryId() ? 'Select category first...' : (moveSubCategoryOptions().length > 0 ? 'Choose sub-category...' : 'No sub-categories')"
+                      [filter]="true"
+                      filterBy="searchLabel"
+                      filterPlaceholder="Search sub-category..."
+                      appendTo="body"
+                      styleClass="w-full h-9 text-xs bg-white border border-[#cccccc] text-[#13284c] rounded-none flex items-center"
+                      panelStyleClass="bg-white text-[#13284c] border border-[#cccccc] shadow-2xl min-w-[260px]">
+              <ng-template pTemplate="selectedItem" let-selected>
+                <div class="flex items-center gap-1.5 min-w-0" *ngIf="selected">
+                  <span *ngIf="selected.id !== ''" class="text-[#3db5e6] font-mono text-xs shrink-0">↳</span>
+                  <span class="truncate font-bold text-[#13284c] text-xs">{{ selected.label }}</span>
+                </div>
+              </ng-template>
+              <ng-template pTemplate="item" let-opt>
+                <div class="flex items-center justify-between gap-2 w-full py-0.5 min-w-0" [style.padding-left.px]="opt.depth * 14">
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <span *ngIf="opt.id !== ''" class="text-[#3db5e6] font-mono text-xs shrink-0">↳</span>
+                    <span class="truncate text-xs" [ngClass]="opt.id === '' ? 'font-semibold text-[#666666] italic' : 'font-bold text-[#13284c]'">
+                      {{ opt.label }}
+                    </span>
+                  </div>
+                  <span *ngIf="opt.isGlobal" class="px-2 py-0.5 rounded-full bg-[#13284c] text-white text-[9px] font-black uppercase tracking-wider shrink-0">Global</span>
+                </div>
+              </ng-template>
+            </p-select>
+          </div>
 
-        <!-- Bulk Actions -->
-        <div class="flex items-center gap-2">
-          <!-- Normal View: Soft Delete -->
-          <p-button *ngIf="currentView() !== 'archive'"
-                    label="Delete" 
-                    icon="pi pi-trash" 
-                    severity="danger" 
-                    [text]="true" 
-                    (onClick)="bulkDeleteQuestions()"
-                    styleClass="p-button-sm hover:bg-red-500/10 rounded-none">
-          </p-button>
-
-          <!-- Archive View: Permanent Delete (Purge) -->
-          <p-button *ngIf="currentView() === 'archive'"
-                    label="Delete Permanently" 
-                    icon="pi pi-trash" 
-                    severity="danger" 
-                    [text]="true" 
-                    (onClick)="bulkPurgeQuestions()"
-                    styleClass="p-button-sm hover:bg-red-500/10 rounded-none">
-          </p-button>
-
-          <button (click)="clearSelection()" 
-                  class="px-3 py-1.5 text-xs font-bold text-rose-300 hover:text-white bg-rose-950/40 hover:bg-rose-900/60 border border-rose-800/60 rounded-none transition-all cursor-pointer">
-            Clear Selection
+          <!-- Move CTA -->
+          <button type="button"
+                  (click)="moveSelectedQuestions(bulkTargetCategoryId())"
+                  [disabled]="!bulkTargetCategoryId() || loading()"
+                  class="h-9 px-5 bg-[#3db5e6] hover:bg-[#2696cc] disabled:opacity-40 text-white text-xs font-black uppercase tracking-wider rounded-none transition flex items-center justify-center gap-1.5 cursor-pointer shrink-0">
+            <i class="pi pi-directions text-xs"></i>
+            <span>Move</span>
           </button>
         </div>
       </div>
