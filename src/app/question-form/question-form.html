@@ -92,17 +92,33 @@
       </div>
 
       <!-- Locked Banner -->
-      <div *ngIf="isLocked()" class="bg-indigo-600 text-white px-8 py-3 flex items-center justify-between shadow-inner animate-in slide-in-from-top duration-500">
-        <div class="flex items-center gap-3">
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-indigo-200" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-          </svg>
-          <div>
-            <span class="text-sm font-black uppercase tracking-widest">Question is Locked</span>
-            <p class="text-[10px] text-indigo-100 font-medium">{{ lockReason }}</p>
+      <div *ngIf="isLocked()" class="bg-[#13284c] text-white px-6 sm:px-8 py-3.5 border-b-2 border-b-[#f98e2b] flex flex-wrap items-center justify-between gap-3 shadow-inner animate-in slide-in-from-top duration-300">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-8 h-8 rounded-full bg-[#f98e2b]/20 text-[#ffc600] flex items-center justify-center shrink-0">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <span class="text-xs font-black uppercase tracking-widest text-[#ffc600]">Read-Only — Question is Locked</span>
+            <p class="text-xs text-slate-200 font-medium mt-0.5">{{ lockReason }}</p>
           </div>
         </div>
-        <button type="button" [routerLink]="isAdmin ? '/admin' : '/teacher'" class="text-[10px] font-bold underline hover:text-indigo-200">Go to Dashboard</button>
+        <div class="flex items-center gap-2.5 shrink-0">
+          <button *ngIf="canWithdrawToDraft"
+                  type="button"
+                  (click)="withdrawToDraft()"
+                  [disabled]="withdrawing()"
+                  class="px-3.5 py-2 bg-[#f98e2b] hover:bg-[#e07b1a] disabled:opacity-50 text-white text-xs font-black uppercase tracking-wider transition cursor-pointer flex items-center gap-1.5">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+            </svg>
+            <span>{{ withdrawing() ? 'Withdrawing...' : 'Withdraw to Draft to Edit' }}</span>
+          </button>
+          <button type="button" [routerLink]="isAdmin ? '/admin' : '/teacher'" class="px-3 py-2 border border-white/25 hover:bg-white/10 text-xs font-bold text-white transition cursor-pointer">
+            Back to Dashboard
+          </button>
+        </div>
       </div>
 
       <!-- Status Banner -->
@@ -1313,7 +1329,7 @@
           <div class="bg-gray-50/50 p-6 border border-blue-50 rounded-none shadow-sm space-y-4">
             <div>
               <label class="block text-sm font-bold text-gray-700 mb-1">Question Difficulty Level</label>
-              <select [ngModel]="difficulty()" (ngModelChange)="setDifficulty($event)" [ngModelOptions]="{standalone: true}"
+              <select [ngModel]="difficulty()" (ngModelChange)="setDifficulty($event)" [ngModelOptions]="{standalone: true}" [disabled]="isLocked()"
                 class="block w-full border-blue-300 shadow-sm focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none p-3 border bg-white font-medium transition-all cursor-pointer">
                 <option value="">— Select Difficulty —</option>
                 <option value="L1">Easy (L1)</option>

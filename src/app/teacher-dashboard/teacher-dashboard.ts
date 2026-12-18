@@ -233,6 +233,7 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
   }
 
   onQuestionTextClick(q: Question, event: MouseEvent) {
+    if (!this.canEditQuestion(q)) return;
     if (event.detail >= 2) {
       if (this.clickEditTimer) {
         clearTimeout(this.clickEditTimer);
@@ -260,7 +261,9 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
     }, 220);
   }
 
-  onChoiceTextClick(ans: any, event: MouseEvent) {
+  onChoiceTextClick(ans: any, event: MouseEvent, q?: Question) {
+    const parentQ = q || this.findQuestionAndChoiceById(ans?.id)?.question;
+    if (parentQ && !this.canEditQuestion(parentQ)) return;
     if (event.detail >= 2) {
       if (this.clickEditTimer) {
         clearTimeout(this.clickEditTimer);
@@ -1236,10 +1239,10 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
     } else if (view === 'archive') {
       // Archive is different - it shows deleted questions. 
       // Only show soft-deleted questions owned by the current user to prevent other users' archived items from leaking.
-      result = result.filter(q => q.deleted_at !== null && (q.created_by === user.id || q.metadata?.author_id === user.id));
+      result = result.filter(q => q.deleted_at !== null && this.isMyAuthoredQuestion(q, user));
     } else {
-      // 'my' view: Author is me
-      result = result.filter(q => q.created_by === user.id || q.metadata?.author_id === user.id);
+      // 'my' view: Author is me (matches created_by, metadata.author_id, author_email, or profile full_name)
+      result = result.filter(q => this.isMyAuthoredQuestion(q, user));
     }
 
     // Sort the view questions so their sequence number matches the visual sort order
@@ -1712,6 +1715,45 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
   myQuestionsCount = signal(0);
   myCategoryCounts = signal<Map<string, number>>(new Map());
 
+  private buildMyAuthorOrFilter(user: { id: string; email?: string | null }): string {
+    const parts: string[] = [
+      `created_by.eq.${user.id}`,
+      `metadata->>author_id.eq.${user.id}`
+    ];
+    const email = (user.email || '').trim();
+    if (email) {
+      parts.push(`metadata->>author_email.ilike.${email}`);
+    }
+    const profileName = (this.supabaseService.currentUserProfile()?.full_name || '').trim();
+    const emailPrefix = email ? email.split('@')[0].trim() : '';
+    const candidateNames = Array.from(new Set([profileName, emailPrefix].filter(n => n && n.length >= 2)));
+    for (const name of candidateNames) {
+      // Escape commas/parens in PostgREST .or() filter values
+      if (!/[(),]/.test(name)) {
+        parts.push(`metadata->>author_name.ilike.${name}`);
+      }
+    }
+    return parts.join(',');
+  }
+
+  private isMyAuthoredQuestion(q: Question, user: { id: string; email?: string | null }): boolean {
+    if (q.created_by === user.id || q.metadata?.author_id === user.id) return true;
+
+    const userEmail = (user.email || '').trim().toLowerCase();
+    const authorEmail = (q.metadata?.author_email || '').trim().toLowerCase();
+    if (userEmail && authorEmail && authorEmail === userEmail) return true;
+
+    const authorName = (q.metadata?.author_name || '').trim().toLowerCase();
+    if (authorName) {
+      const profileName = (this.supabaseService.currentUserProfile()?.full_name || '').trim().toLowerCase();
+      const emailPrefix = userEmail ? userEmail.split('@')[0].trim() : '';
+      if ((profileName && authorName === profileName) || (emailPrefix && authorName === emailPrefix)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   async loadMyQuestionsCount() {
     const user = this.supabaseService.currentUser();
     if (!user) return;
@@ -1720,7 +1762,7 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
         .from('questions')
         .select('id', { count: 'exact', head: true })
         .is('deleted_at', null)
-        .or(`created_by.eq.${user.id},metadata->>author_id.eq.${user.id}`);
+        .or(this.buildMyAuthorOrFilter(user));
       
       this.myQuestionsCount.set(count || 0);
     } catch (err) {
@@ -1737,7 +1779,7 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
         .from('questions')
         .select('id, parent_id, version, category_id')
         .is('deleted_at', null)
-        .or(`created_by.eq.${user.id},metadata->>author_id.eq.${user.id}`);
+        .or(this.buildMyAuthorOrFilter(user));
 
       if (!error && data) {
         // Deduplicate by version family so counts match the exact questions displayed
@@ -1808,7 +1850,7 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
         let q = this.supabaseService.db
           .from('questions')
           .select('*, answers(*)')
-          .or(`created_by.eq.${user!.id},metadata->>author_id.eq.${user!.id}`);
+          .or(this.buildMyAuthorOrFilter(user!));
 
         if (this.currentView() === 'archive') {
           q = q.not('deleted_at', 'is', null);
@@ -3039,7 +3081,57 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
   // Undo history stack for spell correction
   spellUndoHistory: string[] = [];
 
+  canEditQuestion(q: Question | null | undefined): boolean {
+    if (!q) return false;
+    const role = this.supabaseService.currentUserRole();
+    const user = this.supabaseService.currentUser();
+    const status = q.status;
+
+    // Approved (Ready) questions are always frozen; use Draft v+1 workflow
+    if (status === 'approved') return false;
+
+    // Admins & Super Admins can edit any non-approved question
+    if (role === 'admin' || role === 'super_admin') return true;
+
+    // Once in Admin Review or Pre-Testing Pool, only Admin can edit
+    if (status === 'pending_review' || status === 'testing' || status === 'assigned') {
+      return false;
+    }
+
+    const isAuthor = !!user && this.isMyAuthoredQuestion(q, user);
+
+    // During Teacher Review: author is locked (must Withdraw to edit), Senior Teacher reviewer can edit TA submissions
+    if (status === 'pending_teacher_review') {
+      return role === 'teacher' && !isAuthor;
+    }
+
+    // Draft / Rejected / Changes Requested: editable by author
+    if (status === 'draft' || status === 'rejected' || status === 'changes_requested') {
+      return isAuthor;
+    }
+
+    return false;
+  }
+
+  canWithdrawQuestion(q: Question | null | undefined): boolean {
+    if (!q) return false;
+    const user = this.supabaseService.currentUser();
+    if (!user) return false;
+    const isAuthor = this.isMyAuthoredQuestion(q, user);
+    return isAuthor && (q.status === 'pending_review' || q.status === 'pending_teacher_review' || q.status === 'assigned');
+  }
+
+  getEditLockMessage(q: Question | null | undefined): string {
+    if (!q) return '';
+    if (q.status === 'pending_review') return 'Locked in Admin Review — click Withdraw to return to Draft and edit';
+    if (q.status === 'pending_teacher_review') return 'Locked in Teacher Review — click Withdraw to return to Draft and edit';
+    if (q.status === 'testing') return 'Locked in Pre-Testing Pool (Admin calibration)';
+    if (q.status === 'approved') return 'Frozen (Ready) — use QA Review to create Draft v+1';
+    return 'Read-only';
+  }
+
   startEditingText(q: Question) {
+    if (!this.canEditQuestion(q)) return;
     // Auto-save any open choice edit before switching to question text edit
     const openChoiceId = this.editingChoiceId();
     if (openChoiceId && !this.savingInline()) {
@@ -3771,6 +3863,8 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
   }
 
   startEditingChoice(ans: any) {
+    const matchQ = this.findQuestionAndChoiceById(ans?.id)?.question;
+    if (matchQ && !this.canEditQuestion(matchQ)) return;
     // Auto-save any open question text or other choice edit before switching
     const openQId = this.editingTextQuestionId();
     if (openQId && !this.savingInline()) {
@@ -4386,9 +4480,13 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
   }
 
   async toggleChoiceCorrect(ans: any, q: Question) {
-    if (q.status === 'approved') {
-      this.showToast('Approved questions are frozen. Open QA Review → Create Draft v+1 to change answer keys.', 'info');
-      this.openReviewDrawer(q, 'quality');
+    if (!this.canEditQuestion(q)) {
+      if (q.status === 'approved') {
+        this.showToast('Approved questions are frozen. Open QA Review → Create Draft v+1 to change answer keys.', 'info');
+        this.openReviewDrawer(q, 'quality');
+      } else {
+        this.showToast(this.getEditLockMessage(q), 'info');
+      }
       return;
     }
 

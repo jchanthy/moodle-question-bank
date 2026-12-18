@@ -39,7 +39,8 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
   isDragging = signal(false);
   imagePreview = signal<string | null>(null);
   get isAdmin(): boolean {
-    return this.supabase.currentUserRole() === 'admin';
+    const role = this.supabase.currentUserRole();
+    return role === 'admin' || role === 'super_admin';
   }
 
   get isAssistant(): boolean {
@@ -73,20 +74,68 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
     return status ? status.replace(/_/g, ' ').charAt(0).toUpperCase() + status.slice(1).replace(/_/g, ' ') : '';
   }
 
+  withdrawing = signal(false);
+
+  get canWithdrawToDraft(): boolean {
+    if (!this.editMode() || !this.questionId()) return false;
+    const status = this.questionForm.get('status')?.value;
+    const user = this.supabase.currentUser();
+    const authorId = this.questionAuthorId();
+    const isAuthor = !!user && (
+      authorId === user.id ||
+      (!!user.email && (this.questionMetadata()?.author_email || '').toLowerCase() === user.email.toLowerCase())
+    );
+    return isAuthor && (status === 'pending_review' || status === 'pending_teacher_review' || status === 'assigned');
+  }
+
+  async withdrawToDraft() {
+    const qId = this.questionId();
+    if (!qId || !this.canWithdrawToDraft()) return;
+    this.withdrawing.set(true);
+    try {
+      const { error } = await this.supabase.db
+        .from('questions')
+        .update({ status: 'draft', updated_at: new Date().toISOString() })
+        .eq('id', qId);
+
+      if (error) {
+        this.showToast('Failed to withdraw: ' + error.message, 'error');
+        return;
+      }
+
+      this.questionForm.get('status')?.setValue('draft', { emitEvent: false });
+      this.isLocked.set(false);
+      this.questionForm.enable({ emitEvent: false });
+      this.showToast('Withdrawn to Draft — you can now edit and resubmit.', 'success');
+    } finally {
+      this.withdrawing.set(false);
+    }
+  }
+
   get lockReason(): string {
     const status = this.questionForm.get('status')?.value;
     const authorId = this.questionAuthorId();
     const user = this.supabase.currentUser();
     const isAuthor = authorId === user?.id;
-    const isAssistant = this.supabase.currentUserRole() === 'assistant_teacher';
 
     if (status === 'draft' && !isAuthor) {
       return 'This is a private draft belonging to the question author and cannot be edited.';
     }
-    if (isAssistant && status === 'pending_teacher_review') {
-      return 'This question has been submitted for teacher review and is locked.';
+    if (status === 'pending_review' || status === 'assigned') {
+      return isAuthor
+        ? 'Submitted for Admin Review (read-only). Click "Withdraw to Draft" to make changes and resubmit.'
+        : 'Currently in Admin Review — only Admins can edit questions at this stage.';
     }
-    return 'This content is currently in review or approved. Withdraw from dashboard to make changes.';
+    if (status === 'pending_teacher_review') {
+      return 'Submitted for Teacher Review (read-only). Click "Withdraw to Draft" to make changes.';
+    }
+    if (status === 'testing') {
+      return 'Currently in the Pre-Testing Pool for live calibration — only Admins can edit.';
+    }
+    if (status === 'approved') {
+      return 'This question is Approved (Ready) and frozen. Create a Draft v+1 from QA Review to revise it.';
+    }
+    return 'This question is currently locked for editing.';
   }
 
   showToast(message: string, type: 'success' | 'error' | 'info' = 'success') {
@@ -1403,31 +1452,31 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
       const authorId = question.metadata?.author_id || question.created_by;
       this.questionAuthorId.set(authorId);
       
-      // Review Lock Logic
+      // Review Lock Logic (matches Teacher Dashboard canEditQuestion matrix)
       const user = this.supabase.currentUser();
-      const isAuthor = authorId === user?.id;
+      const isAuthor = !!user && (
+        authorId === user.id ||
+        question.created_by === user.id ||
+        (!!user.email && (question.metadata?.author_email || '').toLowerCase() === user.email.toLowerCase())
+      );
       const status = question.status;
-      const isAssistant = this.supabase.currentUserRole() === 'assistant_teacher';
-      
+      const role = this.supabase.currentUserRole();
+
       // Lock conditions:
-      // 1. If it's a draft and the user is NOT the author (ensure private drafts stay private)
-      // 2. If it's in review/ready and the user is the author (except admins)
-      // 3. If it's submitted for teacher review and the user is the assistant teacher author
-      if (
-        (status === 'draft' && !isAuthor) ||
-        (isAuthor && !this.isAdmin && (
-          status === 'pending_review' || 
-          status === 'assigned' || 
-          status === 'approved' ||
-          (isAssistant && status === 'pending_teacher_review')
-        ))
-      ) {
-        this.isLocked.set(true);
-        this.questionForm.disable();
-      } else {
-        this.isLocked.set(false);
-        this.questionForm.enable();
-      }
+      // 1. Approved (Ready): frozen for non-admins
+      // 2. Admin Review (pending_review / assigned) & Pre-Testing (testing): locked for ALL non-admins
+      // 3. Teacher Review (pending_teacher_review): locked for author & TAs; editable by Senior Teacher reviewer or Admin
+      // 4. Draft: private to author (unless Admin)
+      const shouldLock = !this.isAdmin && (
+        status === 'approved' ||
+        status === 'pending_review' ||
+        status === 'assigned' ||
+        status === 'testing' ||
+        (status === 'pending_teacher_review' && (isAuthor || role !== 'teacher')) ||
+        (status === 'draft' && !isAuthor)
+      );
+
+      this.isLocked.set(shouldLock);
 
       if (question.metadata?.image_url) {
         this.imagePreview.set(question.metadata.image_url);
@@ -1480,6 +1529,13 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
         this.setupAnswerGroup(group);
         answersArray.push(group);
       });
+
+      // Apply lock/unlock AFTER all answer FormGroups are populated so answer inputs are also disabled
+      if (this.isLocked()) {
+        this.questionForm.disable({ emitEvent: false });
+      } else {
+        this.questionForm.enable({ emitEvent: false });
+      }
 
       if (this.spellCheckActive()) {
         this.runSpellCheck();

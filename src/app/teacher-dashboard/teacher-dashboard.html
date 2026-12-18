@@ -1359,7 +1359,7 @@
                 <!-- Editable Question Text -->
                 <div class="relative group/text mt-2">
                   <!-- Missing / typo words chips bar on top of question before editing -->
-                  <div *ngIf="editingTextQuestionId() !== question.id && spellCheckActive() && getQuestionTextErrorCount(question) > 0" 
+                  <div *ngIf="canEditQuestion(question) && editingTextQuestionId() !== question.id && spellCheckActive() && getQuestionTextErrorCount(question) > 0" 
                        class="mb-2.5 flex items-center gap-1.5 flex-wrap p-2 bg-rose-50/85 border border-rose-200/90 rounded-xl shadow-2xs animate-in fade-in duration-150">
                     <span class="text-[11px] font-black text-rose-700 flex items-center gap-1 shrink-0">
                       <span>⚠️</span> {{ getQuestionTextErrorCount(question) }} ពាក្យសង្ស័យខុស:
@@ -1384,7 +1384,8 @@
                         </button>
                       </div>
                     </ng-container>
-                    <button type="button" 
+                    <button *ngIf="canEditQuestion(question)"
+                      type="button"
                       (click)="startEditingText(question); $event.stopPropagation()"
                       class="text-[10px] text-blue-600 hover:text-blue-800 font-bold ml-auto flex items-center gap-0.5 hover:underline cursor-pointer">
                       ✏️ កែប្រែសំណួរ
@@ -1392,9 +1393,10 @@
                   </div>
 
                   <div *ngIf="editingTextQuestionId() !== question.id" 
-                       (click)="onQuestionTextClick(question, $event); $event.stopPropagation()"
-                       title="Click text to edit"
-                       class="text-xl md:text-2xl font-bold text-slate-800 leading-relaxed hover:text-[#3db5e6] hover:bg-[#f8fafb] p-2 -m-2 transition-all relative cursor-pointer">
+                       (click)="canEditQuestion(question) && onQuestionTextClick(question, $event); $event.stopPropagation()"
+                       [title]="canEditQuestion(question) ? 'Click text to edit' : getEditLockMessage(question)"
+                       [ngClass]="canEditQuestion(question) ? 'hover:text-[#3db5e6] hover:bg-[#f8fafb] cursor-pointer' : 'cursor-default'"
+                       class="text-xl md:text-2xl font-bold text-slate-800 leading-relaxed p-2 -m-2 transition-all relative">
                     <div class="w-full leading-relaxed question-text" [innerHTML]="getHighlightedSpellHtml(question.question_text)"></div>
                   </div>
                   <div *ngIf="editingTextQuestionId() === question.id" class="flex flex-col gap-2 mt-1 relative z-30 question-edit-box">
@@ -1608,26 +1610,31 @@
                   </div>
                   <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                     <div *ngFor="let ans of question.answers"
-                         (click)="editingChoiceId() !== ans.id && onChoiceTextClick(ans, $event); $event.stopPropagation()"
+                         (click)="canEditQuestion(question) && editingChoiceId() !== ans.id && onChoiceTextClick(ans, $event, question); $event.stopPropagation()"
                          [class]="ans.fraction > 0 ? 'bg-[#f3fae9] text-[#325115] border-[#c7ea9f] font-bold' : 'bg-[#f8fafb] text-[#4d4d4d] border-[#e6e6e6]'"
                          [ngClass]="{
                            'ring-2 ring-[#ff4539] !border-[#ff4539]': spellCheckActive() && getChoiceErrorCount(ans) > 0,
-                           'cursor-pointer hover:border-[#3db5e6]': editingChoiceId() !== ans.id
+                           'cursor-pointer hover:border-[#3db5e6]': canEditQuestion(question) && editingChoiceId() !== ans.id
                          }"
                          [class.z-30]="editingChoiceId() === ans.id"
                          class="flex items-start gap-2.5 p-2.5 border text-sm transition-all relative group/choice">
                       <!-- Toggle Correct Button -->
-                      <button type="button" (click)="toggleChoiceCorrect(ans, question); $event.stopPropagation()"
-                              [title]="ans.fraction > 0 ? 'Correct answer (click to unmark)' : 'Click to mark as correct answer'"
-                              class="mt-0.5 inline-flex items-center justify-center w-6 h-6 rounded-full shrink-0 transition-all transform hover:scale-110 active:scale-95 cursor-pointer"
-                              [ngClass]="ans.fraction > 0 ? 'bg-[#76bd22] text-white hover:bg-[#5e9a19] ring-2 ring-[#c7ea9f] shadow-sm' : 'bg-white border border-slate-300 text-slate-300 hover:border-[#76bd22] hover:bg-[#f3fae9] hover:text-[#76bd22]'">
+                      <button type="button"
+                              (click)="canEditQuestion(question) && toggleChoiceCorrect(ans, question); $event.stopPropagation()"
+                              [disabled]="!canEditQuestion(question)"
+                              [title]="canEditQuestion(question) ? (ans.fraction > 0 ? 'Correct answer (click to unmark)' : 'Click to mark as correct answer') : getEditLockMessage(question)"
+                              class="mt-0.5 inline-flex items-center justify-center w-6 h-6 rounded-full shrink-0 transition-all"
+                              [ngClass]="[
+                                ans.fraction > 0 ? 'bg-[#76bd22] text-white ring-2 ring-[#c7ea9f] shadow-sm' : 'bg-white border border-slate-300 text-slate-300',
+                                canEditQuestion(question) ? 'transform hover:scale-110 active:scale-95 cursor-pointer hover:border-[#76bd22]' : 'opacity-80 cursor-default'
+                              ]">
                         <svg class="w-3.5 h-3.5 stroke-[3]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
                         </svg>
                       </button>
                       <div class="flex-1 min-w-0">
                         <!-- Missing / typo words chips bar on top of choice before editing -->
-                        <div *ngIf="editingChoiceId() !== ans.id && spellCheckActive() && getChoiceErrorCount(ans) > 0"
+                        <div *ngIf="canEditQuestion(question) && editingChoiceId() !== ans.id && spellCheckActive() && getChoiceErrorCount(ans) > 0"
                              class="mb-2 flex items-center gap-1.5 flex-wrap p-1.5 bg-rose-50/90 border border-rose-200 rounded-lg shadow-2xs animate-in fade-in duration-150">
                           <span class="text-[10px] font-black text-rose-700 flex items-center gap-1 shrink-0">
                             <span>⚠️</span> {{ getChoiceErrorCount(ans) }} ពាក្យសង្ស័យខុស:
@@ -1661,9 +1668,10 @@
 
                         <!-- Choice text display -->
                         <div *ngIf="editingChoiceId() !== ans.id"
-                             (click)="onChoiceTextClick(ans, $event); $event.stopPropagation()"
-                             title="Click choice to edit"
-                             class="break-words leading-relaxed cursor-pointer">
+                             (click)="canEditQuestion(question) && onChoiceTextClick(ans, $event, question); $event.stopPropagation()"
+                             [title]="canEditQuestion(question) ? 'Click choice to edit' : getEditLockMessage(question)"
+                             [ngClass]="canEditQuestion(question) ? 'cursor-pointer' : 'cursor-default'"
+                             class="break-words leading-relaxed">
                           <span class="dashboard-choice-text" [innerHTML]="getHighlightedSpellHtml(ans.answer_text)"></span>
                         </div>
                         
@@ -1893,8 +1901,8 @@
                   <span>Duplicate</span>
                 </button>
 
-                <!-- WITHDRAW (Only for In-Review) -->
-                <button *ngIf="question.status === 'pending_review' || question.status === 'assigned'"
+                <!-- WITHDRAW (For author when question is locked in Admin Review or Teacher Review) -->
+                <button *ngIf="canWithdrawQuestion(question)"
                         (click)="withdrawFromReview(question)"
                         class="inline-flex items-center justify-center gap-1.5 h-9 px-4 bg-white border border-[#f98e2b] text-[#ba560f] font-black text-xs uppercase tracking-wider hover:bg-[#fff6ec] transition-colors cursor-pointer">
                   <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
