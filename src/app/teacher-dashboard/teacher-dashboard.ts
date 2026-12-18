@@ -1178,7 +1178,7 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
   importFileBuffer: ArrayBuffer | null = null;
 
   // Computed properties for template
-  baseFilteredQuestions = computed(() => {
+  baseFilteredQuestionsBeforeCategory = computed(() => {
     const authored = this.allQuestions();
     const assigned = this.assignedQuestions();
     const assistant = this.assistantSubmissions();
@@ -1255,11 +1255,10 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
       sequenceNumber: idx + 1
     }));
 
-    // 4. Apply search and UI filters (since they might not be fully applied in DB for assigned questions)
+    // 4. Apply search and UI filters (BEFORE category filter, so category counts match the exact visible list)
     const kw = this.debouncedKeyword()?.toLowerCase()?.trim();
     const status = this.filterStatus();
     const type = this.filterType();
-    const catId = this.selectedCategoryId();
     const dateFrom = this.filterDateFrom() ? new Date(this.filterDateFrom()).getTime() : null;
     const dateTo = this.filterDateTo() ? new Date(this.filterDateTo()).getTime() : null;
 
@@ -1285,12 +1284,6 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
       // Type filter
       if (type && q.qtype !== type) return false;
 
-      // Category filter (includes selected category and all of its nested subcategories)
-      if (catId) {
-        const branchIds = this.getCategoryBranchIds(catId);
-        if (!q.category_id || !branchIds.has(q.category_id)) return false;
-      }
-
       // Date range filter
       if (dateFrom || dateTo) {
         const updated = new Date(q.updated_at || q.created_at).getTime();
@@ -1300,6 +1293,30 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
 
       return true;
     });
+  });
+
+  // Questions matching all active filters (including Misspelled) BEFORE applying selectedCategoryId
+  // Used as the single source of truth for category badge counts so clicking any category shows the exact count listed.
+  questionsBeforeCategoryFilter = computed(() => {
+    const base = this.baseFilteredQuestionsBeforeCategory();
+    if (!this.filterMisspelledOnly() || !this.spellCheckService.isLoaded()) {
+      return base;
+    }
+    const editingQId = this.editingTextQuestionId();
+    const editingCId = this.editingChoiceId();
+    return base.filter(q => {
+      if (editingQId === q.id) return true;
+      if (editingCId && q.answers?.some((a: any) => a.id === editingCId)) return true;
+      return this.getQuestionTotalSpellErrorCount(q) > 0;
+    });
+  });
+
+  baseFilteredQuestions = computed(() => {
+    const list = this.baseFilteredQuestionsBeforeCategory();
+    const catId = this.selectedCategoryId();
+    if (!catId) return list;
+    const branchIds = this.getCategoryBranchIds(catId);
+    return list.filter(q => !!q.category_id && branchIds.has(q.category_id));
   });
 
   misspelledQuestionsCount = computed(() => {
@@ -1565,12 +1582,11 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
       const user = this.supabaseService.currentUser();
       if (!user) return;
 
-      // Dependency tracking
+      // Dependency tracking (selectedCategoryId is filtered locally for instant switching & accurate counts)
       this.currentView();
       this.filterType();
       this.filterStatus();
       this.filterHidden();
-      this.selectedCategoryId();
       this.filterDateFrom();
       this.filterDateTo();
       this.sortField();
@@ -1719,13 +1735,22 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
     try {
       const { data, error } = await this.supabaseService.db
         .from('questions')
-        .select('category_id')
+        .select('id, parent_id, version, category_id')
         .is('deleted_at', null)
         .or(`created_by.eq.${user.id},metadata->>author_id.eq.${user.id}`);
-      
-      if (data) {
+
+      if (!error && data) {
+        // Deduplicate by version family so counts match the exact questions displayed
+        const familyMap = new Map<string, any>();
+        for (const q of data as any[]) {
+          const familyId = q.parent_id || q.id;
+          const existing = familyMap.get(familyId);
+          if (!existing || (q.version || 1) > (existing.version || 1)) {
+            familyMap.set(familyId, q);
+          }
+        }
         const counts = new Map<string, number>();
-        data.forEach((q: any) => {
+        familyMap.forEach((q: any) => {
           if (q.category_id) {
             counts.set(q.category_id, (counts.get(q.category_id) || 0) + 1);
           }
@@ -1779,56 +1804,50 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
     try {
       // Badge count is now handled by computed myQuestionsCount signal
 
-      let query = this.supabaseService.db
-        .from('questions')
-        .select('*, answers(*)', { count: 'exact' });
+      const buildMyQuery = () => {
+        let q = this.supabaseService.db
+          .from('questions')
+          .select('*, answers(*)')
+          .or(`created_by.eq.${user!.id},metadata->>author_id.eq.${user!.id}`);
 
-      // Scope to the current teacher's authored questions
-      query = query.or(`created_by.eq.${user.id},metadata->>author_id.eq.${user.id}`);
-
-      // Apply category filter if selected (includes nested subcategories)
-      if (this.selectedCategoryId()) {
-        const branchIds = Array.from(this.getCategoryBranchIds(this.selectedCategoryId()!));
-        query = query.in('category_id', branchIds);
-      }
-
-      // Apply filters
-      if (this.currentView() === 'archive') {
-        query = query.not('deleted_at', 'is', null);
-      } else {
-        if (!this.filterHidden()) {
-          query = query.is('deleted_at', null);
+        if (this.currentView() === 'archive') {
+          q = q.not('deleted_at', 'is', null);
+        } else if (!this.filterHidden()) {
+          q = q.is('deleted_at', null);
         }
+
+        if (this.filterType()) {
+          q = q.eq('qtype', this.filterType());
+        }
+        if (this.filterStatus()) {
+          q = q.eq('status', this.filterStatus());
+        }
+        if (this.filterDateFrom()) {
+          q = q.gte('updated_at', this.filterDateFrom());
+        }
+        if (this.filterDateTo()) {
+          q = q.lte('updated_at', this.filterDateTo());
+        }
+
+        return q
+          .order(this.sortField(), { ascending: this.sortOrder() === 'asc' })
+          .order('id', { ascending: true });
+      };
+
+      // Fetch all matching authored questions in 1,000-row batches (bypasses PostgREST 1,000-row cap
+      // and keeps all categories in memory so category counts always match visible questions 100%)
+      const data: Question[] = [];
+      let batchFrom = 0;
+      const batchSize = 1000;
+      while (true) {
+        const { data: batch, error } = await buildMyQuery().range(batchFrom, batchFrom + batchSize - 1);
+        if (error) throw error;
+        const rows = (batch as Question[]) || [];
+        data.push(...rows);
+        if (rows.length < batchSize) break;
+        batchFrom += batchSize;
       }
-
-      if (this.filterType()) {
-        query = query.eq('qtype', this.filterType());
-      }
-
-      if (this.filterStatus()) {
-        query = query.eq('status', this.filterStatus());
-      }
-
-      // Keyword search is fully delegated to the computed filteredQuestions signal on the frontend,
-      // which allows instant, zero-latency searches with absolute zero double-flashing!
-
-      if (this.filterDateFrom()) {
-        query = query.gte('updated_at', this.filterDateFrom());
-      }
-      if (this.filterDateTo()) {
-        query = query.lte('updated_at', this.filterDateTo());
-      }
-
-      // Pagination
-      const page = this.currentPage();
-      const size = this.pageSize();
-      const from = (page - 1) * size;
-      const to = from + size - 1;
-
-      const { data, error, count } = await query
-        .order(this.sortField(), { ascending: this.sortOrder() === 'asc' });
-
-      if (error) throw error;
+      const count = data.length;
 
       // Fetch the rest of the datasets concurrently BEFORE updating signals and resolving page
       const [assignedQs, assistantQs] = await Promise.all([
@@ -2148,22 +2167,16 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
   });
 
   activeViewTotalCount = computed(() => {
-    if (this.currentView() === 'my') {
-      return this.myQuestionsCount();
-    }
-    return this.activeViewLatestQuestions().length;
+    return this.questionsBeforeCategoryFilter().length;
   });
 
-  // Per-category counts for the active view, rolled up into parent categories
+  // Per-category counts computed directly from the exact active filtered question list
+  // (rolled up into parent categories), guaranteeing the badge count always equals visible questions
   activeViewCategoryCounts = computed(() => {
     const directCounts = new Map<string, number>();
-    if (this.currentView() === 'my') {
-      this.myCategoryCounts().forEach((count, id) => directCounts.set(id, count));
-    } else {
-      for (const q of this.activeViewLatestQuestions()) {
-        if (q.category_id) {
-          directCounts.set(q.category_id, (directCounts.get(q.category_id) || 0) + 1);
-        }
+    for (const q of this.questionsBeforeCategoryFilter()) {
+      if (q.category_id) {
+        directCounts.set(q.category_id, (directCounts.get(q.category_id) || 0) + 1);
       }
     }
 
@@ -2206,32 +2219,108 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
     return items;
   });
 
-  // Top-level categories for the "Move to category" picker (shows sub-category count)
-  moveParentCategoryOptions = computed(() => {
+  // Single source of truth for categories aligned with the logged-in user's role & specialization:
+  // - admin / super_admin: all categories
+  // - teacher / assistant_teacher WITH specialization assigned: their assigned root categories (+ sub-categories) and own categories
+  // - teacher / assistant_teacher WITHOUT specialization: their own categories + Global categories (+ sub-categories under them)
+  roleScopedCategories = computed(() => {
     const allCats = this.categories();
-    const idSet = new Set(allCats.map(c => c.id));
-    const topLevel = allCats.filter(c => !c.parent_id || !idSet.has(c.parent_id));
+    const role = this.supabaseService.currentUserRole();
+    if (role === 'admin' || role === 'super_admin') {
+      return allCats;
+    }
+
+    const userId = this.supabaseService.currentUser()?.id;
+    const specIds: string[] = this.supabaseService.currentUserProfile()?.specialization || [];
+    const byId = new Map(allCats.map(c => [c.id, c]));
+
+    const allowedIds = new Set<string>();
+
+    if (specIds.length > 0) {
+      // Include every assigned specialization root and all nested sub-categories
+      for (const specId of specIds) {
+        this.getCategoryBranchIds(specId).forEach(id => allowedIds.add(id));
+      }
+      // Also include any category created by this teacher and its sub-categories
+      if (userId) {
+        for (const c of allCats) {
+          if (c.created_by === userId) {
+            this.getCategoryBranchIds(c.id).forEach(id => allowedIds.add(id));
+          }
+        }
+      }
+    } else {
+      // No specialization restriction: allow own categories, Global categories, and sub-categories under them
+      for (const c of allCats) {
+        if (!!c.is_global || (!!userId && c.created_by === userId)) {
+          this.getCategoryBranchIds(c.id).forEach(id => allowedIds.add(id));
+        }
+      }
+    }
+
+    // Keep ancestors of any allowed category so the parent -> sub-category hierarchy stays intact
+    const withAncestors = new Set<string>(allowedIds);
+    for (const id of allowedIds) {
+      let curr = byId.get(id);
+      const seen = new Set<string>([id]);
+      while (curr?.parent_id && byId.has(curr.parent_id) && !seen.has(curr.parent_id)) {
+        seen.add(curr.parent_id);
+        withAncestors.add(curr.parent_id);
+        curr = byId.get(curr.parent_id);
+      }
+    }
+
+    return allCats.filter(c => withAncestors.has(c.id));
+  });
+
+  roleScopedFlatCategories = computed(() => {
+    const allowedIds = new Set(this.roleScopedCategories().map(c => c.id));
+    return this.flatCategories().filter(c => allowedIds.has(c.id));
+  });
+
+  // Role-aligned categories allowed as destinations when moving questions
+  movableCategories = computed(() => this.roleScopedCategories());
+
+  // Top-level categories for the "Move to category" picker (role-scoped, shows allowed sub-category count)
+  moveParentCategoryOptions = computed(() => {
+    const allowedCats = this.movableCategories();
+    const idSet = new Set(allowedCats.map(c => c.id));
+    const topLevel = allowedCats.filter(c => !c.parent_id || !idSet.has(c.parent_id));
+
+    const countAllowedDescendants = (rootId: string): number => {
+      const seen = new Set<string>([rootId]);
+      const stack = [rootId];
+      while (stack.length > 0) {
+        const curr = stack.pop()!;
+        for (const c of allowedCats) {
+          if (c.parent_id === curr && !seen.has(c.id)) {
+            seen.add(c.id);
+            stack.push(c.id);
+          }
+        }
+      }
+      return Math.max(0, seen.size - 1);
+    };
 
     return topLevel.map(cat => {
       const label = this.formatCategoryName(cat.name);
-      const branchSize = this.getCategoryBranchIds(cat.id).size - 1;
       return {
         id: cat.id,
         label,
         searchLabel: `${label} ${cat.is_global ? 'global' : ''}`,
-        subCount: Math.max(0, branchSize),
+        subCount: countAllowedDescendants(cat.id),
         isGlobal: !!cat.is_global
       };
     });
   });
 
-  // Sub-categories under the chosen parent category in the "Move to category" picker
+  // Sub-categories under the chosen parent category in the "Move to category" picker (role-scoped)
   moveSubCategoryOptions = computed(() => {
     const parentId = this.bulkTargetParentCategoryId();
     if (!parentId) return [];
 
-    const allCats = this.categories();
-    const byId = new Map(allCats.map(c => [c.id, c]));
+    const allowedCats = this.movableCategories();
+    const byId = new Map(allowedCats.map(c => [c.id, c]));
     const flatSubs: Array<{
       id: string;
       label: string;
@@ -2242,7 +2331,7 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
     const visited = new Set<string>([parentId]);
 
     const walk = (currParentId: string, depth: number, prefix: string[]) => {
-      const children = allCats.filter(c => c.parent_id === currParentId && !visited.has(c.id));
+      const children = allowedCats.filter(c => c.parent_id === currParentId && !visited.has(c.id));
       for (const child of children) {
         visited.add(child.id);
         const label = this.formatCategoryName(child.name);
@@ -2344,33 +2433,50 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
     if (!selectedId) return [];
     const counts = this.activeViewCategoryCounts();
     const hideEmpty = this.hideEmptyCategories();
+    const allowedIds = new Set(this.roleScopedCategories().map(c => c.id));
     return this.categories().filter(
-      c => c.parent_id === selectedId && (!hideEmpty || (counts.get(c.id) || 0) > 0)
+      c =>
+        c.parent_id === selectedId &&
+        (allowedIds.has(c.id) || (counts.get(c.id) || 0) > 0) &&
+        (!hideEmpty || (counts.get(c.id) || 0) > 0)
     );
   });
 
+  // Default to true so teachers only see categories containing questions they actually hold
   hideEmptyCategories = signal<boolean>(
-    typeof localStorage !== 'undefined' && localStorage.getItem('teacher_hide_empty_categories') === 'true'
+    typeof localStorage === 'undefined' || localStorage.getItem('teacher_hide_empty_categories_v2') !== 'false'
   );
 
   emptyCategoryCount = computed(() => {
     const counts = this.activeViewCategoryCounts();
-    return this.flatCategories().filter(c => (counts.get(c.id) || 0) === 0).length;
+    return this.roleScopedFlatCategories().filter(c => (counts.get(c.id) || 0) === 0).length;
   });
 
   visibleCategories = computed(() => {
-    const all = this.flatCategories();
-    if (!this.hideEmptyCategories()) return all;
     const counts = this.activeViewCategoryCounts();
     const selectedId = this.selectedCategoryId();
-    return all.filter(c => (counts.get(c.id) || 0) > 0 || c.id === selectedId);
+    const role = this.supabaseService.currentUserRole();
+
+    let list: Category[];
+    if (role === 'admin' || role === 'super_admin') {
+      list = this.flatCategories();
+    } else {
+      const allowedIds = new Set(this.roleScopedCategories().map(c => c.id));
+      // Show role/specialization-scoped categories PLUS any category where this user actually has questions in the active view
+      list = this.flatCategories().filter(
+        c => allowedIds.has(c.id) || (counts.get(c.id) || 0) > 0 || c.id === selectedId
+      );
+    }
+
+    if (!this.hideEmptyCategories()) return list;
+    return list.filter(c => (counts.get(c.id) || 0) > 0 || c.id === selectedId);
   });
 
   toggleHideEmptyCategories() {
     const newVal = !this.hideEmptyCategories();
     this.hideEmptyCategories.set(newVal);
     try {
-      localStorage.setItem('teacher_hide_empty_categories', String(newVal));
+      localStorage.setItem('teacher_hide_empty_categories_v2', String(newVal));
     } catch (e) {}
   }
 
@@ -5069,19 +5175,50 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
   async moveSelectedQuestions(categoryId: string) {
     if (!categoryId) return;
     const ids = Array.from(this.selectedIds());
-    const { error } = await this.supabaseService.db
-      .from('questions')
-      .update({ category_id: categoryId })
-      .in('id', ids);
-    
-    if (!error) {
-      this.showToast(`Moved ${ids.length} questions`, 'success');
+    if (ids.length === 0) return;
+
+    this.loading.set(true);
+    try {
+      const { data: updatedRows, error } = await this.supabaseService.db
+        .from('questions')
+        .update({ category_id: categoryId, updated_at: new Date().toISOString() })
+        .in('id', ids)
+        .select('id');
+
+      if (error) {
+        this.showToast('Failed to move questions: ' + error.message, 'error');
+        return;
+      }
+
+      const movedCount = updatedRows?.length || 0;
+      if (movedCount === 0) {
+        this.showToast(
+          'Could not move selected question(s). Submitted or approved questions cannot be moved by teachers — recall to draft or ask an admin.',
+          'error'
+        );
+        return;
+      }
+
+      if (movedCount < ids.length) {
+        this.showToast(
+          `Moved ${movedCount} of ${ids.length} questions (${ids.length - movedCount} submitted/approved question(s) could not be moved).`,
+          'info'
+        );
+      } else {
+        this.showToast(`Moved ${movedCount} question${movedCount === 1 ? '' : 's'}`, 'success');
+      }
+
       this.bulkTargetCategoryId.set('');
       this.bulkTargetParentCategoryId.set('');
       this.bulkTargetSubCategoryId.set('');
       this.clearSelection();
-      this.loadMyQuestions();
-      this.loadCategories();
+      await Promise.all([
+        this.loadMyQuestions(),
+        this.loadMyQuestionsCount(),
+        this.loadCategories()
+      ]);
+    } finally {
+      this.loading.set(false);
     }
   }
 

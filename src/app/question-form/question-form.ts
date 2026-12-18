@@ -688,13 +688,13 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
       this.questionId.set(id);
       this.loadQuestionData(id);
     }
-    this.loadFormCategories();
-    this.loadExistingTags();
-
     const categoryId = this.route.snapshot.queryParamMap.get('category_id');
-    if (categoryId) {
+    if (categoryId && !id) {
       this.questionForm.patchValue({ category_id: categoryId });
     }
+
+    this.loadFormCategories();
+    this.loadExistingTags();
 
     this.questionForm.get('qtype')?.valueChanges.subscribe(type => {
       this.handleTypeChange(type);
@@ -1497,29 +1497,94 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
   }
 
   async loadFormCategories() {
-    const user = this.supabase.currentUser();
+    let user = this.supabase.currentUser();
+    if (!user) {
+      try {
+        const { data: { session } } = await this.supabase.auth.getSession();
+        if (session?.user) {
+          this.supabase.currentUser.set(session.user);
+          user = session.user;
+        }
+      } catch (e) {
+        console.warn('loadFormCategories: Failed to get session:', e);
+      }
+    }
     const role = this.supabase.currentUserRole();
     if (!user) return;
 
-    let query = this.supabase.db
+    const { data, error } = await this.supabase.db
       .from('question_categories')
       .select('*')
       .order('sort_order', { ascending: true });
 
-    // Best Practice: Teachers only see their own categories and global ones
-    if (role !== 'admin') {
-      query = query.or(`created_by.eq.${user.id},is_global.eq.true`);
+    if (error || !data) return;
+
+    const byId = new Map<string, any>();
+    data.forEach(c => byId.set(c.id, c));
+
+    const collectBranch = (rootId: string, out: Set<string>) => {
+      out.add(rootId);
+      const stack = [rootId];
+      while (stack.length > 0) {
+        const curr = stack.pop()!;
+        for (const c of data) {
+          if (c.parent_id === curr && !out.has(c.id)) {
+            out.add(c.id);
+            stack.push(c.id);
+          }
+        }
+      }
+    };
+
+    const currentCategoryId = this.questionForm.get('category_id')?.value;
+
+    // Resolve teacher's specialization from currentUserProfile (or profiles table fallback)
+    let specIds: string[] = this.supabase.currentUserProfile()?.specialization || [];
+    if (role !== 'admin' && role !== 'super_admin' && specIds.length === 0) {
+      try {
+        const { data: profile } = await this.supabase.db
+          .from('profiles')
+          .select('specialization')
+          .eq('id', user.id)
+          .maybeSingle();
+        if (profile?.specialization?.length) {
+          specIds = profile.specialization;
+        }
+      } catch {}
     }
 
-    const { data, error } = await query;
-
-    if (error || !data) return;
+    // Admins/Super Admins see all categories; Teachers follow specialization (if set) or own + Global
+    let filteredData = data;
+    if (role !== 'admin' && role !== 'super_admin') {
+      const allowedIds = new Set<string>();
+      if (specIds.length > 0) {
+        specIds.forEach(specId => collectBranch(specId, allowedIds));
+        data.filter(c => c.created_by === user!.id).forEach(c => collectBranch(c.id, allowedIds));
+      } else {
+        data.filter(c => !!c.is_global || c.created_by === user!.id).forEach(c => collectBranch(c.id, allowedIds));
+      }
+      if (currentCategoryId) {
+        allowedIds.add(currentCategoryId);
+      }
+      // Keep ancestors so sub-categories render under their parent
+      const withAncestors = new Set<string>(allowedIds);
+      for (const id of allowedIds) {
+        let curr = byId.get(id);
+        const seen = new Set<string>([id]);
+        while (curr?.parent_id && byId.has(curr.parent_id) && !seen.has(curr.parent_id)) {
+          seen.add(curr.parent_id);
+          withAncestors.add(curr.parent_id);
+          curr = byId.get(curr.parent_id);
+        }
+      }
+      filteredData = data.filter(c => withAncestors.has(c.id));
+    }
 
     // Build flat hierarchy
     const map = new Map<string, any>();
-    data.forEach(c => map.set(c.id, { ...c, children: [] }));
+    filteredData.forEach(c => map.set(c.id, { ...c, children: [] }));
     const roots: any[] = [];
-    data.forEach(c => {
+    filteredData.forEach(c => {
       if (c.parent_id && map.has(c.parent_id)) {
         map.get(c.parent_id).children.push(map.get(c.id));
       } else {
@@ -1539,8 +1604,7 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
     let flatList = flatten(roots);
 
     // BUGFIX: If the question already has a category assigned (e.g. from import)
-    // that the teacher didn't create and isn't global, we still need to show it.
-    const currentCategoryId = this.questionForm.get('category_id')?.value;
+    // that wasn't included above, fetch and display it.
     if (currentCategoryId && !flatList.some(c => c.id === currentCategoryId)) {
       try {
         const { data: extraCat } = await this.supabase.db
@@ -1549,7 +1613,6 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
           .eq('id', currentCategoryId)
           .single();
         if (extraCat) {
-          // Insert the missing category at the top of the list with a visual indicator
           flatList = [{ id: extraCat.id, name: extraCat.name + ' (assigned)', depth: 0 }, ...flatList];
         }
       } catch (e) {
@@ -1558,6 +1621,11 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
     }
 
     this.formCategories.set(flatList);
+
+    // Re-sync the selected category_id once options are populated so the <select> DOM binds the sub-category
+    if (currentCategoryId) {
+      this.questionForm.get('category_id')?.setValue(currentCategoryId, { emitEvent: false });
+    }
   }
 
   async createCategory() {

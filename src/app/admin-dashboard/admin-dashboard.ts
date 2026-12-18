@@ -1153,7 +1153,10 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     
     // 2. Apply filters (except status and search sequence number)
     if (this.filterQtype()) list = list.filter(q => q.qtype === this.filterQtype());
-    if (this.filterCategory()) list = list.filter(q => q.category_id === this.filterCategory());
+    if (this.filterCategory()) {
+      const branchIds = this.getCategoryBranchIds(this.filterCategory());
+      list = list.filter(q => !!q.category_id && branchIds.has(q.category_id));
+    }
     if (this.filterTeacher()) {
       const teacher = this.filterTeacher();
       list = list.filter(q => this.matchesTeacherFilter(q, teacher));
@@ -2062,7 +2065,7 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   onTeacherFilterChange(value: string) {
     this.filterTeacher.set(value);
     const currentCat = this.filterCategory();
-    if (currentCat && (this.categoryFilterCounts().counts.get(currentCat) || 0) === 0) {
+    if (currentCat && this.getCategoryBranchFilterCount(currentCat) === 0) {
       this.filterCategory.set('');
     }
     this.currentPage.set(1);
@@ -2169,7 +2172,10 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     let result = Array.from(familyMap.values()).filter(q => q.status === status);
     
     if (this.filterQtype()) result = result.filter(q => q.qtype === this.filterQtype());
-    if (this.filterCategory()) result = result.filter(q => q.category_id === this.filterCategory());
+    if (this.filterCategory()) {
+      const branchIds = this.getCategoryBranchIds(this.filterCategory());
+      result = result.filter(q => !!q.category_id && branchIds.has(q.category_id));
+    }
     if (this.filterTeacher()) {
       const teacher = this.filterTeacher();
       result = result.filter(q => this.matchesTeacherFilter(q, teacher));
@@ -2325,50 +2331,74 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     return { counts, total };
   });
 
+  getCategoryBranchIds(catId: string): Set<string> {
+    const ids = new Set<string>([catId]);
+    const all = this.categories();
+    const stack = [catId];
+    while (stack.length > 0) {
+      const curr = stack.pop()!;
+      for (const c of all) {
+        if (c.parent_id === curr && !ids.has(c.id)) {
+          ids.add(c.id);
+          stack.push(c.id);
+        }
+      }
+    }
+    return ids;
+  }
+
   getCategoryFilterCount(catId: string): number {
     return this.categoryFilterCounts().counts.get(catId) || 0;
+  }
+
+  getCategoryBranchFilterCount(catId: string): number {
+    const counts = this.categoryFilterCounts().counts;
+    let sum = 0;
+    this.getCategoryBranchIds(catId).forEach(id => {
+      sum += counts.get(id) || 0;
+    });
+    return sum;
   }
 
   totalCategoryFilterCount = computed(() => this.categoryFilterCounts().total);
 
   filterableCategories = computed(() => {
-    const counts = this.categoryFilterCounts().counts;
-    return this.categories().filter(cat => (counts.get(cat.id) || 0) > 0);
+    return this.categories().filter(cat => this.getCategoryBranchFilterCount(cat.id) > 0);
   });
 
   categoryFilterOptions = computed(() => {
     const allCats = this.categories();
-    const counts = this.categoryFilterCounts().counts;
+    const directCounts = this.categoryFilterCounts().counts;
     const byId = new Map<string, any>();
     allCats.forEach(c => byId.set(c.id, c));
 
-    const getDepth = (cat: any): number => {
-      let depth = 0;
-      let curr = cat;
-      const seen = new Set<string>();
-      while (curr?.parent_id && byId.has(curr.parent_id) && !seen.has(curr.parent_id)) {
-        seen.add(curr.parent_id);
-        depth++;
-        curr = byId.get(curr.parent_id);
-      }
-      return depth;
-    };
+    // Precompute rolled-up branch count for each category
+    const branchCounts = new Map<string, number>();
+    allCats.forEach(cat => {
+      let sum = 0;
+      this.getCategoryBranchIds(cat.id).forEach(id => {
+        sum += directCounts.get(id) || 0;
+      });
+      branchCounts.set(cat.id, sum);
+    });
 
-    const getPathLabel = (cat: any): string => {
-      const parts: string[] = [cat.name];
+    const getAncestorNames = (cat: any): string[] => {
+      const parents: string[] = [];
       let curr = cat;
       const seen = new Set<string>();
       while (curr?.parent_id && byId.has(curr.parent_id) && !seen.has(curr.parent_id)) {
         seen.add(curr.parent_id);
         curr = byId.get(curr.parent_id);
-        parts.unshift(curr.name);
+        parents.unshift(curr.name);
       }
-      return parts.join(' / ');
+      return parents;
     };
 
     const options: Array<{
       id: string;
       label: string;
+      parentPath: string;
+      fullPath: string;
       searchLabel: string;
       count: number;
       depth: number;
@@ -2377,6 +2407,8 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
       {
         id: '',
         label: 'All Categories',
+        parentPath: '',
+        fullPath: 'All Categories',
         searchLabel: 'All Categories All Subjects',
         count: this.totalCategoryFilterCount(),
         depth: 0,
@@ -2384,17 +2416,44 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
       }
     ];
 
-    this.filterableCategories().forEach(cat => {
-      options.push({
-        id: cat.id,
-        label: cat.name,
-        searchLabel: getPathLabel(cat),
-        count: counts.get(cat.id) || 0,
-        depth: getDepth(cat),
-        isGlobal: !!cat.is_global
-      });
-    });
+    // Depth-first traversal so every sub-category is grouped directly beneath its main category
+    const visited = new Set<string>();
+    const selectedId = this.filterCategory();
 
+    const walk = (parentId: string | null, depth: number) => {
+      const children = allCats.filter(c => {
+        if (visited.has(c.id)) return false;
+        if (parentId === null) {
+          return !c.parent_id || !byId.has(c.parent_id);
+        }
+        return c.parent_id === parentId;
+      });
+
+      for (const cat of children) {
+        const count = branchCounts.get(cat.id) || 0;
+        if (count <= 0 && cat.id !== selectedId) continue;
+
+        visited.add(cat.id);
+        const parents = getAncestorNames(cat);
+        const parentPath = parents.join(' / ');
+        const fullPath = parentPath ? `${parentPath} / ${cat.name}` : cat.name;
+
+        options.push({
+          id: cat.id,
+          label: cat.name,
+          parentPath,
+          fullPath,
+          searchLabel: `${fullPath} ${cat.is_global ? 'global' : ''}`,
+          count,
+          depth,
+          isGlobal: !!cat.is_global
+        });
+
+        walk(cat.id, depth + 1);
+      }
+    };
+
+    walk(null, 0);
     return options;
   });
 
@@ -2488,7 +2547,8 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
 
     const catId = this.filterCategory();
     if (catId) {
-      result = result.filter(q => q.category_id === catId);
+      const branchIds = this.getCategoryBranchIds(catId);
+      result = result.filter(q => !!q.category_id && branchIds.has(q.category_id));
     }
 
     const search = this.debouncedSearch()?.toLowerCase();
@@ -4157,8 +4217,19 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
 
   getCategoryName(catId: string | null): string {
     if (!catId) return '';
-    const cat = this.categories().find(c => c.id === catId);
-    return cat ? cat.name : '';
+    const allCats = this.categories();
+    const byId = new Map(allCats.map(c => [c.id, c]));
+    const cat = byId.get(catId);
+    if (!cat) return '';
+    const parts: string[] = [cat.name];
+    let curr: any = cat;
+    const seen = new Set<string>([cat.id]);
+    while (curr?.parent_id && byId.has(curr.parent_id) && !seen.has(curr.parent_id)) {
+      seen.add(curr.parent_id);
+      curr = byId.get(curr.parent_id);
+      parts.unshift(curr.name);
+    }
+    return parts.join(' / ');
   }
 
   async loadQuestionTypeCounts() {
@@ -4406,7 +4477,8 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
       filtered = Array.from(familyMap.values());
 
       if (this.filterCategory()) {
-        filtered = filtered.filter(q => q.category_id === this.filterCategory());
+        const branchIds = this.getCategoryBranchIds(this.filterCategory());
+        filtered = filtered.filter(q => !!q.category_id && branchIds.has(q.category_id));
       }
       
       if (this.filterQtype()) {

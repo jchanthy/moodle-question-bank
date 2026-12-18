@@ -170,15 +170,51 @@ input[type=number] {
   -moz-appearance: textfield;
 }
 
-/* Global PrimeNG Component Styling Overrides */
+/* Global PrimeNG Component Styling Overrides (CADT Sharp 0px Geometric Corners) */
 :root {
-  --p-border-radius: 0; /* Set a consistent roundedness for all PrimeNG components */
+  --p-border-radius: 0;
+  --p-form-field-border-radius: 0;
+  --p-select-border-radius: 0;
+  --p-select-overlay-border-radius: 0;
+  --p-select-option-border-radius: 0;
+  --p-autocomplete-border-radius: 0;
+  --p-autocomplete-overlay-border-radius: 0;
+  --p-autocomplete-option-border-radius: 0;
+  --p-content-border-radius: 0;
+  --p-overlay-select-border-radius: 0;
 }
 
-/* Ensure PrimeNG inputs and buttons feel premium and consistent */
-.p-inputtext, .p-dropdown, .p-multiselect, .p-calendar, .p-password input, .p-inputnumber-input {
+/* Ensure PrimeNG inputs, selects, autocompletes, and overlays have sharp CADT 0px corners */
+.p-inputtext,
+.p-dropdown,
+.p-select,
+.p-select-overlay,
+.p-select-option,
+.p-select-filter,
+.p-select-filter-container input,
+.p-autocomplete,
+.p-autocomplete-input-multiple,
+.p-autocomplete-overlay,
+.p-autocomplete-option,
+.p-multiselect,
+.p-multiselect-overlay,
+.p-calendar,
+.p-datepicker-input,
+.p-password input,
+.p-inputnumber-input {
   border-radius: 0 !important;
-  transition: all 0.2s ease !important;
+  transition: border-color 0.15s ease, background-color 0.15s ease !important;
+}
+
+.p-select,
+.p-autocomplete-input-multiple {
+  box-shadow: none !important;
+}
+
+.p-select.p-focus,
+.p-select:not(.p-disabled):hover,
+.p-autocomplete-input-multiple:focus-within {
+  border-color: var(--idg-primary) !important;
 }
 
 .p-button {

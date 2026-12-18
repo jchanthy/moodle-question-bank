@@ -265,7 +265,7 @@
               <select [ngModel]="importTargetCategoryId()" (ngModelChange)="importTargetCategoryId.set($event)"
                       class="w-full px-3 py-2 border border-gray-200 rounded-none text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none">
                 <option [ngValue]="null">Default (Current View)</option>
-                <option *ngFor="let cat of flatCategories()" [value]="cat.id">
+                <option *ngFor="let cat of roleScopedFlatCategories()" [value]="cat.id">
                   {{ '—'.repeat(cat.depth) }} {{ cat.name }}
                 </option>
               </select>
@@ -496,7 +496,7 @@
           <!-- Left: Existing Category Tree (Click to choose Parent, or Edit / Set Global / Delete inline) -->
           <div class="lg:col-span-7 bg-white border border-[#e6e6e6]">
             <div class="px-3.5 py-2.5 bg-[#f2f2f2] border-b border-[#e6e6e6] flex items-center justify-between gap-2">
-              <span class="text-[10px] font-black text-[#13284c] uppercase tracking-wider">Existing Categories ({{ flatCategories().length }})</span>
+              <span class="text-[10px] font-black text-[#13284c] uppercase tracking-wider">Existing Categories ({{ roleScopedFlatCategories().length }})</span>
               <div class="flex items-center gap-2">
                 <span class="text-[10px] text-[#808080] font-bold hidden sm:inline">Click a row to set parent</span>
                 <button *ngIf="newCategoryParent" type="button" (click)="newCategoryParent = null"
@@ -506,10 +506,10 @@
               </div>
             </div>
             <div class="divide-y divide-[#f2f2f2] max-h-[360px] overflow-y-auto">
-              <div *ngIf="categories().length === 0" class="text-xs font-bold text-[#808080] py-8 text-center">
+              <div *ngIf="roleScopedFlatCategories().length === 0" class="text-xs font-bold text-[#808080] py-8 text-center">
                 No categories yet. Create one on the right.
               </div>
-              <ng-container *ngFor="let cat of flatCategories()">
+              <ng-container *ngFor="let cat of roleScopedFlatCategories()">
                 <div (click)="editingCategory()?.id !== cat.id && selectParentCategoryForNew(cat.id)"
                      [ngClass]="newCategoryParent === cat.id ? 'bg-[#eef9fe] border-l-4 border-l-[#3db5e6]' : 'hover:bg-[#eef9fe]/50 border-l-4 border-l-transparent'"
                      class="flex items-center justify-between px-3 py-2.5 transition-colors cursor-pointer"
@@ -590,7 +590,7 @@
               <select [(ngModel)]="newCategoryParent"
                       class="w-full h-10 px-3 border border-[#cccccc] bg-white rounded-none text-xs font-bold text-[#13284c] focus:border-[#3db5e6] outline-none transition-colors">
                 <option [ngValue]="null">Top Level (No Parent)</option>
-                <option *ngFor="let cat of flatCategories()" [ngValue]="cat.id">
+                <option *ngFor="let cat of roleScopedFlatCategories()" [ngValue]="cat.id">
                   {{ '—'.repeat(cat.depth) }} {{ formatCategoryName(cat.name) }}
                 </option>
               </select>
