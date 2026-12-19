@@ -3050,12 +3050,25 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
       this.showToast('Withdraw failed. You may not have permission to modify this question.', 'error');
     } else {
       q.status = 'draft';
-      this.showToast('Withdrawn to draft', 'success');
-      
+      this.showToast('Withdrawn to Draft — you can now edit and resubmit.', 'success');
+
+      // Keep the withdrawn question visible right on screen instead of letting it disappear under the old status filter
+      sessionStorage.setItem('last_edited_question_id', q.id);
+      if (this.currentView() !== 'my') {
+        this.currentView.set('my');
+      }
+      if (
+        this.filterStatus() === 'pending_review' ||
+        this.filterStatus() === 'pending_teacher_review' ||
+        this.filterStatus() === 'assigned'
+      ) {
+        this.filterStatus.set('draft');
+      }
+
       // Retract/Delete the active review notifications from database
       await this.notificationService.retractReviewNotifications(q.id);
 
-      this.loadMyQuestions();
+      await this.loadMyQuestions();
       this.loadAssignedQuestions();
       this.loadAssistantSubmissions();
     }
