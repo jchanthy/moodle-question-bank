@@ -420,6 +420,18 @@
 
         <!-- Right: Primary Question Actions -->
         <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+          <!-- Moodle 5.0+ Sync Button -->
+          <button type="button"
+                  (click)="showMoodleSyncDialog.set(true)"
+                  class="h-10 px-3.5 flex items-center gap-2 border border-[#3db5e6] bg-[#eef9fe] text-[#13284c] hover:bg-[#3db5e6] hover:text-white font-black text-xs uppercase tracking-wider transition-colors justify-center cursor-pointer"
+                  title="Push Ready questions to or Pull questions from Moodle 5.0+ Question Bank">
+            <i class="pi pi-sync text-xs"></i>
+            <span>Moodle 5.0+</span>
+            <span *ngIf="moodleSyncService.ltiContext()"
+                  class="w-2 h-2 rounded-full bg-[#76bd22]"
+                  title="Connected via LTI 1.3"></span>
+          </button>
+
           <!-- Import Questions Button -->
           <button (click)="showImportModal.set(true); resetImport()" 
                   class="h-10 px-4 flex items-center gap-2 border border-[#13284c] bg-white text-[#13284c] hover:bg-[#13284c] hover:text-white font-black text-xs uppercase tracking-wider transition-colors justify-center cursor-pointer">
@@ -2448,3 +2460,14 @@
   (statusChanged)="onReviewDrawerStatusChanged($event)"
   (versionBranched)="onReviewDrawerBranched($event)">
 </app-question-review-drawer>
+
+<!-- MOODLE 5.0+ QUESTION BANK PUSH / PULL SYNC MODAL -->
+<app-moodle-sync-dialog
+  [visible]="showMoodleSyncDialog()"
+  (visibleChange)="showMoodleSyncDialog.set($event)"
+  [readyQuestions]="readyQuestionsForMoodleSync()"
+  [localCategories]="moodleSyncLocalCategories()"
+  [defaultLocalCategoryId]="selectedCategoryId()"
+  [defaultMode]="filterStatus() === 'approved' ? 'push' : 'pull'"
+  (syncCompleted)="onMoodleSyncCompleted($event)">
+</app-moodle-sync-dialog>

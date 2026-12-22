@@ -49,3 +49,10 @@ Thumbs.db
 *-DESKTOP-*
 /scratch/
 
+# Local secrets (never commit)
+.env
+.env.local
+supabase/.env
+supabase/.env.local
+
+

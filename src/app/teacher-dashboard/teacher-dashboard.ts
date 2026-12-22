@@ -23,6 +23,8 @@ import { QuestionQualityService } from '../services/question-quality.service';
 import { QuestionCollaborationService, ReviewStage } from '../services/question-collaboration.service';
 import { QuestionReviewDrawerComponent, ReviewDrawerTab } from '../components/question-review-drawer/question-review-drawer';
 import { QuestionPaginationComponent } from '../components/question-pagination/question-pagination';
+import { MoodleSyncDialogComponent } from '../components/moodle-sync-dialog/moodle-sync-dialog';
+import { MoodleSyncService } from '../services/moodle-sync.service';
 
 export interface Question {
   id: string;
@@ -91,7 +93,7 @@ export interface Category {
     CommonModule, RouterModule, FormsModule, ReactiveFormsModule,
     SelectModule, TableModule, DialogModule, 
     ToastModule, PaginatorModule, DrawerModule, ButtonModule,
-    MatIcon, QuestionReviewDrawerComponent, QuestionPaginationComponent
+    MatIcon, QuestionReviewDrawerComponent, QuestionPaginationComponent, MoodleSyncDialogComponent
   ],
   providers: [MessageService],
   templateUrl: './teacher-dashboard.html',
@@ -107,7 +109,36 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
   spellCheckService = inject(KhmerSpellCheckService);
   qualityService = inject(QuestionQualityService);
   collabService = inject(QuestionCollaborationService);
+  moodleSyncService = inject(MoodleSyncService);
   Math = Math;
+
+  // Moodle 5.0+ LTI & Question Bank Sync Modal
+  showMoodleSyncDialog = signal(false);
+
+  readyQuestionsForMoodleSync = computed(() => {
+    const filteredApproved = this.filteredQuestions().filter(q => q.status === 'approved');
+    if (filteredApproved.length > 0) return filteredApproved;
+    return this.allQuestions().filter(q => q.status === 'approved');
+  });
+
+  moodleSyncLocalCategories = computed(() =>
+    this.categories().map(c => ({
+      id: c.id,
+      name: this.formatCategoryName(c.name)
+    }))
+  );
+
+  async onMoodleSyncCompleted(evt: { direction: 'push' | 'pull'; count: number }) {
+    if (evt.direction === 'pull') {
+      this.showToast(`Pulled ${evt.count} question(s) from Moodle 5.0+ into Drafts.`, 'success');
+      await Promise.all([
+        this.loadMyQuestions(),
+        this.loadCategories()
+      ]);
+    } else {
+      this.showToast(`Pushed ${evt.count} Ready question(s) to Moodle 5.0+.`, 'success');
+    }
+  }
 
   // Collaborative QA Review & Comments Drawer State
   showReviewDrawer = signal(false);

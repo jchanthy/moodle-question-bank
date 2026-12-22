@@ -1,0 +1,199 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+
+namespace local_qbank_sync\external;
+
+use context_module;
+use core_external\external_api;
+use core_external\external_function_parameters;
+use core_external\external_single_structure;
+use core_external\external_value;
+use moodle_exception;
+use qformat_xml;
+
+defined('MOODLE_INTERNAL') || die();
+
+/**
+ * Import Moodle XML questions directly into a Moodle 5.0+ mod_qbank category.
+ *
+ * @package    local_qbank_sync
+ */
+class import_xml extends external_api {
+
+    public static function execute_parameters(): external_function_parameters {
+        return new external_function_parameters([
+            'cmid' => new external_value(PARAM_INT, 'Course module ID of the mod_qbank activity'),
+            'categoryid' => new external_value(PARAM_INT, 'Target Moodle question_categories ID (0 = default category)', VALUE_DEFAULT, 0),
+            'xml' => new external_value(PARAM_RAW, 'Valid Moodle XML payload'),
+        ]);
+    }
+
+    public static function execute(int $cmid, int $categoryid, string $xml): array {
+        global $CFG, $DB;
+
+        require_once($CFG->libdir . '/questionlib.php');
+        require_once($CFG->dirroot . '/question/format.php');
+        require_once($CFG->dirroot . '/question/format/xml/format.php');
+
+        $params = self::validate_parameters(self::execute_parameters(), [
+            'cmid' => $cmid,
+            'categoryid' => $categoryid,
+            'xml' => $xml,
+        ]);
+
+        if (trim($params['xml']) === '') {
+            throw new moodle_exception('invalidparameter', 'debug', '', 'XML payload cannot be empty.');
+        }
+
+        $cm = get_coursemodule_from_id('qbank', $params['cmid'], 0, false, MUST_EXIST);
+        $course = $DB->get_record('course', ['id' => $cm->course], '*', MUST_EXIST);
+        $modcontext = context_module::instance($cm->id);
+
+        self::validate_context($modcontext);
+        require_capability('moodle/question:add', $modcontext);
+
+        if ($params['categoryid'] > 0) {
+            $category = $DB->get_record('question_categories', [
+                'id' => $params['categoryid'],
+                'contextid' => $modcontext->id,
+            ], '*', MUST_EXIST);
+        } else {
+            $category = question_get_default_category($modcontext->id, true);
+        }
+
+        // Detect incoming <idnumber> values that already exist in this Moodle category.
+        // We temporarily strip those colliding <idnumber> tags so qformat_xml imports cleanly,
+        // then re-attach each newly imported question as version (N+1) on the existing
+        // question_bank_entries row — true Moodle 5.0+ in-place versioning with zero duplicates!
+        $xmltoprocess = $params['xml'];
+        $orderedidnumbers = [];
+        $existingbyidnumber = [];
+
+        $prevuseerrors = libxml_use_internal_errors(true);
+        $dom = new \DOMDocument('1.0', 'UTF-8');
+        if ($dom->loadXML($params['xml'])) {
+            $qnodes = $dom->getElementsByTagName('question');
+            $qindex = 0;
+            foreach ($qnodes as $qnode) {
+                $qtype = $qnode->getAttribute('type');
+                if ($qtype === 'category' || $qtype === '') {
+                    continue;
+                }
+                $idnum = '';
+                foreach ($qnode->childNodes as $child) {
+                    if ($child->nodeType === XML_ELEMENT_NODE && $child->nodeName === 'idnumber') {
+                        $idnum = trim((string) $child->textContent);
+                        if ($idnum !== '') {
+                            $existing = $DB->get_record('question_bank_entries', [
+                                'questioncategoryid' => $category->id,
+                                'idnumber' => $idnum,
+                            ], 'id, idnumber');
+                            if ($existing) {
+                                $existingbyidnumber[$idnum] = $existing;
+                                // Strip temporarily so qformat_xml does not fail on unique idnumber.
+                                $child->textContent = '';
+                            }
+                        }
+                        break;
+                    }
+                }
+                $orderedidnumbers[$qindex] = $idnum;
+                $qindex++;
+            }
+            if (!empty($existingbyidnumber)) {
+                $xmltoprocess = $dom->saveXML();
+            }
+        }
+        libxml_clear_errors();
+        libxml_use_internal_errors($prevuseerrors);
+
+        $tempdir = make_request_directory();
+        $tempfilepath = $tempdir . '/idg_import.xml';
+        file_put_contents($tempfilepath, $xmltoprocess);
+
+        $importedcount = 0;
+        $updatedcount = 0;
+        $createdcount = 0;
+        ob_start();
+        try {
+            $qformat = new qformat_xml();
+            $qformat->setCategory($category);
+            $qformat->setContexts([$modcontext]);
+            $qformat->setCourse($course);
+            $qformat->setFilename($tempfilepath);
+            $qformat->setRealfilename('idg_import.xml');
+            $qformat->setMatchgrades('nearest');
+            $qformat->setCatfromfile(false);
+            $qformat->setContextfromfile(false);
+            $qformat->setStoponerror(false);
+
+            if (!$qformat->importpreprocess()) {
+                throw new moodle_exception('cannotimport', 'question');
+            }
+            if (!$qformat->importprocess()) {
+                throw new moodle_exception('cannotimport', 'question');
+            }
+            $qformat->importpostprocess();
+
+            $newqids = (isset($qformat->questionids) && is_array($qformat->questionids))
+                ? array_values($qformat->questionids)
+                : [];
+            $importedcount = count($newqids);
+
+            // Re-attach matched questions as new versions on their existing question_bank_entries.
+            foreach ($newqids as $idx => $newqid) {
+                $idnum = $orderedidnumbers[$idx] ?? '';
+                if ($idnum !== '' && isset($existingbyidnumber[$idnum])) {
+                    $targetentry = $existingbyidnumber[$idnum];
+                    $tempqv = $DB->get_record('question_versions', ['questionid' => $newqid]);
+                    if ($tempqv && (int) $tempqv->questionbankentryid !== (int) $targetentry->id) {
+                        $tempentryid = (int) $tempqv->questionbankentryid;
+                        $maxver = (int) $DB->get_field_sql(
+                            'SELECT COALESCE(MAX(version), 0) FROM {question_versions} WHERE questionbankentryid = :entryid',
+                            ['entryid' => $targetentry->id]
+                        );
+                        $tempqv->questionbankentryid = $targetentry->id;
+                        $tempqv->version = $maxver + 1;
+                        $tempqv->status = 'ready';
+                        $DB->update_record('question_versions', $tempqv);
+
+                        // Remove the orphaned temporary question_bank_entries row if no versions remain.
+                        if (!$DB->record_exists('question_versions', ['questionbankentryid' => $tempentryid])) {
+                            $DB->delete_records('question_bank_entries', ['id' => $tempentryid]);
+                        }
+                        $updatedcount++;
+                        continue;
+                    }
+                }
+                $createdcount++;
+            }
+        } finally {
+            ob_end_clean();
+            if (file_exists($tempfilepath)) {
+                @unlink($tempfilepath);
+            }
+        }
+
+        return [
+            'ok' => true,
+            'cmid' => (int) $cm->id,
+            'categoryid' => (int) $category->id,
+            'categoryname' => format_string($category->name, true, ['context' => $modcontext]),
+            'importedcount' => (int) $importedcount,
+            'updatedcount' => (int) $updatedcount,
+            'createdcount' => (int) $createdcount,
+        ];
+    }
+
+    public static function execute_returns(): external_single_structure {
+        return new external_single_structure([
+            'ok' => new external_value(PARAM_BOOL, 'Whether import succeeded'),
+            'cmid' => new external_value(PARAM_INT, 'mod_qbank course module ID'),
+            'categoryid' => new external_value(PARAM_INT, 'Target question category ID'),
+            'categoryname' => new external_value(PARAM_TEXT, 'Target question category name'),
+            'importedcount' => new external_value(PARAM_INT, 'Total number of questions processed'),
+            'updatedcount' => new external_value(PARAM_INT, 'Number of existing questions updated in place (new version)'),
+            'createdcount' => new external_value(PARAM_INT, 'Number of brand-new questions created'),
+        ]);
+    }
+}

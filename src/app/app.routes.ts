@@ -6,6 +6,7 @@ export const routes: Routes = [
   { path: 'test', loadComponent: () => import('./test-runner/test-runner').then(m => m.TestRunnerComponent) },
   { path: 'present/:code', loadComponent: () => import('./room-presenter/room-presenter').then(m => m.RoomPresenterComponent) },
   { path: 'auth', loadComponent: () => import('./auth/auth').then(m => m.AuthComponent) },
+  { path: 'lti/callback', loadComponent: () => import('./lti-callback/lti-callback').then(m => m.LtiCallbackComponent) },
   { 
     path: 'teacher', 
     canActivate: [authGuard],

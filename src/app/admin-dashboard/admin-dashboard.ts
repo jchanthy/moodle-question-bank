@@ -25,6 +25,8 @@ import { QuestionQualityService } from '../services/question-quality.service';
 import { QuestionCollaborationService } from '../services/question-collaboration.service';
 import { QuestionReviewDrawerComponent, ReviewDrawerTab } from '../components/question-review-drawer/question-review-drawer';
 import { QuestionPaginationComponent } from '../components/question-pagination/question-pagination';
+import { MoodleSyncDialogComponent } from '../components/moodle-sync-dialog/moodle-sync-dialog';
+import { MoodleSyncService } from '../services/moodle-sync.service';
 
 interface Question {
   id: string;
@@ -98,7 +100,7 @@ interface Category {
   imports: [
     CommonModule, RouterModule, FormsModule,
     AutoCompleteModule, ToastModule, PaginatorModule, ButtonModule,
-    DialogModule, SelectModule, MatIcon, QuestionReviewDrawerComponent, QuestionPaginationComponent
+    DialogModule, SelectModule, MatIcon, QuestionReviewDrawerComponent, QuestionPaginationComponent, MoodleSyncDialogComponent
   ],
   providers: [MessageService],
   templateUrl: './admin-dashboard.html',
@@ -110,6 +112,19 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   messageService = inject(MessageService);
   qualityService = inject(QuestionQualityService);
   collabService = inject(QuestionCollaborationService);
+  moodleSyncService = inject(MoodleSyncService);
+
+  showMoodleSyncDialog = signal(false);
+
+  readyQuestionsForMoodleSync = computed(() =>
+    this.allQuestions().filter(q => q.status === 'approved')
+  );
+
+  onMoodleSyncCompleted(evt: { direction: 'push' | 'pull'; count: number }) {
+    if (evt.direction === 'pull' && evt.count > 0) {
+      this.loadAllQuestionsData();
+    }
+  }
 
   // Collaborative QA Review & Audit Drawer State
   showReviewDrawer = signal(false);

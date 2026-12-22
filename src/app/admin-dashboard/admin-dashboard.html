@@ -264,8 +264,19 @@
         </button>
       </div>
 
-      <!-- Right: Compact Bank Summary & Question Types Modal Trigger -->
+      <!-- Right: Compact Bank Summary, Moodle 5.0+ Sync & Question Types Modal Trigger -->
       <div *ngIf="currentView() === 'questions'" class="flex items-center gap-2 flex-wrap">
+        <!-- Moodle 5.0+ Sync Trigger (Always Visible) -->
+        <button type="button" (click)="showMoodleSyncDialog.set(true)"
+          class="h-10 px-3.5 bg-[#eef9fe] hover:bg-[#3db5e6] border border-[#3db5e6] text-[#13284c] hover:text-white rounded-none text-xs font-black uppercase tracking-wider transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap"
+          title="Push Ready questions to or Pull questions from Moodle 5.0+ Question Bank">
+          <i class="pi pi-sync text-xs"></i>
+          <span>Moodle 5.0+</span>
+          <span *ngIf="moodleSyncService.ltiContext()"
+                class="w-2 h-2 rounded-full bg-[#76bd22]"
+                title="Connected via LTI 1.3"></span>
+        </button>
+
         <!-- Active Type Filter Pill (shown when a specific question type is filtered) -->
         <button type="button" *ngIf="activeQtypeInfo()"
           (click)="toggleQtypeFilter(activeQtypeInfo()!.type)"
@@ -1220,6 +1231,13 @@
             </div>
           </div>
           <div class="flex flex-col md:flex-row gap-3 w-full md:w-auto">
+            <button type="button" (click)="showMoodleSyncDialog.set(true)"
+              class="w-full md:w-auto px-6 py-4 bg-[#13284c] text-white font-black uppercase tracking-widest text-xs hover:bg-[#3db5e6] transition-all shadow-lg flex items-center justify-center gap-2.5 border border-white/25 cursor-pointer">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              </svg>
+              Sync Moodle 5.0+
+            </button>
             <button (click)="showImportModal.set(true); resetImport()"
               class="w-full md:w-auto px-8 py-4 bg-indigo-700 text-white font-black uppercase tracking-widest text-xs hover:bg-indigo-800 transition-all shadow-lg flex items-center justify-center gap-3 border border-indigo-500">
               <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24"
@@ -5491,3 +5509,14 @@
   (statusChanged)="onReviewDrawerStatusChanged($event)"
   (versionBranched)="onReviewDrawerBranched($event)">
 </app-question-review-drawer>
+
+<!-- MOODLE 5.0+ DIRECT QUESTION BANK PUSH / PULL SYNC MODAL -->
+<app-moodle-sync-dialog
+  [visible]="showMoodleSyncDialog()"
+  (visibleChange)="showMoodleSyncDialog.set($event)"
+  [readyQuestions]="readyQuestionsForMoodleSync()"
+  [localCategories]="categories()"
+  [defaultLocalCategoryId]="filterCategory() || null"
+  [defaultMode]="activeTab() === 'approved' ? 'push' : 'pull'"
+  (syncCompleted)="onMoodleSyncCompleted($event)">
+</app-moodle-sync-dialog>

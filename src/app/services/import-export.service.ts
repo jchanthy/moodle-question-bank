@@ -11,6 +11,7 @@ export interface ParsedQuestion {
   metadata: Record<string, any>;
   answers: ParsedAnswer[];
   category_path?: string;
+  id_number?: string | null;
 }
 
 export interface ParsedAnswer {
@@ -106,25 +107,28 @@ export class ImportExportService {
 
   private questionToMoodleXML(q: any, answers: any[]): string {
     // Dispatch to type-specific exporters for correct Moodle XML structure
+    let xml: string;
     if (q.qtype === 'truefalse') {
-      return this.trueFalseToMoodleXML(q, answers);
+      xml = this.trueFalseToMoodleXML(q, answers);
+    } else if (q.qtype === 'match') {
+      xml = this.matchToMoodleXML(q, answers);
+    } else if (q.qtype === 'ddmarker') {
+      xml = this.ddMarkerToMoodleXML(q, answers);
+    } else if (q.qtype === 'ddwtos') {
+      xml = this.ddwtosToMoodleXML(q, answers);
+    } else if (q.qtype === 'gapselect') {
+      xml = this.gapselectToMoodleXML(q, answers);
+    } else if (q.qtype === 'gapfill') {
+      xml = this.gapfillToMoodleXML(q, answers);
+    } else {
+      xml = this.genericToMoodleXML(q, answers);
     }
-    if (q.qtype === 'match') {
-      return this.matchToMoodleXML(q, answers);
+
+    const idNum = (q.id_number || '').trim();
+    if (idNum && !xml.includes('<idnumber>')) {
+      xml = xml.replace('<hidden>0</hidden>', `<hidden>0</hidden>\n    <idnumber>${this.escapeXML(idNum)}</idnumber>`);
     }
-    if (q.qtype === 'ddmarker') {
-      return this.ddMarkerToMoodleXML(q, answers);
-    }
-    if (q.qtype === 'ddwtos') {
-      return this.ddwtosToMoodleXML(q, answers);
-    }
-    if (q.qtype === 'gapselect') {
-      return this.gapselectToMoodleXML(q, answers);
-    }
-    if (q.qtype === 'gapfill') {
-      return this.gapfillToMoodleXML(q, answers);
-    }
-    return this.genericToMoodleXML(q, answers);
+    return xml;
   }
 
   private ddwtosToMoodleXML(q: any, answers: any[]): string {
@@ -717,6 +721,7 @@ ${dropsXml}
         })(),
         answers,
         category_path: currentCategoryPath,
+        id_number: qEl.querySelector(':scope > idnumber')?.textContent?.trim() || null,
       });
     });
 
