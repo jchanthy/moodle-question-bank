@@ -124,7 +124,7 @@ export class ImportExportService {
       xml = this.genericToMoodleXML(q, answers);
     }
 
-    const idNum = (q.id_number || '').trim();
+    const idNum = (q.id_number || q.metadata?.moodle_id_number || '').trim();
     if (idNum && !xml.includes('<idnumber>')) {
       xml = xml.replace('<hidden>0</hidden>', `<hidden>0</hidden>\n    <idnumber>${this.escapeXML(idNum)}</idnumber>`);
     }

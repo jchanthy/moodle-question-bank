@@ -543,7 +543,9 @@ export class MoodleSyncDialogComponent implements OnChanges {
 
   linkedOriginCount(): number {
     return this.scopedPushQuestions().filter(
-      q => Number(q.metadata?.moodle_import_category_id) > 0 || !!(q.id_number || '').trim()
+      q =>
+        Number(q.metadata?.moodle_import_category_id) > 0 ||
+        !!(q.id_number || q.metadata?.moodle_id_number || '').trim()
     ).length;
   }
 
@@ -871,19 +873,15 @@ export class MoodleSyncDialogComponent implements OnChanges {
       }
 
       let inserted = 0;
+      let firstInsertError: string | null = null;
       for (const pq of parsed) {
         const { data: newQ, error: qErr } = await this.supabase.db
           .from('questions')
           .insert({
             name: pq.name || 'Imported from Moodle',
             question_text: pq.question_text,
-            general_feedback: pq.general_feedback || '',
-            default_grade: pq.default_grade ?? 1,
-            penalty: pq.penalty ?? 0.3333333,
             qtype: pq.qtype || 'multichoice',
             status: 'draft',
-            version: 1,
-            id_number: pq.id_number || null,
             category_id: this.targetLocalCategoryId() || null,
             created_by: user.id,
             metadata: {
@@ -891,6 +889,7 @@ export class MoodleSyncDialogComponent implements OnChanges {
               author_id: user.id,
               author_name: this.supabase.currentUserName,
               author_email: user.email,
+              moodle_id_number: pq.id_number || null,
               moodle_import_course_id: courseid,
               moodle_import_cmid: cmid,
               moodle_import_bank_name: this.qbanks().find(b => b.cmid === cmid)?.name || '',
@@ -901,10 +900,16 @@ export class MoodleSyncDialogComponent implements OnChanges {
           .select('id')
           .single();
 
-        if (qErr || !newQ) continue;
+        if (qErr || !newQ) {
+          if (!firstInsertError) {
+            firstInsertError = qErr?.message || 'Unknown database insert error';
+          }
+          console.error('[moodle-sync] Pull insert failed:', qErr);
+          continue;
+        }
 
         if (pq.answers && pq.answers.length > 0) {
-          await this.supabase.db.from('answers').insert(
+          const { error: aErr } = await this.supabase.db.from('answers').insert(
             pq.answers.map(a => ({
               question_id: newQ.id,
               answer_text: a.answer_text,
@@ -912,8 +917,16 @@ export class MoodleSyncDialogComponent implements OnChanges {
               feedback: a.feedback || '',
             }))
           );
+          if (aErr) {
+            console.error('[moodle-sync] Pull answers insert failed:', aErr);
+          }
         }
         inserted++;
+      }
+
+      if (inserted === 0 && firstInsertError) {
+        this.errorMessage.set(`Could not save pulled questions: ${firstInsertError}`);
+        return;
       }
 
       this.successMessage.set(
