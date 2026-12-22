@@ -503,6 +503,9 @@ export class MoodleSyncDialogComponent implements OnChanges {
       if (this.moodleCourses().length === 0) {
         this.loadCourses();
       }
+      if (this.selectedCmid() > 0) {
+        this.refreshMoodleCategories(this.selectedCmid());
+      }
       const ctx = this.moodleSync.ltiContext();
       if (ctx?.courseId && !this.courseId()) {
         this.courseId.set(ctx.courseId);
@@ -778,6 +781,14 @@ export class MoodleSyncDialogComponent implements OnChanges {
     }
   }
 
+  async refreshMoodleCategories(cmid: number) {
+    if (!cmid) return;
+    try {
+      const cats = await this.moodleSync.listCategories(cmid);
+      this.moodleCategories.set(cats);
+    } catch {}
+  }
+
   async onSelectQbank(cmid: number) {
     const id = Number(cmid) || 0;
     this.selectedCmid.set(id);
@@ -837,6 +848,8 @@ export class MoodleSyncDialogComponent implements OnChanges {
       );
       this.lastCompletedSignature.set(this.currentPushSignature());
       this.syncCompleted.emit({ direction: 'push', count: res.importedcount });
+      // Refresh Moodle category question counts so the dropdown reflects newly added questions immediately
+      this.refreshMoodleCategories(cmid);
     } catch (err: any) {
       this.errorMessage.set(err?.message || 'Failed to push questions to Moodle.');
     } finally {
