@@ -112,9 +112,8 @@
                 Team &amp; Performance
               </button>
               <button type="button" role="menuitem"
-                (click)="currentView.set('categories'); showHeaderMenu.set(false)"
-                class="rr-menu-item"
-                [class.is-active]="currentView() === 'categories'">
+                (click)="openCategoryManager(); showHeaderMenu.set(false)"
+                class="rr-menu-item">
                 Categories
               </button>
               <button type="button" role="menuitem"
@@ -2944,3 +2943,245 @@
   [defaultMode]="activeTab() === 'approved' ? 'push' : 'pull'"
   (syncCompleted)="onMoodleSyncCompleted($event)">
 </app-moodle-sync-dialog>
+
+
+<!-- ===================================================================== -->
+<!-- MANAGE CATEGORIES MODAL (CADT IDG STYLE — MATCHES TEACHER DASHBOARD)  -->
+<!-- ===================================================================== -->
+<div *ngIf="showCategoryPanel()"
+  class="catd-backdrop"
+  role="presentation"
+  (click)="$event.target === $event.currentTarget && closeCategoryManager()"
+  (keydown.escape)="closeCategoryManager()"
+  tabindex="-1">
+  <div class="catd-dialog" role="dialog" aria-modal="true" aria-labelledby="admin-catd-title">
+    <!-- Fixed Header -->
+    <div class="catd-header">
+      <h2 id="admin-catd-title" class="catd-title">{{ catDlgHeading() }}</h2>
+      <button type="button"
+        (click)="closeCategoryManager()"
+        [disabled]="catDlgBusy()"
+        aria-label="Close"
+        class="catd-close">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#12284c" stroke-width="2.5" aria-hidden="true">
+          <path d="M2 2L18 18M18 2L2 18"></path>
+        </svg>
+      </button>
+    </div>
+
+    <!-- VIEW 1: CATEGORY LIST -->
+    <ng-container *ngIf="catDlgView() === 'list'">
+      <div class="catd-body">
+        <div *ngIf="catDlgMsg()" role="status" class="catd-banner">
+          {{ catDlgMsg() }}
+        </div>
+
+        <div class="catd-intro-row">
+          <p style="flex: 1 1 280px; margin: 0">
+            Categories keep questions in order across subjects and lessons.
+          </p>
+          <button type="button" (click)="openAddCategoryForm()" class="rr-btn-blue">
+            Add a category
+          </button>
+        </div>
+
+        <!-- Search categories -->
+        <div class="catd-search-row">
+          <input type="search"
+            class="catd-input"
+            lang="km"
+            placeholder="Search categories..."
+            aria-label="Search categories"
+            [ngModel]="catDlgSearch()"
+            (ngModelChange)="catDlgSearch.set($event)" />
+          <button *ngIf="catDlgSearch()"
+            type="button"
+            (click)="catDlgSearch.set('')"
+            class="catd-row-btn">
+            Clear
+          </button>
+        </div>
+
+        <p *ngIf="catDlgFilteredCategories().length === 0" class="catd-empty">
+          No categories match "{{ catDlgSearch() }}".
+        </p>
+
+        <ul *ngIf="catDlgFilteredCategories().length > 0" class="catd-list">
+          <li *ngFor="let cat of catDlgFilteredCategories()"
+            class="catd-row"
+            [style.padding-left.px]="cat.depth * 24">
+            <div class="catd-row-info">
+              <span lang="km" class="catd-row-name" [style.font-weight]="cat.depth === 0 ? 700 : 400">
+                {{ cat.name }}
+              </span>
+              <br />
+              <span class="catd-row-meta">
+                {{ getSubjectTotalCount(cat.id) }}
+                {{ getSubjectTotalCount(cat.id) === 1 ? 'question' : 'questions' }}.
+                {{ cat.is_global ? 'For all teachers' : 'Only for me' }}
+              </span>
+            </div>
+
+            <span class="catd-row-actions">
+              <button type="button"
+                [attr.aria-label]="'Change ' + cat.name"
+                (click)="openEditCategoryForm(cat)"
+                class="catd-row-btn">
+                Change
+              </button>
+              <button type="button"
+                [attr.aria-label]="'Delete ' + cat.name"
+                (click)="openDeleteCategoryView(cat)"
+                class="catd-row-btn">
+                Delete
+              </button>
+            </span>
+          </li>
+        </ul>
+      </div>
+
+      <div class="catd-footer">
+        <p class="catd-footer-text">
+          <ng-container *ngIf="catDlgSearch().trim(); else adminTotalCatCount">
+            Showing {{ catDlgFilteredCategories().length }} of {{ flatCategories().length }} categories
+          </ng-container>
+          <ng-template #adminTotalCatCount>
+            {{ flatCategories().length }}
+            {{ flatCategories().length === 1 ? 'category' : 'categories' }}
+          </ng-template>
+        </p>
+        <button type="button" (click)="closeCategoryManager()" class="rr-btn-outline">
+          Done
+        </button>
+      </div>
+    </ng-container>
+
+    <!-- VIEW 2: ADD / CHANGE CATEGORY FORM -->
+    <ng-container *ngIf="catDlgView() === 'form'">
+      <div class="catd-body catd-body--form">
+        <div>
+          <label class="catd-label">
+            Name
+            <input type="text"
+              class="catd-input catd-input--lg"
+              lang="km"
+              placeholder="Example: Digital Governance"
+              [ngModel]="catDlgName()"
+              (ngModelChange)="catDlgName.set($event)"
+              (keyup.enter)="saveCategoryDialogForm()" />
+          </label>
+
+          <div *ngIf="catDlgHasDuplicateName()" role="alert" class="catd-dup-alert">
+            <b class="msd-fix-badge">Fix</b>
+            <span>This name is already used in the same place. Use another name.</span>
+          </div>
+        </div>
+
+        <label *ngIf="catDlgCanMove()" class="catd-label">
+          Put it inside
+          <select class="catd-select"
+            [ngModel]="catDlgParentId()"
+            (ngModelChange)="catDlgParentId.set($event)">
+            <option value="">Nothing. It is a main category</option>
+            <option *ngFor="let m of catDlgTopLevelOptions()" [value]="m.id">
+              {{ m.name }}
+            </option>
+          </select>
+        </label>
+
+        <fieldset class="catd-radio-group">
+          <legend class="catd-radio-legend">Who can use it?</legend>
+          <label class="catd-radio-option"
+            [class.is-selected]="!catDlgIsGlobal()"
+            (click)="catDlgIsGlobal.set(false)">
+            <input type="radio"
+              name="admin_catd_who"
+              [ngModel]="catDlgIsGlobal()"
+              (ngModelChange)="catDlgIsGlobal.set($event)"
+              [value]="false" />
+            <span>
+              <b>Only me</b><br />
+              Other teachers do not see it.
+            </span>
+          </label>
+          <label class="catd-radio-option"
+            [class.is-selected]="catDlgIsGlobal()"
+            (click)="catDlgIsGlobal.set(true)">
+            <input type="radio"
+              name="admin_catd_who"
+              [ngModel]="catDlgIsGlobal()"
+              (ngModelChange)="catDlgIsGlobal.set($event)"
+              [value]="true" />
+            <span>
+              <b>All teachers</b><br />
+              Every teacher can see it and put questions in it.
+            </span>
+          </label>
+        </fieldset>
+
+        <label class="catd-label">
+          Description, if you want
+          <textarea rows="2"
+            class="catd-textarea"
+            lang="km"
+            [ngModel]="catDlgDesc()"
+            (ngModelChange)="catDlgDesc.set($event)"></textarea>
+        </label>
+      </div>
+
+      <div class="catd-footer">
+        <p role="status" class="catd-footer-text">{{ catDlgFormHelp() }}</p>
+        <button type="button"
+          (click)="catDlgView.set('list')"
+          [disabled]="catDlgBusy()"
+          class="rr-btn-outline">
+          Cancel
+        </button>
+        <button type="button"
+          (click)="saveCategoryDialogForm()"
+          [disabled]="!catDlgCanSave()"
+          class="msd-btn-main"
+          [class.is-ready]="catDlgCanSave()">
+          {{ catDlgBusy() ? 'Saving...' : (catDlgEditId() ? 'Save' : 'Add category') }}
+        </button>
+      </div>
+    </ng-container>
+
+    <!-- VIEW 3: DELETE CATEGORY -->
+    <ng-container *ngIf="catDlgView() === 'del'">
+      <div class="catd-body catd-body--form">
+        <p style="margin: 0; font-size: 18px; line-height: 1.4">{{ catDlgDeleteText() }}</p>
+
+        <label *ngIf="catDlgDeletingChildCount() === 0 && catDlgDeletingQuestionCount() > 0" class="catd-label">
+          Move the questions to
+          <select class="catd-select"
+            [ngModel]="catDlgDeleteTargetId()"
+            (ngModelChange)="catDlgDeleteTargetId.set($event)">
+            <option value="">Choose a category</option>
+            <option *ngFor="let dest of catDlgMoveDestinations()" [value]="dest.id">
+              {{ dest.label }}
+            </option>
+          </select>
+        </label>
+      </div>
+
+      <div class="catd-footer">
+        <p role="status" class="catd-footer-text">{{ catDlgDeleteHelp() }}</p>
+        <button type="button"
+          (click)="catDlgView.set('list')"
+          [disabled]="catDlgBusy()"
+          class="rr-btn-outline">
+          {{ catDlgDeletingChildCount() > 0 ? 'Back' : 'Cancel' }}
+        </button>
+        <button *ngIf="catDlgDeletingChildCount() === 0"
+          type="button"
+          (click)="confirmDeleteCategoryDialog()"
+          [disabled]="!catDlgCanConfirmDelete()"
+          class="msd-btn-main"
+          [class.is-ready]="catDlgCanConfirmDelete()">
+          {{ catDlgBusy() ? 'Deleting...' : 'Delete category' }}
+        </button>
+      </div>
+    </ng-container>
+  </div>
+</div>

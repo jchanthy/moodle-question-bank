@@ -1082,6 +1082,17 @@ textarea[formControlName="question_text"],
    CADT IDG — Manage Categories Dialog (Categories.dc.html)
    ===================================================================== */
 .catd-backdrop {
+  --navy: #12284c;
+  --white: #ffffff;
+  --blue: #3cb4e5;
+  --green: #76bc21;
+  --yellow: #ffc600;
+  --red: #ff4438;
+  --grey-100: #f2f2f2;
+  --grey-200: #e6e6e6;
+  --grey-300: #cccccc;
+  --grey-500: #808080;
+  --grey-700: #4d4d4d;
   position: fixed;
   inset: 0;
   z-index: 1000;
@@ -1095,6 +1106,7 @@ textarea[formControlName="question_text"],
 .catd-dialog {
   width: min(760px, 100%);
   max-height: calc(100vh - 48px);
+  height: min(680px, calc(100vh - 48px));
   background: #ffffff;
   color: #12284c;
   display: flex;
@@ -1170,6 +1182,23 @@ textarea[formControlName="question_text"],
   margin-bottom: 16px;
 }
 
+.catd-search-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.catd-search-row .catd-input {
+  flex: 1 1 auto;
+  min-height: 44px;
+}
+
+.catd-empty {
+  margin: 16px 0;
+  color: #4d4d4d;
+}
+
 .catd-list {
   margin: 0;
   padding: 0;
@@ -1182,7 +1211,7 @@ textarea[formControlName="question_text"],
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 16px;
-  min-height: 60px;
+  min-height: 54px;
   padding: 8px 0;
   border-top: 1px solid #cccccc;
 }
@@ -1280,11 +1309,20 @@ textarea[formControlName="question_text"],
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  padding: 10px 0;
+  padding: 12px 14px;
+  margin-top: 8px;
+  border: 1px solid #cccccc;
+  background: #ffffff;
   cursor: pointer;
 }
 
+.catd-radio-option.is-selected {
+  border-color: #12284c;
+  background: #eef9fe;
+}
+
 .catd-radio-option input[type="radio"] {
+  appearance: auto;
   width: 20px;
   height: 20px;
   margin-top: 2px;

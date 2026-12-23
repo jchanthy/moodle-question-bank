@@ -172,10 +172,12 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
 
   // --- REDESIGNED 3-STEP WIZARD STATE ---
   showHeaderMenu = signal(false);
+  showProfileMenu = signal(false);
   wizardStep = signal<1 | 2 | 3>(1);
 
   async signOut() {
     this.showHeaderMenu.set(false);
+    this.showProfileMenu.set(false);
     await this.supabase.db.auth.signOut();
     this.router.navigate(['/auth']);
   }

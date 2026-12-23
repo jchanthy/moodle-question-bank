@@ -22,7 +22,7 @@
         <!-- Notifications Icon Button & Dropdown -->
         <div class="relative" #notificationContainer>
           <button type="button"
-            (click)="showNotifications.set(!showNotifications()); showHeaderMenu.set(false)"
+            (click)="showNotifications.set(!showNotifications()); showHeaderMenu.set(false); showProfileMenu.set(false)"
             class="rr-header-btn rr-icon-btn"
             [class.is-open]="showNotifications()"
             [attr.aria-expanded]="showNotifications()"
@@ -82,13 +82,55 @@
           </div>
         </div>
 
-        <!-- Profile Icon Button & Dropdown (Replaces Menu) -->
+        <!-- 9-Dots Items / Tools Button & Dropdown -->
         <div class="relative" #headerMenuContainer>
           <button type="button"
-            (click)="showHeaderMenu.set(!showHeaderMenu()); showNotifications.set(false)"
-            class="rr-header-btn rr-icon-btn rr-avatar-btn"
+            (click)="showHeaderMenu.set(!showHeaderMenu()); showNotifications.set(false); showProfileMenu.set(false)"
+            class="rr-header-btn rr-apps-btn"
             [class.is-blue]="showHeaderMenu()"
             [attr.aria-expanded]="showHeaderMenu()"
+            aria-label="Tools and items"
+            title="Tools and items">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+              <rect x="2" y="2" width="3.5" height="3.5"></rect>
+              <rect x="8.25" y="2" width="3.5" height="3.5"></rect>
+              <rect x="14.5" y="2" width="3.5" height="3.5"></rect>
+              <rect x="2" y="8.25" width="3.5" height="3.5"></rect>
+              <rect x="8.25" y="8.25" width="3.5" height="3.5"></rect>
+              <rect x="14.5" y="8.25" width="3.5" height="3.5"></rect>
+              <rect x="2" y="14.5" width="3.5" height="3.5"></rect>
+              <rect x="8.25" y="14.5" width="3.5" height="3.5"></rect>
+              <rect x="14.5" y="14.5" width="3.5" height="3.5"></rect>
+            </svg>
+          </button>
+
+          <div *ngIf="showHeaderMenu()" class="rr-menu-panel" role="menu">
+            <div class="rr-menu-section">
+              <button type="button" role="menuitem"
+                (click)="openCategoryManager(); showHeaderMenu.set(false)"
+                class="rr-menu-item">
+                Manage categories
+              </button>
+              <button type="button" role="menuitem"
+                (click)="showMoodleSyncDialog.set(true); showHeaderMenu.set(false)"
+                class="rr-menu-item">
+                Moodle 5.0+
+              </button>
+              <a routerLink="/teacher/guide" target="_blank" (click)="showHeaderMenu.set(false)"
+                class="rr-menu-item no-underline">
+                Question Type Guide ↗
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Profile Icon Button & Account Dropdown -->
+        <div class="relative" #profileMenuContainer>
+          <button type="button"
+            (click)="showProfileMenu.set(!showProfileMenu()); showNotifications.set(false); showHeaderMenu.set(false)"
+            class="rr-header-btn rr-icon-btn rr-avatar-btn"
+            [class.is-blue]="showProfileMenu()"
+            [attr.aria-expanded]="showProfileMenu()"
             [attr.title]="supabaseService.currentUserName"
             aria-label="Profile menu">
             <span class="rr-profile-avatar rr-profile-avatar--full" aria-hidden="true">
@@ -104,8 +146,8 @@
             </span>
           </button>
 
-          <div *ngIf="showHeaderMenu()" class="rr-menu-panel" role="menu">
-            <a routerLink="/teacher/profile" (click)="showHeaderMenu.set(false)" class="rr-menu-user">
+          <div *ngIf="showProfileMenu()" class="rr-menu-panel" role="menu">
+            <a routerLink="/teacher/profile" (click)="showProfileMenu.set(false)" class="rr-menu-user">
               <div class="font-bold text-[#12284c]">{{ supabaseService.currentUserName }}</div>
               <div class="text-xs text-[#4d4d4d] mt-0.5">
                 {{ supabaseService.currentUserRole() === 'admin' ? 'System Admin' :
@@ -115,24 +157,14 @@
             </a>
 
             <div class="rr-menu-section">
-              <a routerLink="/teacher/profile" (click)="showHeaderMenu.set(false)" class="rr-menu-item no-underline">
+              <a routerLink="/teacher/profile" (click)="showProfileMenu.set(false)" class="rr-menu-item no-underline">
                 My profile
               </a>
-              <button type="button" role="menuitem"
-                (click)="openCategoryManager(); showHeaderMenu.set(false)"
-                class="rr-menu-item">
-                Manage categories
-              </button>
-              <button type="button" role="menuitem"
-                (click)="showMoodleSyncDialog.set(true); showHeaderMenu.set(false)"
-                class="rr-menu-item">
-                Moodle 5.0+
-              </button>
             </div>
 
             <div class="rr-menu-section">
               <button type="button" role="menuitem"
-                (click)="showHeaderMenu.set(false); signOut()"
+                (click)="showProfileMenu.set(false); signOut()"
                 class="rr-menu-item rr-menu-item--danger">
                 Log out
               </button>
@@ -987,10 +1019,31 @@
                 </button>
               </div>
 
-              <ul class="catd-list">
-                <li *ngFor="let cat of roleScopedFlatCategories()"
+              <!-- Search categories -->
+              <div class="catd-search-row">
+                <input type="search"
+                  class="catd-input"
+                  lang="km"
+                  placeholder="Search categories..."
+                  aria-label="Search categories"
+                  [ngModel]="catDlgSearch()"
+                  (ngModelChange)="catDlgSearch.set($event)" />
+                <button *ngIf="catDlgSearch()"
+                  type="button"
+                  (click)="catDlgSearch.set('')"
+                  class="catd-row-btn">
+                  Clear
+                </button>
+              </div>
+
+              <p *ngIf="catDlgFilteredCategories().length === 0" class="catd-empty">
+                No categories match "{{ catDlgSearch() }}".
+              </p>
+
+              <ul *ngIf="catDlgFilteredCategories().length > 0" class="catd-list">
+                <li *ngFor="let cat of catDlgFilteredCategories()"
                   class="catd-row"
-                  [style.padding-left.px]="cat.depth * 32">
+                  [style.padding-left.px]="cat.depth * 24">
                   <div class="catd-row-info">
                     <span lang="km" class="catd-row-name" [style.font-weight]="cat.depth === 0 ? 700 : 400">
                       {{ formatCategoryName(cat.name) }}
@@ -1023,8 +1076,13 @@
 
             <div class="catd-footer">
               <p class="catd-footer-text">
-                {{ roleScopedFlatCategories().length }}
-                {{ roleScopedFlatCategories().length === 1 ? 'category' : 'categories' }}
+                <ng-container *ngIf="catDlgSearch().trim(); else totalCatCount">
+                  Showing {{ catDlgFilteredCategories().length }} of {{ roleScopedFlatCategories().length }} categories
+                </ng-container>
+                <ng-template #totalCatCount>
+                  {{ roleScopedFlatCategories().length }}
+                  {{ roleScopedFlatCategories().length === 1 ? 'category' : 'categories' }}
+                </ng-template>
               </p>
               <button type="button" (click)="closeCategoryManager()" class="rr-btn-outline">
                 Done
@@ -1067,21 +1125,27 @@
 
               <fieldset *ngIf="canSetGlobalCategory()" class="catd-radio-group">
                 <legend class="catd-radio-legend">Who can use it?</legend>
-                <label class="catd-radio-option">
+                <label class="catd-radio-option"
+                  [class.is-selected]="!catDlgIsGlobal()"
+                  (click)="catDlgIsGlobal.set(false)">
                   <input type="radio"
                     name="catd_who"
-                    [checked]="!catDlgIsGlobal()"
-                    (change)="catDlgIsGlobal.set(false)" />
+                    [ngModel]="catDlgIsGlobal()"
+                    (ngModelChange)="catDlgIsGlobal.set($event)"
+                    [value]="false" />
                   <span>
                     <b>Only me</b><br />
                     Other teachers do not see it.
                   </span>
                 </label>
-                <label class="catd-radio-option">
+                <label class="catd-radio-option"
+                  [class.is-selected]="catDlgIsGlobal()"
+                  (click)="catDlgIsGlobal.set(true)">
                   <input type="radio"
                     name="catd_who"
-                    [checked]="catDlgIsGlobal()"
-                    (change)="catDlgIsGlobal.set(true)" />
+                    [ngModel]="catDlgIsGlobal()"
+                    (ngModelChange)="catDlgIsGlobal.set($event)"
+                    [value]="true" />
                   <span>
                     <b>All teachers</b><br />
                     Every teacher can see it and put questions in it.

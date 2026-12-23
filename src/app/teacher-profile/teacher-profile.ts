@@ -31,6 +31,7 @@ export class TeacherProfileComponent implements OnInit {
   loading = signal(true);
   saving = signal(false);
   showHeaderMenu = signal(false);
+  showProfileMenu = signal(false);
   private savedSnapshot = '';
 
   // Profile Data

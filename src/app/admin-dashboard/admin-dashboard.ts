@@ -1002,7 +1002,7 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     return Math.max(0, Math.min(100, Math.round(total * 100) / 100));
   }
   reviewProblemsOnly = signal(false);
-  reviewCurrentId = signal<string | null>(null);
+  reviewCurrentId = signal<string | null>(sessionStorage.getItem('admin_review_current_id'));
   reviewSendingBack = signal(false);
   reviewBackReasons = signal<Record<string, boolean>>({});
   readonly reviewBackReasonNames = ['Unclear wording', 'Wrong answer key', 'Spelling', 'Scores', 'Other'];
@@ -1371,7 +1371,9 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     if (list.length === 0) return;
     const idx = this.currentReviewIndex();
     const nextIdx = (idx + delta + list.length) % list.length;
-    this.reviewCurrentId.set(list[nextIdx].id);
+    const nextId = list[nextIdx].id;
+    this.reviewCurrentId.set(nextId);
+    sessionStorage.setItem('admin_review_current_id', nextId);
     this.reviewSendingBack.set(false);
     this.resetAdminStudentTry();
   }
@@ -1480,7 +1482,13 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
           item.id === q.id ? { ...item, status: targetStatus, metadata: updatedMetadata } : item
         )
       );
-      this.reviewCurrentId.set(nextCandidate ? nextCandidate.id : null);
+      const nextId = nextCandidate ? nextCandidate.id : null;
+      this.reviewCurrentId.set(nextId);
+      if (nextId) {
+        sessionStorage.setItem('admin_review_current_id', nextId);
+      } else {
+        sessionStorage.removeItem('admin_review_current_id');
+      }
       this.reviewSendingBack.set(false);
       this.reviewActionBanner.set({
         message: bannerText,
@@ -1523,6 +1531,7 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
         )
       );
       this.reviewCurrentId.set(banner.undoQuestionId);
+      sessionStorage.setItem('admin_review_current_id', banner.undoQuestionId);
       this.reviewActionBanner.set(null);
     } catch (err: any) {
       this.messageService.add({
@@ -2944,12 +2953,19 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
       // Also sync type counts
       this.loadQuestionTypeCounts();
 
-      // Restore focus & scroll to the active question card
+      // Restore focus & continue on the edited question in Review queue
       const lastId = sessionStorage.getItem('last_edited_question_id');
       if (lastId) {
-        const q = questions.find(item => item.id === lastId || item.parent_id === lastId);
+        // Prefer exact match, or latest version in the same family
+        const exact = questions.find(item => item.id === lastId);
+        const familyId = exact ? (exact.parent_id || exact.id) : lastId;
+        const familyVersions = questions
+          .filter(item => item.id === familyId || item.parent_id === familyId)
+          .sort((a, b) => (b.version || 0) - (a.version || 0));
+        const q = familyVersions[0] || exact;
+
         if (q) {
-          const tab = q.status === 'pending_review' ? 'pending' : 
+          const tab = (q.status === 'pending_review' || (q.status as string) === 'assigned') ? 'pending' : 
                       q.status === 'approved' ? 'approved' :
                       q.status === 'rejected' ? 'rejected' :
                       q.status === 'testing' ? 'testing' : 'draft';
@@ -2957,6 +2973,12 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
           // Only auto-switch tab if there is no active selection in the current tab
           if (this.selectedQuestionIds().size === 0) {
             this.activeTab.set(tab);
+          }
+
+          // Restore Step 1 Review queue position directly to this question
+          if (tab === 'pending') {
+            this.reviewCurrentId.set(q.id);
+            sessionStorage.setItem('admin_review_current_id', q.id);
           }
 
           setTimeout(() => {
@@ -5306,6 +5328,289 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     build(null, 0);
     return flat;
   });
+
+  // =====================================================================
+  // CADT MANAGE CATEGORIES DIALOG (SHARED STYLE WITH TEACHER DASHBOARD)
+  // =====================================================================
+  showCategoryPanel = signal(false);
+  catDlgView = signal<'list' | 'form' | 'del'>('list');
+  catDlgMsg = signal<string>('');
+  catDlgBusy = signal(false);
+  catDlgEditId = signal<string | null>(null);
+  catDlgName = signal<string>('');
+  catDlgParentId = signal<string>('');
+  catDlgIsGlobal = signal<boolean>(true);
+  catDlgDesc = signal<string>('');
+  catDlgDeleteTargetId = signal<string>('');
+  catDlgSearch = signal<string>('');
+
+  catDlgFilteredCategories = computed(() => {
+    const all = this.flatCategories();
+    const q = this.catDlgSearch().trim().toLowerCase();
+    if (!q) return all;
+
+    const byId = new Map(all.map(c => [c.id, c]));
+    const matchedIds = new Set<string>();
+
+    for (const cat of all) {
+      const name = (cat.name || '').toLowerCase();
+      if (name.includes(q)) {
+        matchedIds.add(cat.id);
+        let curr: any = cat;
+        const seen = new Set<string>();
+        while (curr?.parent_id && byId.has(curr.parent_id) && !seen.has(curr.parent_id)) {
+          seen.add(curr.parent_id);
+          matchedIds.add(curr.parent_id);
+          curr = byId.get(curr.parent_id);
+        }
+      }
+    }
+
+    for (const cat of all) {
+      let curr: any = cat;
+      const seen = new Set<string>();
+      while (curr?.parent_id && !seen.has(curr.parent_id)) {
+        seen.add(curr.parent_id);
+        if (matchedIds.has(curr.parent_id)) {
+          matchedIds.add(cat.id);
+          break;
+        }
+        curr = byId.get(curr.parent_id);
+      }
+    }
+
+    return all.filter(c => matchedIds.has(c.id));
+  });
+
+  openCategoryManager() {
+    this.catDlgView.set('list');
+    this.catDlgMsg.set('');
+    this.catDlgEditId.set(null);
+    this.catDlgSearch.set('');
+    this.showCategoryPanel.set(true);
+  }
+
+  closeCategoryManager() {
+    if (this.catDlgBusy()) return;
+    this.showCategoryPanel.set(false);
+    this.catDlgView.set('list');
+    this.catDlgMsg.set('');
+    this.catDlgSearch.set('');
+  }
+
+  openAddCategoryForm() {
+    this.catDlgEditId.set(null);
+    this.catDlgName.set('');
+    this.catDlgParentId.set('');
+    this.catDlgIsGlobal.set(true);
+    this.catDlgDesc.set('');
+    this.catDlgMsg.set('');
+    this.catDlgView.set('form');
+  }
+
+  openEditCategoryForm(cat: Category) {
+    this.catDlgEditId.set(cat.id);
+    this.catDlgName.set(cat.name || '');
+    this.catDlgParentId.set(cat.parent_id || '');
+    this.catDlgIsGlobal.set(!!cat.is_global);
+    this.catDlgDesc.set(cat.description || '');
+    this.catDlgMsg.set('');
+    this.catDlgView.set('form');
+  }
+
+  openDeleteCategoryView(cat: Category) {
+    this.catDlgEditId.set(cat.id);
+    this.catDlgDeleteTargetId.set('');
+    this.catDlgMsg.set('');
+    this.catDlgView.set('del');
+  }
+
+  catDlgHeading = computed(() => {
+    const v = this.catDlgView();
+    if (v === 'list') return 'Categories';
+    if (v === 'del') return 'Delete a category';
+    return this.catDlgEditId() ? 'Change a category' : 'Add a category';
+  });
+
+  catDlgTopLevelOptions = computed(() => {
+    const editId = this.catDlgEditId();
+    return this.flatCategories().filter(c => !c.parent_id && c.id !== editId);
+  });
+
+  catDlgCanMove = computed(() => {
+    const editId = this.catDlgEditId();
+    if (!editId) return true;
+    return !this.categories().some(c => c.parent_id === editId);
+  });
+
+  catDlgHasDuplicateName = computed(() => {
+    const name = this.catDlgName().trim().toLowerCase();
+    if (!name) return false;
+    const parent = this.catDlgParentId() || null;
+    const editId = this.catDlgEditId();
+    return this.flatCategories().some(
+      c => c.id !== editId && (c.parent_id || null) === parent && (c.name || '').trim().toLowerCase() === name
+    );
+  });
+
+  catDlgCanSave = computed(() =>
+    !this.catDlgBusy() && this.catDlgName().trim().length > 0 && !this.catDlgHasDuplicateName()
+  );
+
+  catDlgFormHelp = computed(() => {
+    if (!this.catDlgName().trim()) return 'Write a name first.';
+    if (this.catDlgHasDuplicateName()) return 'Use another name.';
+    return '';
+  });
+
+  catDlgDeletingCategory = computed<Category | null>(() => {
+    const id = this.catDlgEditId();
+    if (this.catDlgView() !== 'del' || !id) return null;
+    return this.flatCategories().find(c => c.id === id) || null;
+  });
+
+  catDlgDeletingChildCount = computed(() => {
+    const d = this.catDlgDeletingCategory();
+    if (!d) return 0;
+    return this.categories().filter(c => c.parent_id === d.id).length;
+  });
+
+  catDlgDeletingQuestionCount = computed(() => {
+    const d = this.catDlgDeletingCategory();
+    if (!d) return 0;
+    return this.getSubjectTotalCount(d.id);
+  });
+
+  catDlgMoveDestinations = computed(() => {
+    const d = this.catDlgDeletingCategory();
+    if (!d) return [];
+    const byId = new Map(this.categories().map(c => [c.id, c]));
+    return this.flatCategories()
+      .filter(c => c.id !== d.id)
+      .map(c => {
+        const parent = c.parent_id ? byId.get(c.parent_id) : null;
+        const label = parent ? `${parent.name} > ${c.name}` : c.name;
+        return { id: c.id, label };
+      });
+  });
+
+  catDlgCanConfirmDelete = computed(() => {
+    const d = this.catDlgDeletingCategory();
+    if (!d || this.catDlgBusy()) return false;
+    if (this.catDlgDeletingChildCount() > 0) return false;
+    if (this.catDlgDeletingQuestionCount() > 0 && !this.catDlgDeleteTargetId()) return false;
+    return true;
+  });
+
+  catDlgDeleteText = computed(() => {
+    const d = this.catDlgDeletingCategory();
+    if (!d) return '';
+    const name = d.name;
+    const kids = this.catDlgDeletingChildCount();
+    if (kids > 0) {
+      return `“${name}” has ${kids} ${kids === 1 ? 'category' : 'categories'} inside. Move or delete ${kids === 1 ? 'it' : 'them'} first.`;
+    }
+    const qCount = this.catDlgDeletingQuestionCount();
+    if (qCount > 0) {
+      return `“${name}” has ${qCount} ${qCount === 1 ? 'question' : 'questions'}. The questions will not be deleted. Choose where to move ${qCount === 1 ? 'it' : 'them'}.`;
+    }
+    return `“${name}” is empty. Do you want to delete it?`;
+  });
+
+  catDlgDeleteHelp = computed(() => {
+    const d = this.catDlgDeletingCategory();
+    if (!d || this.catDlgDeletingChildCount() > 0) return '';
+    if (this.catDlgDeletingQuestionCount() > 0 && !this.catDlgDeleteTargetId()) {
+      return 'Choose a category first.';
+    }
+    return 'You cannot undo this.';
+  });
+
+  async saveCategoryDialogForm() {
+    if (!this.catDlgCanSave()) return;
+    const user = this.supabaseService.currentUser();
+    if (!user) return;
+
+    this.catDlgBusy.set(true);
+    const name = this.catDlgName().trim();
+    const parentId = this.catDlgParentId() || null;
+    const isGlobal = this.catDlgIsGlobal();
+    const description = this.catDlgDesc().trim();
+    const editId = this.catDlgEditId();
+
+    try {
+      if (editId) {
+        const { data: updatedRows, error } = await this.supabaseService.db
+          .from('question_categories')
+          .update({
+            name,
+            parent_id: parentId,
+            is_global: isGlobal,
+            description,
+          })
+          .eq('id', editId)
+          .select('id, is_global');
+        if (error) throw error;
+        if (!updatedRows || updatedRows.length === 0) {
+          throw new Error('Could not update this category.');
+        }
+        await this.loadCategories();
+        this.catDlgView.set('list');
+        this.catDlgEditId.set(null);
+        this.catDlgMsg.set(`“${name}” saved.`);
+      } else {
+        const { error } = await this.supabaseService.db
+          .from('question_categories')
+          .insert({
+            name,
+            parent_id: parentId,
+            is_global: isGlobal,
+            description,
+            created_by: user.id,
+          });
+        if (error) throw error;
+        await this.loadCategories();
+        this.catDlgView.set('list');
+        this.catDlgMsg.set(`“${name}” added.`);
+      }
+    } catch (err: any) {
+      this.messageService.add({ severity: 'error', summary: 'Error', detail: err?.message || 'Could not save category.' });
+    } finally {
+      this.catDlgBusy.set(false);
+    }
+  }
+
+  async confirmDeleteCategoryDialog() {
+    const d = this.catDlgDeletingCategory();
+    if (!d || !this.catDlgCanConfirmDelete()) return;
+
+    this.catDlgBusy.set(true);
+    try {
+      const targetId = this.catDlgDeleteTargetId() || null;
+      if (this.catDlgDeletingQuestionCount() > 0) {
+        const { error: moveErr } = await this.supabaseService.db
+          .from('questions')
+          .update({ category_id: targetId })
+          .eq('category_id', d.id);
+        if (moveErr) throw moveErr;
+      }
+
+      const { error: delErr } = await this.supabaseService.db
+        .from('question_categories')
+        .delete()
+        .eq('id', d.id);
+      if (delErr) throw delErr;
+
+      await Promise.all([this.loadCategories(), this.loadAllQuestionsData()]);
+      this.catDlgView.set('list');
+      this.catDlgEditId.set(null);
+      this.catDlgMsg.set(`“${d.name}” deleted.`);
+    } catch (err: any) {
+      this.messageService.add({ severity: 'error', summary: 'Error', detail: err?.message || 'Could not delete category.' });
+    } finally {
+      this.catDlgBusy.set(false);
+    }
+  }
 
   async exportReadyQuestions() {
     this.loading.set(true);

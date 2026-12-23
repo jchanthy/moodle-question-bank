@@ -692,9 +692,11 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
   selectedQuestion = signal<Question | null>(null);
   @ViewChild('notificationContainer') notificationContainer?: ElementRef;
   @ViewChild('headerMenuContainer') headerMenuContainer?: ElementRef;
+  @ViewChild('profileMenuContainer') profileMenuContainer?: ElementRef;
   
   showNotifications = signal(false);
   showHeaderMenu = signal(false);
+  showProfileMenu = signal(false);
   showAllNotifications = signal(false);
   allNotificationsFilter = signal<'all' | 'unread'>('all');
   dropdownFilter = signal<'all' | 'unread'>('unread');
@@ -731,6 +733,12 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
       const clickedInsideMenu = this.headerMenuContainer.nativeElement.contains(event.target);
       if (!clickedInsideMenu) {
         this.showHeaderMenu.set(false);
+      }
+    }
+    if (this.profileMenuContainer) {
+      const clickedInsideProfile = this.profileMenuContainer.nativeElement.contains(event.target);
+      if (!clickedInsideProfile) {
+        this.showProfileMenu.set(false);
       }
     }
     if (this.openActionMenuQuestionId()) {
@@ -5620,11 +5628,53 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
   catDlgIsGlobal = signal<boolean>(false);
   catDlgDesc = signal<string>('');
   catDlgDeleteTargetId = signal<string>('');
+  catDlgSearch = signal<string>('');
+
+  catDlgFilteredCategories = computed(() => {
+    const all = this.roleScopedFlatCategories();
+    const q = this.catDlgSearch().trim().toLowerCase();
+    if (!q) return all;
+
+    const byId = new Map(all.map(c => [c.id, c]));
+    const matchedIds = new Set<string>();
+
+    for (const cat of all) {
+      const name = this.formatCategoryName(cat.name).toLowerCase();
+      if (name.includes(q)) {
+        matchedIds.add(cat.id);
+        // Include ancestors so hierarchy stays clear
+        let curr: any = cat;
+        const seen = new Set<string>();
+        while (curr?.parent_id && byId.has(curr.parent_id) && !seen.has(curr.parent_id)) {
+          seen.add(curr.parent_id);
+          matchedIds.add(curr.parent_id);
+          curr = byId.get(curr.parent_id);
+        }
+      }
+    }
+
+    // Also include direct/nested children of matched parents
+    for (const cat of all) {
+      let curr: any = cat;
+      const seen = new Set<string>();
+      while (curr?.parent_id && !seen.has(curr.parent_id)) {
+        seen.add(curr.parent_id);
+        if (matchedIds.has(curr.parent_id)) {
+          matchedIds.add(cat.id);
+          break;
+        }
+        curr = byId.get(curr.parent_id);
+      }
+    }
+
+    return all.filter(c => matchedIds.has(c.id));
+  });
 
   openCategoryManager() {
     this.catDlgView.set('list');
     this.catDlgMsg.set('');
     this.catDlgEditId.set(null);
+    this.catDlgSearch.set('');
     this.showCategoryPanel.set(true);
   }
 
@@ -5633,6 +5683,7 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
     this.showCategoryPanel.set(false);
     this.catDlgView.set('list');
     this.catDlgMsg.set('');
+    this.catDlgSearch.set('');
   }
 
   openAddCategoryForm() {
@@ -5779,7 +5830,7 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
 
     try {
       if (editId) {
-        const { error } = await this.supabaseService.db
+        const { data: updatedRows, error } = await this.supabaseService.db
           .from('question_categories')
           .update({
             name,
@@ -5787,8 +5838,12 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
             is_global: isGlobal,
             description,
           })
-          .eq('id', editId);
+          .eq('id', editId)
+          .select('id, is_global');
         if (error) throw error;
+        if (!updatedRows || updatedRows.length === 0) {
+          throw new Error('Could not update this category. You may not have permission to change it.');
+        }
         await this.loadCategories();
         this.catDlgView.set('list');
         this.catDlgEditId.set(null);

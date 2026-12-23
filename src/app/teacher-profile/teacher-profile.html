@@ -25,26 +25,61 @@
           </span>
         </a>
 
+        <!-- 9-Dots Items Button & Dropdown -->
         <div class="relative">
           <button type="button"
-            (click)="showHeaderMenu.set(!showHeaderMenu())"
-            class="rr-header-btn rr-icon-btn rr-avatar-btn"
+            (click)="showHeaderMenu.set(!showHeaderMenu()); showProfileMenu.set(false)"
+            class="rr-header-btn rr-apps-btn"
             [class.is-blue]="showHeaderMenu()"
             [attr.aria-expanded]="showHeaderMenu()"
+            aria-label="Tools and items"
+            title="Tools and items">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+              <rect x="2" y="2" width="3.5" height="3.5"></rect>
+              <rect x="8.25" y="2" width="3.5" height="3.5"></rect>
+              <rect x="14.5" y="2" width="3.5" height="3.5"></rect>
+              <rect x="2" y="8.25" width="3.5" height="3.5"></rect>
+              <rect x="8.25" y="8.25" width="3.5" height="3.5"></rect>
+              <rect x="14.5" y="8.25" width="3.5" height="3.5"></rect>
+              <rect x="2" y="14.5" width="3.5" height="3.5"></rect>
+              <rect x="8.25" y="14.5" width="3.5" height="3.5"></rect>
+              <rect x="14.5" y="14.5" width="3.5" height="3.5"></rect>
+            </svg>
+          </button>
+
+          <div *ngIf="showHeaderMenu()" class="rr-menu-panel" role="menu">
+            <div class="rr-menu-section">
+              <a [routerLink]="isAdminUser ? '/admin' : '/teacher'" (click)="showHeaderMenu.set(false)" class="rr-menu-item no-underline">
+                {{ isAdminUser ? 'Question Bank' : 'My Questions' }}
+              </a>
+              <a routerLink="/teacher/guide" target="_blank" (click)="showHeaderMenu.set(false)" class="rr-menu-item no-underline">
+                Question Type Guide ↗
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Profile Icon Button & Dropdown -->
+        <div class="relative">
+          <button type="button"
+            (click)="showProfileMenu.set(!showProfileMenu()); showHeaderMenu.set(false)"
+            class="rr-header-btn rr-icon-btn rr-avatar-btn"
+            [class.is-blue]="showProfileMenu()"
+            [attr.aria-expanded]="showProfileMenu()"
             [attr.title]="profile.full_name || supabase.currentUserName"
             aria-label="Profile menu">
             <span class="rr-profile-avatar rr-profile-avatar--full" aria-hidden="true">
               <img *ngIf="profile.avatar_url"
                 [src]="profile.avatar_url"
-                [style.object-position]="(profile.avatar_pos_x ?? 50) + '% ' + (profile.avatar_pos_y ?? 50) + '%'"
-                [style.transform]="'scale(' + (profile.avatar_scale || 1) + ')'"
+                [style.object-position]="profile.avatar_pos_x + '% ' + profile.avatar_pos_y + '%'"
+                [style.transform]="'scale(' + profile.avatar_scale + ')'"
                 alt=""
                 class="w-full h-full object-cover block" />
               <span *ngIf="!profile.avatar_url">{{ profileInitial }}</span>
             </span>
           </button>
 
-          <div *ngIf="showHeaderMenu()" class="rr-menu-panel" role="menu">
+          <div *ngIf="showProfileMenu()" class="rr-menu-panel" role="menu">
             <div class="rr-menu-user">
               <div class="font-bold text-[#12284c]">{{ profile.full_name || supabase.currentUserName }}</div>
               <div class="text-xs text-[#4d4d4d] mt-0.5">
@@ -53,11 +88,8 @@
               <div class="text-xs text-[#666666]">{{ supabase.currentUser()?.email }}</div>
             </div>
             <div class="rr-menu-section">
-              <a routerLink="/teacher/profile" (click)="showHeaderMenu.set(false)" class="rr-menu-item is-active no-underline">
+              <a routerLink="/teacher/profile" (click)="showProfileMenu.set(false)" class="rr-menu-item is-active no-underline">
                 My profile
-              </a>
-              <a [routerLink]="isAdminUser ? '/admin' : '/teacher'" (click)="showHeaderMenu.set(false)" class="rr-menu-item no-underline">
-                {{ isAdminUser ? 'Question Bank' : 'My Questions' }}
               </a>
             </div>
             <div class="rr-menu-section">
