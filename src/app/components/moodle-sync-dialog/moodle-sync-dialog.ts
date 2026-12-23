@@ -587,11 +587,11 @@ export class MoodleSyncDialogComponent implements OnChanges {
     try {
       const { data } = await this.supabase.db
         .from('questions')
-        .select('id_number, metadata')
+        .select('metadata')
         .is('deleted_at', null);
       for (const row of data || []) {
         const meta = (row as any)?.metadata || {};
-        const candidates = [row.id_number, meta.moodle_question_id, meta.moodle_id_number];
+        const candidates = [meta.moodle_question_id, meta.moodle_id_number];
         for (const c of candidates) {
           if (c && String(c).trim()) {
             this.existingMoodleIds.add(String(c).trim());
@@ -846,7 +846,6 @@ export class MoodleSyncDialogComponent implements OnChanges {
             status: 'draft',
             category_id: this.targetLocalCategoryId(),
             created_by: user.id,
-            id_number: item.moodleId || null,
             metadata: {
               ...(pq.metadata || {}),
               author_id: user.id,

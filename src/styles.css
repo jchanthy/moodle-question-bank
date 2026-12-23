@@ -1708,3 +1708,280 @@ textarea[formControlName="question_text"],
   font-size: 16px;
   line-height: 1.4;
 }
+
+/* =====================================================================
+   CADT IDG — Mobile Responsive Polish (<= 760px and <= 560px)
+   Covers Admin, Teacher, Question Form, Import, Profile & Dialogs
+   ===================================================================== */
+@media (max-width: 760px) {
+  /* Header: Logo + right controls on row 1, nav cleanly on row 2 */
+  .rr-header-inner {
+    padding: 0 16px;
+    gap: 0 12px;
+    min-height: 64px;
+  }
+
+  .rr-logo {
+    height: clamp(30px, 6.5vw, 38px);
+    margin: 10px 0;
+  }
+
+  .rr-nav {
+    order: 3;
+    flex: 1 0 100%;
+    gap: 0 24px;
+    border-top: 1px solid #e6e6e6;
+  }
+
+  .rr-user-bar {
+    margin-left: auto;
+    gap: 6px;
+  }
+
+  .rr-main,
+  .qf-container {
+    padding: 16px 16px 36px;
+  }
+
+  /* 3-Step Chevrons -> Clean stacked mobile stepper (no awkward side notches) */
+  .rr-steps,
+  .qf-steps {
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .rr-step,
+  .qf-step {
+    flex: none;
+    width: 100%;
+    min-height: 60px;
+  }
+
+  .rr-step--first,
+  .rr-step--next,
+  .qf-step--first,
+  .qf-step--next {
+    clip-path: none;
+    padding: 10px 16px;
+  }
+
+  .rr-step.is-active,
+  .qf-step.is-active {
+    border-left: 4px solid #12284c;
+  }
+
+  .rr-step-name,
+  .qf-step-name {
+    font-size: 18px;
+  }
+
+  /* Side links wrap cleanly with tighter gap */
+  .rr-sides {
+    gap: 0 18px;
+    margin-bottom: 14px;
+  }
+
+  /* Filter toolbars & selects full-width friendly */
+  .rr-toolbar {
+    gap: 8px;
+  }
+
+  .rr-select {
+    max-width: none;
+    flex: 1 1 100%;
+  }
+
+  .rr-pager {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .rr-pager > button {
+    flex: 1 1 0;
+  }
+
+  /* Tables: scroll horizontally without breaking page width */
+  .rr-table {
+    display: block;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .rr-table th,
+  .rr-table td {
+    padding: 11px 12px;
+    font-size: 15px;
+  }
+
+  /* Cards & Aside */
+  .rr-question-card,
+  .rr-aside,
+  .qf-main,
+  .qf-sidebar,
+  .prof-card,
+  .prof-sidebar {
+    flex: 1 1 100%;
+    max-width: none;
+    padding: 18px 16px;
+  }
+
+  .rr-question-title,
+  .qf-preview-question {
+    font-size: 22px;
+    margin-bottom: 18px;
+  }
+
+  .rr-choice-text {
+    font-size: 16px;
+  }
+
+  .rr-decision-btn,
+  .qf-action-btn {
+    min-height: 52px;
+    font-size: 16px;
+  }
+
+  /* Pagination */
+  .rr-pagination {
+    padding: 14px 16px;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .rr-pagination-info {
+    justify-content: space-between;
+  }
+
+  .rr-pagination-controls {
+    justify-content: center;
+  }
+}
+
+@media (max-width: 560px) {
+  .rr-page-title,
+  .qf-title {
+    font-size: 24px;
+  }
+
+  .rr-list-heading,
+  .qf-section-title,
+  .prof-card-title {
+    font-size: 20px;
+  }
+
+  /* Compact header buttons on narrow phones */
+  .rr-header-btn {
+    min-height: 44px;
+    padding: 0 10px;
+    gap: 6px;
+    font-size: 14px;
+  }
+
+  .rr-profile-btn > span:nth-child(2) {
+    max-width: 96px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Prevent dropdowns (Notifications & Profile Menu) from overflowing 360px screens */
+  .rr-menu-panel,
+  .rr-user-bar .w-96 {
+    width: min(320px, calc(100vw - 24px)) !important;
+    max-width: calc(100vw - 24px);
+  }
+
+  /* Full-width action buttons in title rows */
+  .rr-title-row,
+  .qf-header-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .rr-title-actions {
+    width: 100%;
+  }
+
+  .rr-title-actions > * {
+    flex: 1 1 auto;
+    text-align: center;
+  }
+
+  /* View toggle (With answers / Student view, Write / Student view) */
+  .rr-view-toggle,
+  .qf-mode-toggle {
+    width: 100%;
+  }
+
+  .rr-view-toggle button,
+  .qf-mode-toggle button {
+    flex: 1 1 0;
+    padding: 0 10px;
+    font-size: 14px;
+  }
+
+  /* Question Form Step 2 Answer Cards on phones */
+  .qf-answer-card {
+    padding: 12px;
+  }
+
+  .qf-answer-top {
+    flex-wrap: wrap;
+    gap: 8px 10px;
+  }
+
+  .qf-answer-score {
+    width: 100%;
+    text-align: left;
+    padding-left: 30px;
+    font-size: 14px;
+  }
+
+  .qf-answer-links,
+  .qf-answer-extra {
+    padding-left: 0;
+  }
+
+  .qf-step-footer {
+    flex-wrap: wrap;
+  }
+
+  .qf-step-footer button {
+    flex: 1 1 120px;
+  }
+
+  /* Import Dropzone */
+  .imp-dropzone {
+    min-height: 160px;
+    padding: 20px 16px;
+  }
+
+  /* Profile subject tiles full width */
+  .prof-subject-tile {
+    flex: 1 1 100%;
+  }
+
+  /* Manage Categories dialog footer & indentation */
+  .catd-header {
+    padding: 12px 12px 12px 16px;
+  }
+
+  .catd-body,
+  .catd-footer {
+    padding: 16px;
+  }
+
+  .catd-footer button {
+    flex: 1 1 auto;
+  }
+
+  /* Student view bar */
+  .rr-student-bar button {
+    flex: 1 1 auto;
+  }
+
+  .rr-student-result {
+    width: 100%;
+  }
+}
