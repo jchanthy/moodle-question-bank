@@ -1042,6 +1042,9 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
   }
 
   isTeacherMultiAnswer(q: Question): boolean {
+    if (q.qtype === 'truefalse') return false;
+    const singleVal = (q as any).single ?? (q.metadata as any)?.['single'];
+    if (q.qtype === 'multichoice' && singleVal === false) return true;
     return (q.answers || []).filter((a: any) => Number(a?.fraction || 0) > 0).length > 1;
   }
 

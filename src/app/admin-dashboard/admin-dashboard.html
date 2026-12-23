@@ -350,13 +350,16 @@
               (click)="reviewStudentView() && toggleAdminStudentChoice(cur, idx)">
               <span aria-hidden="true"
                 class="rr-choice-box"
+                [class.is-radio]="!isAdminMultiAnswer(cur)"
                 [class.is-correct]="(!reviewStudentView() && (ans.fraction > 0)) || (reviewStudentView() && adminStudentChecked() && adminStudentPicked().has(idx) && ans.fraction > 0)"
                 [class.is-picked]="reviewStudentView() && !adminStudentChecked() && adminStudentPicked().has(idx)"
                 [class.is-wrong]="reviewStudentView() && adminStudentChecked() && adminStudentPicked().has(idx) && !(ans.fraction > 0)">
-                <svg *ngIf="(!reviewStudentView() && (ans.fraction > 0)) || (reviewStudentView() && adminStudentPicked().has(idx))"
+                <svg *ngIf="isAdminMultiAnswer(cur) && ((!reviewStudentView() && (ans.fraction > 0)) || (reviewStudentView() && adminStudentPicked().has(idx)))"
                   width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="#12284c" stroke-width="3">
                   <path d="M3 10L8 15L17 5"></path>
                 </svg>
+                <span *ngIf="!isAdminMultiAnswer(cur) && ((!reviewStudentView() && (ans.fraction > 0)) || (reviewStudentView() && adminStudentPicked().has(idx)))"
+                  class="rr-radio-dot"></span>
               </span>
 
               <span lang="km"
@@ -644,8 +647,8 @@
     <section *ngIf="!loading() && activeTab() === 'testing'" aria-label="Test pool">
       <div id="rr-table-top" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px">
         <h2 class="rr-list-heading" style="margin: 0">Test pool</h2>
-        <button type="button" (click)="openCreateRoomModal()" class="rr-btn-outline" style="min-height: 44px">
-          Create test room
+        <button type="button" (click)="openCreateRoomModal()" class="rr-btn-primary" style="min-height: 44px">
+          Make a test room
         </button>
       </div>
       <table *ngIf="testPoolQuestions().length > 0" class="rr-table">
@@ -669,6 +672,44 @@
       <p class="rr-table-note">
         {{ testPoolQuestions().length }} {{ testPoolQuestions().length === 1 ? 'question is' : 'questions are' }} in the test pool. Each one needs 20 answers before its difficulty can be measured.
       </p>
+
+      <!-- Existing Test Rooms -->
+      <div *ngIf="testRooms().length > 0" style="margin-top: 32px">
+        <h3 class="rr-list-heading" style="font-size: 20px; margin-bottom: 12px">Test rooms</h3>
+        <table class="rr-table">
+          <thead>
+            <tr>
+              <th scope="col">Room</th>
+              <th scope="col">Code</th>
+              <th scope="col">Subject</th>
+              <th scope="col">Questions</th>
+              <th scope="col">Attempts</th>
+              <th scope="col">Status</th>
+              <th scope="col">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let room of testRooms()">
+              <th scope="row" lang="km" style="font-weight: 700">{{ room.title }}</th>
+              <td style="font-weight: 700; letter-spacing: 0.06em">{{ room.room_code }}</td>
+              <td>{{ room.subject_name }}</td>
+              <td>{{ getRoomServedCount(room) }}</td>
+              <td>{{ room.attempts }}</td>
+              <td>{{ room.is_active ? 'Open' : 'Closed' }}</td>
+              <td>
+                <div style="display: flex; flex-wrap: wrap; gap: 12px">
+                  <button type="button" (click)="openCreatedRoomView(room)" class="trd-link-btn">Share</button>
+                  <button type="button" (click)="openRoomResultsModal(room)" class="trd-link-btn">Results</button>
+                  <button type="button" (click)="openManageRoomQuestionsModal(room)" class="trd-link-btn">Questions</button>
+                  <button type="button" (click)="toggleRoomActive(room)" class="trd-link-btn">
+                    {{ room.is_active ? 'Close' : 'Reopen' }}
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </section>
 
     <!-- =============================================================== -->
@@ -2118,104 +2159,233 @@
 </div>
 
 <!-- ============================================================= -->
-<!-- MODAL 1: CREATE PRE-TEST ROOM (SLIDO STYLE) -->
+<!-- MODAL 1: MAKE A TEST ROOM (CADT DESIGN SYSTEM)                -->
 <!-- ============================================================= -->
-<p-dialog [(visible)]="showCreateRoomModal" [modal]="true" [style]="{ width: '92vw', maxWidth: '560px' }"
-  header="Create Live Pre-Test Room (Slido Style)" [closable]="true" (onHide)="closeCreateRoomModal()">
-  <div class="space-y-4 pt-2">
-    <div class="p-3 bg-indigo-50/70 border border-indigo-100 text-xs text-indigo-800 flex items-start gap-2.5">
-      <span class="text-base leading-none">🎯</span>
-      <div>
-        <strong>One Code, Instant Access:</strong> Generates a unique <strong>#RoomCode</strong>, <strong>QR Code</strong>, and <strong>Direct Link</strong>. Students or teachers join immediately with just the code or URL—no login or extra security code needed.
-      </div>
+<div *ngIf="showCreateRoomModal()"
+  class="trd-wrap"
+  (click)="closeCreateRoomModal()"
+  (keydown.escape)="closeCreateRoomModal()"
+  tabindex="-1">
+  <div class="trd-dlg"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="trd-room-heading"
+    (click)="$event.stopPropagation()">
+
+    <!-- Fixed Dialog Header -->
+    <div class="trd-header">
+      <h2 id="trd-room-heading" class="trd-title">
+        {{ createdRoomResult() ? 'Your test room is open' : 'Make a test room' }}
+      </h2>
+      <button type="button" (click)="closeCreateRoomModal()" aria-label="Close" class="trd-close">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#12284c" stroke-width="2.5" aria-hidden="true">
+          <path d="M2 2L18 18M18 2L2 18"></path>
+        </svg>
+      </button>
     </div>
 
-    <div>
-      <label class="block text-xs font-black uppercase tracking-wider text-gray-700 mb-1">
-        Room / Session Title <span class="text-rose-500">*</span>
-      </label>
-      <input type="text" [ngModel]="newRoomTitle()" (ngModelChange)="newRoomTitle.set($event)"
-        placeholder="e.g. Midterm Calibration Test - Cohort A"
-        class="w-full px-3.5 py-2.5 border border-gray-200 rounded-none text-sm text-gray-900 font-bold focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none">
-    </div>
-
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-      <div>
-        <label class="block text-xs font-black uppercase tracking-wider text-gray-700 mb-1">
-          Subject (Category) <span class="text-rose-500">*</span>
-        </label>
-        <select [ngModel]="newRoomSubjectId()" (ngModelChange)="newRoomSubjectId.set($event)"
-          class="w-full px-3.5 py-2.5 border border-gray-200 rounded-none text-sm text-gray-900 font-bold focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none bg-white">
-          <option *ngFor="let cat of categories()" [value]="cat.id">
-            {{ cat.name }} ({{ getSubjectTestingCount(cat.id) }} in pool / {{ getSubjectTotalCount(cat.id) }} total)
-          </option>
-        </select>
-        <p *ngIf="newRoomSubjectId() && getSubjectTestingCount(newRoomSubjectId()) === 0" class="text-[11px] text-amber-600 font-semibold mt-1">
-          ⚠️ 0 questions in testing pool for this subject. You can add or create questions right after creating the room!
+    <!-- STAGE 1: CREATE FORM -->
+    <ng-container *ngIf="!createdRoomResult()">
+      <div class="trd-body">
+        <p class="trd-intro">
+          Try new questions with a small group before students get them in a real exam. People join with a code or a link. They do not need to log in.
         </p>
-      </div>
 
-      <div>
-        <label class="block text-xs font-black uppercase tracking-wider text-gray-700 mb-1">
-          Target Audience
+        <!-- Subject selector -->
+        <div>
+          <label class="trd-label trd-label--lg" for="trd-subject">
+            Which questions do you want to test?
+          </label>
+          <div style="margin-top: 8px">
+            <p-select
+              inputId="trd-subject"
+              [options]="testRoomSubjectOptions()"
+              optionLabel="label"
+              optionValue="id"
+              [ngModel]="newRoomSubjectId()"
+              (ngModelChange)="newRoomSubjectId.set($event || '')"
+              [filter]="true"
+              filterBy="label,path,name"
+              filterPlaceholder="Search subject..."
+              placeholder="Choose a subject"
+              appendTo="body"
+              styleClass="rr-cat-select rr-cat-select--full"
+              panelStyleClass="rr-cat-panel">
+            </p-select>
+          </div>
+          <div *ngIf="isTestRoomSubjectEmpty()" role="status" class="trd-fix-box">
+            <b class="trd-fix-badge">Fix</b>
+            <span class="trd-fix-text">
+              This subject has no questions in the test pool. You can make the room now, but people cannot start the test until you add questions.
+            </span>
+          </div>
+        </div>
+
+        <!-- Room name -->
+        <label class="trd-label trd-label--lg">
+          Room name
+          <input type="text"
+            class="trd-field trd-field--name"
+            lang="km"
+            placeholder="Example: Midterm trial, group A"
+            [ngModel]="newRoomTitle()"
+            (ngModelChange)="newRoomTitle.set($event)">
         </label>
-        <select [ngModel]="newRoomAudience()" (ngModelChange)="newRoomAudience.set($event)"
-          class="w-full px-3.5 py-2.5 border border-gray-200 rounded-none text-sm font-bold focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none bg-white">
-          <option value="any">Any (Student or Teacher)</option>
-          <option value="student">Students Only</option>
-          <option value="teacher">Teachers / Peer Reviewers</option>
-        </select>
-      </div>
-    </div>
 
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-      <div>
-        <label class="block text-xs font-black uppercase tracking-wider text-gray-700 mb-1">
-          Question Limit
-        </label>
-        <input type="number" [ngModel]="newRoomQuestionLimit()" (ngModelChange)="newRoomQuestionLimit.set($event)"
-          placeholder="All in pool" min="1" max="200"
-          class="w-full px-3.5 py-2.5 border border-gray-200 rounded-none text-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none">
+        <!-- Who can join? -->
+        <fieldset class="trd-fieldset">
+          <legend class="trd-legend">Who can join?</legend>
+          <div class="trd-radios">
+            <label class="trd-radio-item">
+              <input type="radio" name="trd_audience" [checked]="newRoomAudience() === 'any'" (change)="newRoomAudience.set('any')">
+              <span>Students and teachers</span>
+            </label>
+            <label class="trd-radio-item">
+              <input type="radio" name="trd_audience" [checked]="newRoomAudience() === 'student'" (change)="newRoomAudience.set('student')">
+              <span>Only students</span>
+            </label>
+            <label class="trd-radio-item">
+              <input type="radio" name="trd_audience" [checked]="newRoomAudience() === 'teacher'" (change)="newRoomAudience.set('teacher')">
+              <span>Only teachers</span>
+            </label>
+          </div>
+        </fieldset>
+
+        <!-- Test settings -->
+        <div class="trd-settings">
+          <h3 class="trd-section-title">Test settings</h3>
+          <p class="trd-section-sub">You can leave these as they are.</p>
+
+          <div class="trd-settings-grid">
+            <label class="trd-label trd-setting-col">
+              Number of questions
+              <input type="text"
+                inputmode="numeric"
+                class="trd-field"
+                placeholder="All"
+                [ngModel]="newRoomQuestionLimitText()"
+                (ngModelChange)="newRoomQuestionLimitText.set($event)">
+              <span class="trd-hint">Empty means all questions.</span>
+            </label>
+
+            <label class="trd-label trd-setting-col">
+              Time in minutes
+              <input type="text"
+                inputmode="numeric"
+                class="trd-field"
+                placeholder="No limit"
+                [ngModel]="newRoomTimeLimitText()"
+                (ngModelChange)="newRoomTimeLimitText.set($event)">
+              <span class="trd-hint">Empty means no time limit.</span>
+            </label>
+
+            <label class="trd-label trd-setting-col">
+              Room closes after
+              <select class="trd-field"
+                [ngModel]="newRoomExpiresInDays()"
+                (ngModelChange)="newRoomExpiresInDays.set(+$event)">
+                <option [ngValue]="1">1 day</option>
+                <option [ngValue]="3">3 days</option>
+                <option [ngValue]="7">7 days</option>
+                <option [ngValue]="14">14 days</option>
+                <option [ngValue]="30">30 days</option>
+              </select>
+              <span class="trd-hint">After that, nobody can join.</span>
+            </label>
+          </div>
+
+          <div *ngIf="isTestRoomTooMany()" role="status" class="trd-fix-box">
+            <b class="trd-fix-badge">Fix</b>
+            <span class="trd-fix-text">{{ testRoomTooManyText() }}</span>
+          </div>
+
+          <div *ngIf="isTestRoomBadNumber()" role="status" class="trd-fix-box">
+            <b class="trd-fix-badge">Fix</b>
+            <span class="trd-fix-text">Use a whole number, 1 or more.</span>
+          </div>
+        </div>
       </div>
 
-      <div>
-        <label class="block text-xs font-black uppercase tracking-wider text-gray-700 mb-1">
-          Timer (Minutes)
-        </label>
-        <input type="number" [ngModel]="newRoomTimeLimitMinutes()" (ngModelChange)="newRoomTimeLimitMinutes.set($event)"
-          placeholder="No limit" min="1" max="180"
-          class="w-full px-3.5 py-2.5 border border-gray-200 rounded-none text-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none">
+      <!-- Fixed Dialog Footer (Form) -->
+      <div class="trd-footer">
+        <p role="status" class="trd-status">{{ testRoomHelpText() }}</p>
+        <button type="button" (click)="closeCreateRoomModal()" class="trd-btn-outline">
+          Cancel
+        </button>
+        <button type="button"
+          (click)="handleCreateRoom()"
+          [disabled]="!canMakeTestRoom()"
+          class="trd-btn-go"
+          [class.is-ready]="canMakeTestRoom()">
+          {{ creatingRoom() ? 'Making room...' : 'Make the room' }}
+        </button>
+      </div>
+    </ng-container>
+
+    <!-- STAGE 2: ROOM READY / SHARE VIEW -->
+    <ng-container *ngIf="createdRoomResult() as room">
+      <div class="trd-body">
+        <div>
+          <h3 lang="km" class="trd-room-name">{{ room.title }}</h3>
+          <p class="trd-room-summary">{{ createdRoomSummary() }}</p>
+
+          <div *ngIf="getRoomPoolCount(room) === 0" role="status" class="trd-fix-box">
+            <b class="trd-fix-badge">Fix</b>
+            <span class="trd-fix-text">
+              This room has no questions yet. Add questions to the test pool before people join.
+              <button type="button"
+                (click)="closeCreateRoomModal(); openManageRoomQuestionsModal(room)"
+                class="trd-link-btn"
+                style="margin-left: 8px">
+                Add questions
+              </button>
+            </span>
+          </div>
+        </div>
+
+        <!-- QR + Code + Link Card -->
+        <div class="trd-share-card">
+          <img [src]="getRoomQrUrl(room.room_code)"
+            [alt]="'QR code for room ' + room.room_code"
+            class="trd-qr">
+
+          <div class="trd-share-info">
+            <p class="trd-share-label">Room code</p>
+            <p class="trd-share-code">{{ room.room_code }}</p>
+
+            <p class="trd-share-label">Link</p>
+            <p class="trd-share-url"><b>{{ getRoomUrl(room.room_code) }}</b></p>
+
+            <button type="button" (click)="copyCreatedRoomLink()" class="trd-btn-copy">
+              {{ roomLinkCopyLabel() || 'Copy the link' }}
+            </button>
+          </div>
+        </div>
+
+        <!-- How people join -->
+        <div>
+          <h3 class="trd-section-title" style="margin-bottom: 8px">How people join</h3>
+          <ol class="trd-steps">
+            <li>Scan the QR code, or open the link.</li>
+            <li>If the page asks for a code, type {{ room.room_code }}.</li>
+            <li>Start the test. No log in is needed.</li>
+          </ol>
+        </div>
       </div>
 
-      <div>
-        <label class="block text-xs font-black uppercase tracking-wider text-gray-700 mb-1">
-          Expires In
-        </label>
-        <select [ngModel]="newRoomExpiresInDays()" (ngModelChange)="newRoomExpiresInDays.set($event)"
-          class="w-full px-3.5 py-2.5 border border-gray-200 rounded-none text-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none bg-white">
-          <option [ngValue]="1">1 Day</option>
-          <option [ngValue]="3">3 Days</option>
-          <option [ngValue]="7">7 Days</option>
-          <option [ngValue]="14">14 Days</option>
-          <option [ngValue]="30">30 Days</option>
-          <option [ngValue]="null">Never</option>
-        </select>
+      <!-- Fixed Dialog Footer (Ready) -->
+      <div class="trd-footer">
+        <p role="status" class="trd-status">{{ createdRoomClosesText() }}</p>
+        <button type="button" (click)="resetCreateRoomForm()" class="trd-btn-outline">
+          Make another room
+        </button>
+        <button type="button" (click)="closeCreateRoomModal()" class="trd-btn-outline">
+          Done
+        </button>
       </div>
-    </div>
-
-    <div class="flex items-center justify-end gap-2 pt-4 border-t border-gray-100">
-      <button type="button" (click)="closeCreateRoomModal()"
-        class="px-4 py-2 border border-gray-200 text-xs font-bold text-gray-600 hover:bg-gray-50 transition">
-        Cancel
-      </button>
-      <button type="button" (click)="handleCreateRoom()" [disabled]="creatingRoom()"
-        class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition flex items-center gap-2 shadow-sm disabled:opacity-50">
-        <span *ngIf="creatingRoom()" class="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
-        <span>Create &amp; Launch Room</span>
-      </button>
-    </div>
+    </ng-container>
   </div>
-</p-dialog>
+</div>
 
 <!-- ============================================================= -->
 <!-- MODAL 2: SLIDO-STYLE PRESENTER & SHARE VIEW -->

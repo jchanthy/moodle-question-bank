@@ -965,6 +965,9 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   }
 
   isAdminMultiAnswer(q: Question): boolean {
+    if (q.qtype === 'truefalse') return false;
+    const singleVal = (q as any).single ?? (q.metadata as any)?.['single'];
+    if (q.qtype === 'multichoice' && singleVal === false) return true;
     return (q.answers || []).filter((a: any) => Number(a?.fraction || 0) > 0).length > 1;
   }
 
@@ -1788,8 +1791,141 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   newRoomAudience = signal<'any' | 'student' | 'teacher'>('any');
   newRoomQuestionLimit = signal<number | null>(null);
   newRoomTimeLimitMinutes = signal<number | null>(null);
+  newRoomQuestionLimitText = signal('');
+  newRoomTimeLimitText = signal('');
   newRoomExpiresInDays = signal<number | null>(7);
   creatingRoom = signal(false);
+  createdRoomResult = signal<TestRoomAdminItem | null>(null);
+  createdRoomExpiresDays = signal<number>(7);
+  roomLinkCopyLabel = signal('');
+
+  private pluralizeWord(n: number, singular: string, plural: string): string {
+    return `${n} ${n === 1 ? singular : plural}`;
+  }
+
+  testRoomSubjectOptions = computed(() => {
+    const allCats = this.categories();
+    const byId = new Map<string, any>();
+    allCats.forEach(c => byId.set(c.id, c));
+
+    const getPath = (cat: any): string => {
+      const parts: string[] = [cat.name];
+      let curr = cat;
+      const seen = new Set<string>();
+      while (curr?.parent_id && byId.has(curr.parent_id) && !seen.has(curr.parent_id)) {
+        seen.add(curr.parent_id);
+        curr = byId.get(curr.parent_id);
+        parts.unshift(curr.name);
+      }
+      return parts.join(' / ');
+    };
+
+    return allCats
+      .map(cat => {
+        const path = getPath(cat);
+        const count = this.getSubjectTestingCount(cat.id);
+        return {
+          id: cat.id,
+          name: cat.name,
+          path,
+          count,
+          label: `${path} (${this.pluralizeWord(count, 'question', 'questions')})`
+        };
+      })
+      .sort((a, b) => a.path.localeCompare(b.path));
+  });
+
+  selectedTestRoomPoolCount = computed(() => {
+    const pinned = this.pendingRoomPinnedQuestionIds().length;
+    if (pinned > 0) return pinned;
+    const subjectId = this.newRoomSubjectId();
+    return subjectId ? this.getSubjectTestingCount(subjectId) : 0;
+  });
+
+  isTestRoomSubjectEmpty = computed(() => {
+    return !!this.newRoomSubjectId() && this.selectedTestRoomPoolCount() === 0;
+  });
+
+  isTestRoomBadNumber = computed(() => {
+    const isWholePositiveOrEmpty = (v: string) => {
+      const trimmed = (v ?? '').trim();
+      return trimmed === '' || (/^\d+$/.test(trimmed) && Number(trimmed) > 0);
+    };
+    return !isWholePositiveOrEmpty(this.newRoomQuestionLimitText()) ||
+      !isWholePositiveOrEmpty(this.newRoomTimeLimitText());
+  });
+
+  isTestRoomTooMany = computed(() => {
+    if (this.isTestRoomBadNumber()) return false;
+    const limitStr = this.newRoomQuestionLimitText().trim();
+    if (!limitStr) return false;
+    const pool = this.selectedTestRoomPoolCount();
+    return pool > 0 && Number(limitStr) > pool;
+  });
+
+  testRoomTooManyText = computed(() => {
+    const pool = this.selectedTestRoomPoolCount();
+    return `The test pool has only ${this.pluralizeWord(pool, 'question', 'questions')} for this subject. Use a smaller number, or leave it empty.`;
+  });
+
+  testRoomEffectiveCount = computed(() => {
+    const pool = this.selectedTestRoomPoolCount();
+    const limitStr = this.newRoomQuestionLimitText().trim();
+    if (limitStr && /^\d+$/.test(limitStr) && Number(limitStr) > 0) {
+      return Math.min(Number(limitStr), pool);
+    }
+    return pool;
+  });
+
+  canMakeTestRoom = computed(() => {
+    return !!this.newRoomSubjectId() &&
+      !!this.newRoomTitle().trim() &&
+      !this.isTestRoomBadNumber() &&
+      !this.isTestRoomTooMany() &&
+      !this.creatingRoom();
+  });
+
+  testRoomHelpText = computed(() => {
+    if (!this.newRoomSubjectId()) return 'Choose a subject first.';
+    if (!this.newRoomTitle().trim()) return 'Now write a room name.';
+    if (this.isTestRoomBadNumber() || this.isTestRoomTooMany()) return 'Fix the marked setting.';
+    const pool = this.selectedTestRoomPoolCount();
+    if (!pool) return 'The room will be empty.';
+    const count = this.testRoomEffectiveCount();
+    const timeStr = this.newRoomTimeLimitText().trim();
+    const timeLabel = timeStr ? this.pluralizeWord(Number(timeStr), 'minute', 'minutes') : 'no time limit';
+    return `${this.pluralizeWord(count, 'question', 'questions')}, ${timeLabel}.`;
+  });
+
+  createdRoomSummary = computed(() => {
+    const room = this.createdRoomResult();
+    if (!room) return '';
+    const subjectLabel = this.testRoomSubjectOptions().find(s => s.id === room.subject_id)?.path || room.subject_name || 'Subject';
+    const served = this.getRoomServedCount(room);
+    const timeLabel = room.time_limit_minutes
+      ? this.pluralizeWord(room.time_limit_minutes, 'minute', 'minutes')
+      : 'No time limit';
+    const audienceLabel = room.audience === 'student'
+      ? 'Only students'
+      : room.audience === 'teacher'
+        ? 'Only teachers'
+        : 'Students and teachers';
+    return `${subjectLabel}. ${this.pluralizeWord(served, 'question', 'questions')}. ${timeLabel}. ${audienceLabel}.`;
+  });
+
+  createdRoomClosesText = computed(() => {
+    const room = this.createdRoomResult();
+    if (!room) return '';
+    if (room.expires_at) {
+      const diffMs = new Date(room.expires_at).getTime() - Date.now();
+      const days = Math.max(1, Math.round(diffMs / (1000 * 60 * 60 * 24)));
+      return `The room closes after ${this.pluralizeWord(days, 'day', 'days')}.`;
+    }
+    const days = this.createdRoomExpiresDays();
+    return days
+      ? `The room closes after ${this.pluralizeWord(days, 'day', 'days')}.`
+      : 'The room stays open until you close it.';
+  });
 
   // Debounced filter states to prevent 503 errors
   debouncedSearch = signal(sessionStorage.getItem('admin_filter_search') || '');
@@ -3949,19 +4085,39 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
 
   openCreateRoomModal(subjectId?: string) {
     this.pendingRoomPinnedQuestionIds.set([]);
+    this.createdRoomResult.set(null);
+    this.roomLinkCopyLabel.set('');
     this.newRoomTitle.set('');
     this.newRoomPasscode.set('');
     this.newRoomAudience.set('any');
     this.newRoomQuestionLimit.set(null);
     this.newRoomTimeLimitMinutes.set(null);
+    this.newRoomQuestionLimitText.set('');
+    this.newRoomTimeLimitText.set('');
     this.newRoomExpiresInDays.set(7);
+    this.newRoomSubjectId.set(subjectId || '');
 
-    if (subjectId) {
-      this.newRoomSubjectId.set(subjectId);
-    } else if (this.categories().length > 0) {
-      this.newRoomSubjectId.set(this.categories()[0].id);
-    }
+    this.showCreateRoomModal.set(true);
+  }
 
+  resetCreateRoomForm() {
+    this.pendingRoomPinnedQuestionIds.set([]);
+    this.createdRoomResult.set(null);
+    this.roomLinkCopyLabel.set('');
+    this.newRoomTitle.set('');
+    this.newRoomSubjectId.set('');
+    this.newRoomPasscode.set('');
+    this.newRoomAudience.set('any');
+    this.newRoomQuestionLimit.set(null);
+    this.newRoomTimeLimitMinutes.set(null);
+    this.newRoomQuestionLimitText.set('');
+    this.newRoomTimeLimitText.set('');
+    this.newRoomExpiresInDays.set(7);
+  }
+
+  openCreatedRoomView(room: TestRoomAdminItem) {
+    this.createdRoomResult.set(room);
+    this.roomLinkCopyLabel.set('');
     this.showCreateRoomModal.set(true);
   }
 
@@ -3977,10 +4133,14 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     const catName = this.getCategoryName(firstCat) || 'Test Session';
 
     this.pendingRoomPinnedQuestionIds.set(ids);
+    this.createdRoomResult.set(null);
+    this.roomLinkCopyLabel.set('');
     this.newRoomTitle.set(`${catName} Practice (${ids.length} Qs)`);
     this.newRoomSubjectId.set(firstCat || (this.categories()[0]?.id || ''));
     this.newRoomQuestionLimit.set(ids.length);
+    this.newRoomQuestionLimitText.set(String(ids.length));
     this.newRoomTimeLimitMinutes.set(null);
+    this.newRoomTimeLimitText.set('');
     this.newRoomAudience.set('any');
     this.newRoomExpiresInDays.set(7);
 
@@ -3989,29 +4149,34 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
 
   closeCreateRoomModal() {
     this.showCreateRoomModal.set(false);
+    this.createdRoomResult.set(null);
+    this.roomLinkCopyLabel.set('');
+  }
+
+  async copyCreatedRoomLink() {
+    const room = this.createdRoomResult();
+    if (!room) return;
+    const url = this.getRoomUrl(room.room_code);
+    try {
+      await navigator.clipboard.writeText(url);
+      this.roomLinkCopyLabel.set('Link copied');
+    } catch {
+      this.roomLinkCopyLabel.set('Select the link to copy it');
+    }
   }
 
   async handleCreateRoom() {
+    if (!this.canMakeTestRoom()) return;
+
     const title = this.newRoomTitle().trim();
     const subjectId = this.newRoomSubjectId();
+    const limitStr = this.newRoomQuestionLimitText().trim();
+    const timeStr = this.newRoomTimeLimitText().trim();
+    const questionLimit = limitStr ? Number(limitStr) : null;
+    const timeLimitMinutes = timeStr ? Number(timeStr) : null;
 
-    if (!title) {
-      this.messageService.add({
-        severity: 'warn',
-        summary: 'Validation Error',
-        detail: 'Please enter a title for the test room.'
-      });
-      return;
-    }
-
-    if (!subjectId) {
-      this.messageService.add({
-        severity: 'warn',
-        summary: 'Validation Error',
-        detail: 'Please select a subject.'
-      });
-      return;
-    }
+    this.newRoomQuestionLimit.set(questionLimit);
+    this.newRoomTimeLimitMinutes.set(timeLimitMinutes);
 
     this.creatingRoom.set(true);
     try {
@@ -4022,14 +4187,15 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
         d.setDate(d.getDate() + days);
         expiresAt = d.toISOString();
       }
+      this.createdRoomExpiresDays.set(days || 7);
 
       const res = await this.preTestService.createRoom({
         title,
         subject_id: subjectId,
         passcode: undefined,
         audience: this.newRoomAudience(),
-        question_limit: this.newRoomQuestionLimit() || null,
-        time_limit_minutes: this.newRoomTimeLimitMinutes() || null,
+        question_limit: questionLimit,
+        time_limit_minutes: timeLimitMinutes,
         expires_at: expiresAt
       });
 
@@ -4045,24 +4211,27 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
         }
       }
 
-      this.messageService.add({
-        severity: 'success',
-        summary: 'Room Created!',
-        detail: `Join Code: #${res.room_code}`
-      });
-
-      this.showCreateRoomModal.set(false);
       await this.loadTestRooms();
 
-      // If the room has 0 questions, open the Question Manager first; otherwise launch the Presenter Page
-      const created = this.testRooms().find(r => r.room_code === res.room_code);
-      if (created) {
-        if (this.getRoomPoolCount(created) === 0) {
-          this.openManageRoomQuestionsModal(created);
-        } else {
-          this.openShareRoomModal(created);
-        }
-      }
+      const created = this.testRooms().find(r => r.room_code === res.room_code) || {
+        id: res.id,
+        room_code: res.room_code,
+        title,
+        subject_id: subjectId,
+        subject_name: this.getCategoryName(subjectId),
+        audience: this.newRoomAudience(),
+        question_limit: questionLimit,
+        time_limit_minutes: timeLimitMinutes,
+        is_active: true,
+        expires_at: expiresAt,
+        created_at: new Date().toISOString(),
+        attempts: 0,
+        avg_percentage: null,
+        pinned_question_count: pinnedIds.length || undefined
+      } as TestRoomAdminItem;
+
+      this.roomLinkCopyLabel.set('');
+      this.createdRoomResult.set(created);
     } catch (err: any) {
       this.messageService.add({
         severity: 'error',

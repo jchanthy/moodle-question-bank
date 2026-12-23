@@ -495,13 +495,16 @@
               (click)="teacherStudentView() && toggleTeacherStudentChoice(cur, idx)">
               <span aria-hidden="true"
                 class="rr-choice-box"
+                [class.is-radio]="!isTeacherMultiAnswer(cur)"
                 [class.is-correct]="(!teacherStudentView() && (ans.fraction > 0)) || (teacherStudentView() && teacherStudentChecked() && teacherStudentPicked().has(idx) && ans.fraction > 0)"
                 [class.is-picked]="teacherStudentView() && !teacherStudentChecked() && teacherStudentPicked().has(idx)"
                 [class.is-wrong]="teacherStudentView() && teacherStudentChecked() && teacherStudentPicked().has(idx) && !(ans.fraction > 0)">
-                <svg *ngIf="(!teacherStudentView() && (ans.fraction > 0)) || (teacherStudentView() && teacherStudentPicked().has(idx))"
+                <svg *ngIf="isTeacherMultiAnswer(cur) && ((!teacherStudentView() && (ans.fraction > 0)) || (teacherStudentView() && teacherStudentPicked().has(idx)))"
                   width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="#12284c" stroke-width="3">
                   <path d="M3 10L8 15L17 5"></path>
                 </svg>
+                <span *ngIf="!isTeacherMultiAnswer(cur) && ((!teacherStudentView() && (ans.fraction > 0)) || (teacherStudentView() && teacherStudentPicked().has(idx)))"
+                  class="rr-radio-dot"></span>
               </span>
 
               <span lang="km"
