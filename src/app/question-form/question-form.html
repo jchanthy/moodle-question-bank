@@ -1,1703 +1,735 @@
-<!-- Toast Notification -->
-<div *ngIf="notification()" 
-     class="fixed top-8 left-1/2 -translate-x-1/2 z-[200] animate-in fade-in slide-in-from-top-4 duration-300">
-  <div [ngClass]="{
-    'bg-green-600 shadow-green-100': notification()?.type === 'success',
-    'bg-red-600 shadow-red-100': notification()?.type === 'error',
-    'bg-blue-600 shadow-blue-100': notification()?.type === 'info'
-  }" class="flex items-center gap-3 px-6 py-3 rounded-none text-white shadow-2xl font-bold">
-    <svg *ngIf="notification()?.type === 'success'" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-      <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
-    </svg>
-    <svg *ngIf="notification()?.type === 'error'" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-      <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd" />
-    </svg>
-    <span>{{ notification()?.message }}</span>
-  </div>
-</div>
+<div class="qf-page">
+  <!-- CADT IDG Header -->
+  <header class="rr-header">
+    <div class="rr-header-inner">
+      <a [routerLink]="isAdmin ? '/admin' : '/teacher'" title="Go to Question Bank" class="inline-flex items-center shrink-0">
+        <img src="images/cadt-idg-logo.svg" alt="CADT Institute of Digital Governance" class="rr-logo" />
+      </a>
 
-<div class="idg-brand-strip w-full fixed top-0 left-0 right-0 z-50"></div>
-<div class="min-h-screen bg-slate-100 py-12 px-4 sm:px-6 lg:px-8">
-  <div class="max-w-4xl mx-auto">
-    <div class="bg-white shadow-xl overflow-hidden border border-slate-200">
-      
-      <!-- Header -->
-      <div class="bg-gradient-to-r from-[#3db5e6] via-[#2696cc] to-[#13284c] px-8 py-8">
-        <div class="flex items-center justify-between">
-          <div>
-            <h1 class="text-2xl font-black text-white flex items-center gap-3">
-              <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-blue-200" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-              </svg>
-              {{ editMode() ? 'Edit Question' : 'Build Question' }}
-              <span *ngIf="questionForm.get('version')?.value" class="bg-blue-500/50 text-[10px] px-2 py-1 rounded-md border border-white/20 uppercase tracking-widest">
-                v{{ questionForm.get('version')?.value }}
+      <nav [attr.aria-label]="isAdmin ? 'Admin' : 'Teacher'" class="rr-nav">
+        <a [routerLink]="isAdmin ? '/admin' : '/teacher'"
+          aria-current="page"
+          class="rr-nav-link is-active">
+          {{ isAdmin ? 'Question Bank' : 'My Questions' }}
+        </a>
+      </nav>
+
+      <div class="rr-user-bar">
+        <a [routerLink]="isAdmin ? '/admin' : '/teacher'"
+          class="rr-header-btn no-underline"
+          title="Notifications">
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+          </svg>
+          <span>Notifications</span>
+          <span *ngIf="notificationService.unreadCount() > 0" class="rr-unread-navy">
+            {{ notificationService.unreadCount() }}
+          </span>
+        </a>
+
+        <div class="relative">
+          <button type="button"
+            (click)="showHeaderMenu.set(!showHeaderMenu())"
+            class="rr-header-btn rr-profile-btn"
+            [class.is-blue]="showHeaderMenu()"
+            [attr.aria-expanded]="showHeaderMenu()"
+            aria-label="Profile menu">
+            <span class="rr-profile-avatar" aria-hidden="true">
+              <img *ngIf="supabase.currentUserProfile()?.avatar_url"
+                [src]="supabase.currentUserProfile()?.avatar_url"
+                alt=""
+                class="w-full h-full object-cover block" />
+              <span *ngIf="!supabase.currentUserProfile()?.avatar_url">
+                {{ supabase.currentUserName.substring(0, 1).toUpperCase() }}
               </span>
-            </h1>
-            <p class="text-blue-100 mt-1 font-medium">{{ editMode() ? 'Updating assessment content' : 'Design a new interactive question' }}</p>
-          </div>
-          <div class="flex items-center gap-3">
-            <!-- Version Switcher -->
-            <div class="relative group/version" *ngIf="versions().length > 1">
-              <button type="button" class="bg-white/10 px-4 py-2 rounded-none backdrop-blur-md border border-white/20 flex items-center gap-2 hover:bg-white/20 transition-all">
-                <span class="text-white text-xs font-bold">v{{ questionForm.get('version')?.value }}</span>
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-white/60" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M19 9l-7 7-7-7" />
-                </svg>
-              </button>
-              
-              <!-- Dropdown Menu -->
-              <div class="absolute right-0 top-full mt-2 w-56 bg-white rounded-none shadow-2xl border border-blue-100/50 py-2 opacity-0 invisible group-hover/version:opacity-100 group-hover/version:visible transition-all z-50">
-                <div class="px-4 py-2 border-b border-blue-50 mb-1">
-                  <span class="text-[10px] font-black text-gray-400 uppercase tracking-widest">Version History</span>
-                </div>
-                <button *ngFor="let v of versions()" (click)="switchVersion(v.id)" type="button"
-                  [class.bg-blue-50]="v.id === questionId()"
-                  class="w-full text-left px-4 py-2 hover:bg-gray-50 flex items-center justify-between group/v">
-                  <div class="flex flex-col">
-                    <span class="text-sm font-bold" [class.text-blue-600]="v.id === questionId()">Version {{ v.version }}</span>
-                    <span class="text-[10px] text-gray-400">{{ v.created_at | date:'shortDate' }}</span>
-                  </div>
-                  <span class="px-2 py-0.5 rounded text-[8px] font-bold uppercase tracking-tight"
-                    [ngClass]="{
-                      'bg-green-100 text-green-700': v.status === 'approved',
-                      'bg-yellow-100 text-yellow-700': v.status === 'pending_review' || v.status === 'pending_teacher_review',
-                      'bg-red-100 text-red-700': v.status === 'rejected',
-                      'bg-gray-100 text-gray-500': v.status === 'draft'
-                    }">
-                    {{ v.status.split('_')[0] }}
-                  </span>
-                </button>
-              </div>
-            </div>
-
-            <div class="bg-white/10 h-10 px-4 rounded-none backdrop-blur-md border border-white/20 flex items-center gap-2">
-              <div class="w-2 h-2 bg-green-400 rounded-none animate-pulse"></div>
-              <span class="text-white text-sm font-black uppercase tracking-widest">{{ currentTeacher }}</span>
-            </div>
-
-            <button type="button" (click)="togglePreview()"
-              [disabled]="!questionForm.get('question_text')?.value?.trim()"
-              [class.opacity-50]="!questionForm.get('question_text')?.value?.trim()"
-              [class.cursor-not-allowed]="!questionForm.get('question_text')?.value?.trim()"
-              class="h-10 px-5 bg-white text-blue-700 rounded-none font-black text-sm hover:bg-blue-50 transition-all shadow-xl shadow-blue-900/20 flex items-center gap-2 border-none">
-              <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-              </svg>
-              {{ isPreviewMode() ? 'Back to Editor' : 'Preview' }}
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Locked Banner -->
-      <div *ngIf="isLocked()" class="bg-[#13284c] text-white px-6 sm:px-8 py-3.5 border-b-2 border-b-[#f98e2b] flex flex-wrap items-center justify-between gap-3 shadow-inner animate-in slide-in-from-top duration-300">
-        <div class="flex items-center gap-3 min-w-0">
-          <div class="w-8 h-8 rounded-full bg-[#f98e2b]/20 text-[#ffc600] flex items-center justify-center shrink-0">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-            </svg>
-          </div>
-          <div class="min-w-0">
-            <span class="text-xs font-black uppercase tracking-widest text-[#ffc600]">Read-Only — Question is Locked</span>
-            <p class="text-xs text-slate-200 font-medium mt-0.5">{{ lockReason }}</p>
-          </div>
-        </div>
-        <div class="flex items-center gap-2.5 shrink-0">
-          <button *ngIf="canWithdrawToDraft"
-                  type="button"
-                  (click)="withdrawToDraft()"
-                  [disabled]="withdrawing()"
-                  class="px-3.5 py-2 bg-[#f98e2b] hover:bg-[#e07b1a] disabled:opacity-50 text-white text-xs font-black uppercase tracking-wider transition cursor-pointer flex items-center gap-1.5">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-            </svg>
-            <span>{{ withdrawing() ? 'Withdrawing...' : 'Withdraw to Draft to Edit' }}</span>
-          </button>
-          <button type="button" [routerLink]="isAdmin ? '/admin' : '/teacher'" class="px-3 py-2 border border-white/25 hover:bg-white/10 text-xs font-bold text-white transition cursor-pointer">
-            Back to Dashboard
-          </button>
-        </div>
-      </div>
-
-      <!-- Status Banner -->
-      <div *ngIf="questionForm.get('status')?.value !== 'draft'" 
-        class="px-8 py-3 flex items-center justify-between border-b"
-        [ngClass]="{
-          'bg-green-50 text-green-700': questionForm.get('status')?.value === 'approved',
-          'bg-yellow-50 text-yellow-700': questionForm.get('status')?.value === 'pending_review' || questionForm.get('status')?.value === 'pending_teacher_review',
-          'bg-red-50 text-red-700': questionForm.get('status')?.value === 'rejected'
-        }">
-        <div class="flex items-center gap-2 text-xs font-black uppercase tracking-tighter">
-          <div class="w-2 h-2 rounded-none" [ngClass]="{
-            'bg-green-500 animate-pulse': questionForm.get('status')?.value === 'approved',
-            'bg-yellow-500 animate-pulse': questionForm.get('status')?.value === 'pending_review' || questionForm.get('status')?.value === 'pending_teacher_review',
-            'bg-red-500': questionForm.get('status')?.value === 'rejected'
-          }"></div>
-          Current Version Status: {{ displayStatus }}
-        </div>
-        <span class="text-[10px] font-bold opacity-60">ID: {{ questionId() }}</span>
-      </div>
-
-      <div *ngIf="isPreviewMode()" class="p-8 pb-32 space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-        <!-- Student View Header -->
-        <div class="flex items-center justify-between mb-8">
-          <h2 class="text-xl font-black text-gray-900 flex items-center gap-2">
-            <span class="bg-blue-600 text-white w-8 h-8 rounded-none flex items-center justify-center text-xs">?</span>
-            Student Preview
-          </h2>
-          <button type="button" (click)="togglePreview()" class="text-sm font-bold text-blue-600 hover:bg-blue-50 px-4 py-2 rounded-none transition">
-            Back to Editor
-          </button>
-        </div>
-
-        <div class="bg-gray-50 rounded-3xl p-8 border border-blue-100/50 shadow-inner">
-          <div class="bg-white rounded-none p-8 shadow-xl border border-white">
-            <!-- Question Text -->
-            <div class="prose prose-blue max-w-none mb-10">
-              <!-- Non-gap questions (MCQ, True/False, Short Answer, Match, Essay, etc.) -->
-              <div *ngIf="!['gapfill', 'ddwtos', 'gapselect'].includes(questionForm.get('qtype')?.value!)" [innerHTML]="questionForm.get('question_text')?.value" class="text-xl font-medium text-gray-800 leading-relaxed question-text"></div>
-
-              <!-- Gapfill & Drag into Text parsed question text -->
-              <div *ngIf="['gapfill', 'ddwtos', 'gapselect'].includes(questionForm.get('qtype')?.value!)" class="text-xl font-medium text-gray-800 leading-relaxed flex flex-wrap items-center gap-y-3 gap-x-1.5 question-text">
-                <ng-container *ngFor="let seg of parsedGapfillSegments()">
-                  <span *ngIf="seg.type === 'text'" [innerHTML]="seg.content"></span>
-                  
-                  <ng-container *ngIf="seg.type === 'gap'">
-                    <!-- Drag and Drop Mode (for ddwtos or gapfill in dragdrop mode) -->
-                    <span *ngIf="questionForm.get('qtype')?.value === 'ddwtos' || (questionForm.get('qtype')?.value === 'gapfill' && questionForm.get('gapfill_mode')?.value === 'dragdrop')"
-                      (dragover)="allowGapfillDrop($event)"
-                      (drop)="onGapfillDrop(seg.gapIndex!, $event)"
-                      (click)="placeGapfillChoice(seg.gapIndex!)"
-                      [class.w-32]="questionForm.get('gapfill_fixedgapsize')?.value !== false"
-                      [class.min-w-[110px]]="questionForm.get('gapfill_fixedgapsize')?.value === false"
-                      [ngClass]="{
-                        'border-emerald-500 bg-emerald-50 text-emerald-800 font-bold ring-2 ring-emerald-200 shadow-sm': previewResult() && isGapCorrect(seg),
-                        'border-rose-500 bg-rose-50 text-rose-800 font-bold ring-2 ring-rose-200 shadow-sm': previewResult() && !isGapCorrect(seg) && studentGapfillAnswers()[seg.gapIndex!],
-                        'border-dashed border-rose-300 bg-rose-50/40 text-rose-400': previewResult() && !isGapCorrect(seg) && !studentGapfillAnswers()[seg.gapIndex!],
-                        'border-blue-600 bg-blue-50 text-blue-800 font-bold shadow-sm': !previewResult() && studentGapfillAnswers()[seg.gapIndex!],
-                        'border-dashed border-gray-300 bg-gray-50 text-gray-400 hover:border-blue-400 hover:bg-blue-50/40': !previewResult() && !studentGapfillAnswers()[seg.gapIndex!]
-                      }"
-                      class="inline-flex items-center justify-center h-10 px-3 border-2 text-sm font-bold rounded-xl cursor-pointer transition-all select-none gap-1"
-                      [title]="studentGapfillAnswers()[seg.gapIndex!] ? 'Click to remove or replace' : 'Drop or click a word to place here'">
-                      <span *ngIf="previewResult() && isGapCorrect(seg)" class="text-xs text-emerald-600 font-black">✓</span>
-                      <span *ngIf="previewResult() && !isGapCorrect(seg)" class="text-xs text-rose-600 font-black">✗</span>
-                      <span>{{ studentGapfillAnswers()[seg.gapIndex!] || ('[[' + (seg.gapNumber || (seg.gapIndex! + 1)) + ']]') }}</span>
-                    </span>
-
-                    <!-- Dropdown Mode (for gapselect or gapfill in dropdown mode) -->
-                    <select *ngIf="questionForm.get('qtype')?.value === 'gapselect' || (questionForm.get('qtype')?.value === 'gapfill' && questionForm.get('gapfill_mode')?.value === 'dropdown')"
-                      [disabled]="!!previewResult()"
-                      [class.w-36]="questionForm.get('gapfill_fixedgapsize')?.value !== false"
-                      [ngModel]="studentGapfillAnswers()[seg.gapIndex!] || ''"
-                      (ngModelChange)="updateGapfillDropdownAnswer(seg.gapIndex!, $event)"
-                      [ngClass]="{
-                        'border-emerald-500 bg-emerald-50 text-emerald-800 ring-2 ring-emerald-200 font-bold': previewResult() && isGapCorrect(seg),
-                        'border-rose-500 bg-rose-50 text-rose-800 ring-2 ring-rose-200 font-bold': previewResult() && !isGapCorrect(seg),
-                        'border-blue-300 bg-white font-bold': !previewResult()
-                      }"
-                      class="inline-block h-10 px-3 border-2 text-sm rounded-xl focus:border-blue-500 focus:outline-none transition-all">
-                      <option value="">— Select —</option>
-                      <option *ngFor="let choice of previewGapfillChoices()" [value]="choice">{{ choice }}</option>
-                    </select>
-
-                    <!-- Text Mode (for gapfill in text mode) -->
-                    <input *ngIf="questionForm.get('qtype')?.value === 'gapfill' && questionForm.get('gapfill_mode')?.value === 'text'"
-                      type="text"
-                      [disabled]="!!previewResult()"
-                      [class.w-28]="questionForm.get('gapfill_fixedgapsize')?.value !== false"
-                      [ngModel]="studentGapfillAnswers()[seg.gapIndex!] || ''"
-                      (input)="updateGapfillTextAnswer(seg.gapIndex!, $event)"
-                      placeholder="Fill..."
-                      class="inline-block h-9 px-3 border-2 border-blue-200 bg-white text-sm font-semibold rounded-none focus:border-blue-500 focus:outline-none transition-all placeholder:text-gray-300">
-                  </ng-container>
-                </ng-container>
-              </div>
-            </div>
-
-            <!-- Image Support in Preview -->
-            <div *ngIf="imagePreview()" class="mb-6 rounded-none border-4 border-blue-50 shadow-sm relative group"
-                 (mouseup)="stopDragging()" (mouseleave)="stopDragging()">
-              <img id="previewImg" [src]="imagePreview()" class="w-full max-h-[500px] object-contain block mx-auto pointer-events-none select-none">
-              
-              <!-- Drag and Drop Overlay in Preview -->
-              <ng-container *ngIf="questionForm.get('qtype')?.value === 'ddimageortext'">
-                <div *ngFor="let answer of answers.controls; let i=index" 
-                  [style.left.%]="answer.get('x')?.value" [style.top.%]="answer.get('y')?.value"
-                  class="absolute -translate-x-1/2 -translate-y-1/2 w-[140px] h-[44px] border-2 border-dashed border-blue-400/50 bg-blue-50/20 rounded-none flex items-center justify-center backdrop-blur-[2px]">
-                  <span class="text-[10px] font-black text-blue-400 uppercase tracking-widest">Drop Here</span>
-                </div>
-              </ng-container>
-
-              <!-- Draggable labels that have been placed on image -->
-              <ng-container *ngIf="['ddimageortext', 'ddmarker'].includes(questionForm.get('qtype')?.value!)">
-                <ng-container *ngFor="let answer of answers.controls; let i=index">
-                  <div *ngIf="studentPlacement()[i]"
-                    [style.left.%]="studentPlacement()[i]?.x" [style.top.%]="studentPlacement()[i]?.y"
-                    (mousedown)="startDragging(i, $event)"
-                    class="absolute -translate-x-1/2 -translate-y-1/2 bg-blue-600 text-white px-3 py-1.5 rounded-none shadow-xl text-xs font-black whitespace-nowrap border-2 border-white transition-all cursor-grab active:cursor-grabbing hover:scale-110 z-40">
-                    {{ answer.get('answer_text')?.value }}
-                  </div>
-                </ng-container>
-              </ng-container>
-            </div>
-
-             <!-- Label Bank (Dock) -->
-            <div *ngIf="['ddimageortext', 'ddmarker'].includes(questionForm.get('qtype')?.value!)" 
-              class="bg-gray-100 rounded-xl p-4 flex flex-wrap gap-3 justify-center border border-gray-200 shadow-inner mb-10">
-              <div *ngFor="let answer of answers.controls; let i=index">
-                <div (mousedown)="startDragging(i, $event)"
-                  [class.invisible]="questionForm.get('qtype')?.value === 'ddimageortext' ? studentPlacement()[i] : (!answer.get('marker_infinite')?.value && studentPlacement()[i])"
-                  class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-none shadow-lg text-xs font-black whitespace-nowrap border border-white/20 transition-all cursor-grab active:cursor-grabbing select-none">
-                  {{ answer.get('answer_text')?.value || (questionForm.get('qtype')?.value === 'ddmarker' ? 'Marker ' : 'Label ') + (i+1) }}
-                </div>
-              </div>
-            </div>
-
-            <!-- Drag and Drop into Text & Gap Fill Dock -->
-            <div *ngIf="questionForm.get('qtype')?.value === 'ddwtos' || (questionForm.get('qtype')?.value === 'gapfill' && questionForm.get('gapfill_mode')?.value === 'dragdrop')" 
-              class="bg-slate-100 rounded-2xl p-6 flex flex-col items-center justify-center border border-slate-200 shadow-inner mb-10">
-              <div class="text-[11px] font-black uppercase tracking-wider text-slate-500 mb-3 text-center flex items-center justify-center gap-1.5">
-                <span>🏷️</span> Drag words into the blank boxes or click to select & place:
-              </div>
-              <div class="flex flex-wrap gap-3 justify-center">
-                <div *ngFor="let choice of previewGapfillChoices()">
-                  <div draggable="true"
-                    (dragstart)="onGapfillDragStart(choice)"
-                    (click)="selectGapfillChoice(choice)"
-                    [ngClass]="{
-                      'bg-blue-600 text-white ring-4 ring-blue-300 scale-105 shadow-md': selectedGapfillChoiceForPlacement === choice,
-                      'bg-white border-2 border-slate-300 text-slate-800 hover:border-blue-500 hover:bg-blue-50 shadow-sm': selectedGapfillChoiceForPlacement !== choice
-                    }"
-                    class="px-4 py-2 font-bold text-sm transition-all cursor-grab active:cursor-grabbing select-none rounded-xl">
-                    {{ choice }}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Interaction Area -->
-            <div class="space-y-4">
-               <!-- Multiple Choice / True False -->
-               <ng-container *ngIf="['multichoice', 'truefalse', 'multichoiceanswernone'].includes(questionForm.get('qtype')?.value!)">
-                 <div *ngFor="let ans of answers.controls; let i=index" 
-                   (click)="toggleStudentAnswer(i)"
-                   [class.border-blue-500]="studentSelectedAnswers().includes(i)"
-                   [class.bg-blue-50]="studentSelectedAnswers().includes(i)"
-                   class="flex items-center gap-4 p-5 border-2 border-blue-50 hover:border-blue-200 hover:bg-blue-50/50 transition-all cursor-pointer group">
-                   
-                   <!-- Selection Indicator -->
-                   <div class="w-6 h-6 flex items-center justify-center bg-white border-2 transition-all"
-                     [ngClass]="{
-                       'rounded-none': questionForm.get('single')?.value !== false,
-                       'rounded-md': questionForm.get('single')?.value === false,
-                       'border-blue-500': studentSelectedAnswers().includes(i),
-                       'border-blue-100 group-hover:border-blue-500': !studentSelectedAnswers().includes(i)
-                     }">
-                     <div class="bg-blue-600 transition-transform"
-                       [ngClass]="{
-                         'w-3 h-3 rounded-none': questionForm.get('single')?.value !== false,
-                         'w-4 h-4 rounded-sm flex items-center justify-center': questionForm.get('single')?.value === false,
-                         'scale-100': studentSelectedAnswers().includes(i),
-                         'scale-0': !studentSelectedAnswers().includes(i)
-                       }">
-                       <svg *ngIf="questionForm.get('single')?.value === false" xmlns="http://www.w3.org/2000/svg" class="h-3 w-3 text-white" viewBox="0 0 20 20" fill="currentColor">
-                         <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
-                       </svg>
-                     </div>
-                   </div>
-                   
-                    <div class="flex-1 flex flex-col gap-2">
-                      <span class="text-gray-700 font-bold text-lg leading-relaxed">{{ ans.get('answer_text')?.value }}</span>
-                      <img *ngIf="ans.get('image_url')?.value" [src]="ans.get('image_url')?.value" class="max-h-[120px] object-contain self-start rounded border border-gray-200 p-1 bg-white mt-1">
-                    </div>
-                  </div>
-               </ng-container>
-
-              <!-- Short Answer / Numerical -->
-              <ng-container *ngIf="['shortanswer', 'numerical'].includes(questionForm.get('qtype')?.value!)">
-                <div class="max-w-md">
-                  <label class="block text-xs font-black text-gray-400 uppercase tracking-widest mb-2">Your Answer</label>
-                  <input type="text" [ngModel]="studentTextAnswer()" (ngModelChange)="studentTextAnswer.set($event)" 
-                    [disabled]="!!previewResult()"
-                    placeholder="Type your response here..." 
-                    class="w-full p-5 border-2 border-blue-100/50 bg-gray-50 focus:bg-white focus:border-blue-500 transition-all outline-none text-lg font-medium shadow-inner">
-                </div>
-              </ng-container>
-
-              <!-- Matching -->
-              <ng-container *ngIf="questionForm.get('qtype')?.value === 'match'">
-                <div class="space-y-4 max-w-2xl">
-                  <ng-container *ngFor="let ans of answers.controls; let i=index">
-                    <div *ngIf="ans.get('match_subquestion')?.value?.trim()" class="flex items-center gap-4 bg-gray-50 p-4 border border-blue-50">
-                      <div class="flex-1 flex flex-col gap-2">
-                        <span class="text-gray-700 font-bold text-base">{{ ans.get('match_subquestion')?.value }}</span>
-                        <img *ngIf="ans.get('image_url')?.value" [src]="ans.get('image_url')?.value" class="max-h-[120px] object-contain self-start rounded border border-gray-200 p-1 bg-white mt-1">
-                      </div>
-                      <div class="w-64">
-                        <select [disabled]="!!previewResult()"
-                          [ngModel]="studentMatchAnswers()[i] || ''"
-                          (ngModelChange)="updateStudentMatchAnswer(i, $event)"
-                          class="w-full border border-blue-300 bg-white p-2.5 font-semibold text-sm outline-none">
-                          <option value="">— Select Choice —</option>
-                          <option *ngFor="let choice of previewMatchChoices()" [value]="choice">{{ choice }}</option>
-                        </select>
-                      </div>
-                    </div>
-                  </ng-container>
-                </div>
-              </ng-container>
-
-              <!-- Essay -->
-              <ng-container *ngIf="questionForm.get('qtype')?.value === 'essay'">
-                <label class="block text-xs font-black text-gray-400 uppercase tracking-widest mb-2">Write your response</label>
-                <textarea rows="8" placeholder="Begin typing your essay..." 
-                  class="w-full p-6 rounded-none border-2 border-blue-100/50 bg-gray-50 focus:bg-white focus:border-blue-500 transition-all outline-none resize-none text-lg leading-relaxed shadow-inner"></textarea>
-              </ng-container>
-
-              <!-- Drag and Drop Labels (Instructional) -->
-              <div *ngIf="questionForm.get('qtype')?.value === 'ddimageortext' && !previewResult()" class="pt-8 border-t border-blue-100/50 mt-8 text-center">
-                <p class="text-sm font-bold text-blue-600 animate-pulse">Drag the labels from the dock below onto the correct spots on the image above.</p>
-              </div>
-            </div>
-
-            <!-- Submit Button (Preview) -->
-            <div class="mt-10 flex justify-center" *ngIf="!previewResult() && !['essay', 'coderunner'].includes(questionForm.get('qtype')?.value!)">
-              <button type="button" (click)="checkPreviewAnswer()"
-                class="bg-blue-600 text-white px-10 py-4 font-black uppercase tracking-widest hover:bg-blue-700 transition-all shadow-xl shadow-blue-900/20 active:scale-95 flex items-center gap-2 cursor-pointer">
-                <span>Check My Answer</span>
-                <i class="pi pi-check"></i>
-              </button>
-            </div>
-
-            <!-- Result Display -->
-            <div *ngIf="previewResult()" class="mt-10 animate-scale-in">
-              <div class="p-8 border-l-8" 
-                [ngClass]="previewResult()?.isCorrect ? 'bg-green-50 border-green-500' : 'bg-red-50 border-red-500'">
-                <div class="flex items-center gap-4 mb-4">
-                  <span class="text-2xl">{{ previewResult()?.isCorrect ? '✅' : '❌' }}</span>
-                  <div>
-                    <h3 class="text-xl font-black uppercase tracking-tight"
-                      [class.text-green-700]="previewResult()?.isCorrect"
-                      [class.text-red-700]="!previewResult()?.isCorrect">
-                      {{ previewResult()?.isCorrect ? 'Correct Answer' : 'Incorrect Answer' }}
-                    </h3>
-                    <p class="text-xs font-bold opacity-60">Calculated Grade: {{ previewResult()?.grade }}%</p>
-                  </div>
-                </div>
-                <div class="prose prose-sm text-gray-700 font-medium leading-relaxed whitespace-pre-wrap" 
-                  [innerHTML]="previewResult()?.feedback">
-                </div>
-                
-                <button type="button" (click)="resetPreview()"
-                  class="mt-6 text-sm font-black text-blue-600 hover:underline flex items-center gap-1.5 cursor-pointer">
-                  <i class="pi pi-refresh"></i>
-                  <span>Try Again</span>
-                </button>
-              </div>
-            </div>
-          </div>
-          
-          <!-- Student Feedback Preview (Optional) -->
-          <div class="mt-8 bg-blue-100/50 rounded-none p-6 border border-blue-100">
-            <h4 class="text-xs font-black text-blue-600 uppercase tracking-widest mb-2">General Feedback (Shown after submission)</h4>
-            <div class="text-sm text-blue-800 font-medium leading-relaxed italic" [innerHTML]="questionForm.get('general_feedback')?.value || 'No feedback provided for this question.'"></div>
-          </div>
-        </div>
-      </div>
-
-      <form *ngIf="!isPreviewMode()" [formGroup]="questionForm" (ngSubmit)="onFormSubmit()" class="p-8 pb-32 space-y-8 animate-in fade-in duration-300">
-        
-        <!-- Review Comments & Feedback History -->
-        <div *ngIf="editMode() && (questionMetadata()?.comments?.length || questionMetadata()?.rejection_reason)" 
-             class="bg-blue-50/50 border border-blue-100 rounded-none p-6 space-y-4 mb-6 shadow-sm">
-          <div class="flex items-center justify-between border-b border-blue-100 pb-3">
-            <h3 class="text-xs font-black text-gray-800 uppercase tracking-widest flex items-center gap-2">
-              <i class="pi pi-comments text-blue-500 text-lg"></i>
-              Review Comments & Feedback History
-            </h3>
-            <span class="text-[10px] bg-blue-100 text-blue-800 px-2 py-0.5 rounded-none font-black uppercase tracking-wider">
-              {{ (questionMetadata()?.comments?.length || 0) + (questionMetadata()?.rejection_reason ? 1 : 0) }} items
             </span>
-          </div>
+            <span>{{ supabase.currentUserName }}</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </button>
 
-          <div class="space-y-4 max-h-[300px] overflow-y-auto pr-2">
-            <!-- Legacy Rejection Reason (Fallback) -->
-            <div *ngIf="questionMetadata()?.rejection_reason" class="flex gap-4">
-              <div class="flex-shrink-0 w-8 h-8 rounded-full bg-red-100 text-red-700 flex items-center justify-center font-bold text-xs uppercase shadow-sm">
-                {{ (questionMetadata()?.rejected_by || 'R').substring(0, 1) }}
+          <div *ngIf="showHeaderMenu()" class="rr-menu-panel" role="menu">
+            <a routerLink="/teacher/profile" (click)="showHeaderMenu.set(false)" class="rr-menu-user">
+              <div class="font-bold text-[#12284c]">{{ supabase.currentUserName }}</div>
+              <div class="text-xs text-[#4d4d4d] mt-0.5">
+                {{ isAdmin ? 'System Admin' : isAssistant ? 'Assistant Teacher' : 'Teacher' }}
               </div>
-              <div class="flex-1 bg-white border border-red-100 p-4 rounded-none shadow-sm">
-                <div class="flex items-center justify-between mb-1">
-                  <span class="text-xs font-black text-gray-900">{{ questionMetadata()?.rejected_by || 'Reviewer' }} (Legacy Rejection)</span>
-                  <span class="text-[10px] text-gray-400">{{ questionMetadata()?.rejected_at | date:'short' }}</span>
-                </div>
-                <div class="text-sm text-red-700 font-bold leading-relaxed">
-                  {{ questionMetadata()?.rejection_reason }}
-                </div>
-              </div>
+              <div class="text-xs text-[#666666]">{{ supabase.currentUser()?.email }}</div>
+            </a>
+
+            <div class="rr-menu-section">
+              <a routerLink="/teacher/profile" (click)="showHeaderMenu.set(false)" class="rr-menu-item no-underline">
+                My profile
+              </a>
+              <a [routerLink]="isAdmin ? '/admin' : '/teacher'" (click)="showHeaderMenu.set(false)" class="rr-menu-item no-underline">
+                {{ isAdmin ? 'Question Bank' : 'My Questions' }}
+              </a>
             </div>
 
-            <!-- Modern Comments List -->
-            <div *ngFor="let comment of questionMetadata()?.comments" class="flex gap-4">
-              <div class="flex-shrink-0 w-8 h-8 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-xs uppercase shadow-sm">
-                {{ comment.user.substring(0, 1) }}
-              </div>
-              <div class="flex-1 bg-white border border-blue-50 p-4 rounded-none shadow-sm">
-                <div class="flex items-center justify-between mb-1">
-                  <span class="text-xs font-black text-gray-900">{{ comment.user }}</span>
-                  <span class="text-[10px] text-gray-400">{{ comment.date | date:'short' }}</span>
-                </div>
-                <div class="text-sm text-gray-700 font-medium leading-relaxed whitespace-pre-wrap">
-                  {{ comment.text }}
-                </div>
-              </div>
+            <div class="rr-menu-section">
+              <button type="button" role="menuitem"
+                (click)="signOut()"
+                class="rr-menu-item rr-menu-item--danger">
+                Log out
+              </button>
             </div>
           </div>
+        </div>
+      </div>
+    </div>
+  </header>
 
-          <!-- Inline Comment Box -->
-          <div class="pt-3 border-t border-blue-100 flex gap-2">
-            <input type="text" [(ngModel)]="newCommentText" [ngModelOptions]="{standalone: true}"
-                   placeholder="Add a review comment or response..." 
-                   class="flex-1 px-4 py-2 border border-blue-200 rounded-none text-xs outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white font-medium">
-            <button type="button" (click)="addFormComment()" [disabled]="!newCommentText.trim() || loading()"
-                    class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-none font-bold text-xs flex items-center gap-1.5 disabled:opacity-50 transition-all">
-              <span *ngIf="loading()" class="animate-spin h-3.5 w-3.5 border-2 border-white border-t-transparent rounded-none"></span>
-              <i *ngIf="!loading()" class="pi pi-send"></i>
-              Send
+  <!-- Toast Banner -->
+  <div *ngIf="notification() as toast"
+    role="status"
+    class="qf-toast"
+    [class.is-error]="toast.type === 'error'"
+    [class.is-success]="toast.type === 'success'">
+    <b>{{ toast.message }}</b>
+    <button type="button" (click)="notification.set(null)" class="qf-toast-close" aria-label="Close notification">✕</button>
+  </div>
+
+  <div class="qf-container">
+    <!-- Top Header Row -->
+    <div class="qf-header-row">
+      <div>
+        <h1 class="qf-title">{{ editMode() ? 'Edit question' : 'Add a question' }}</h1>
+        <p class="qf-subtitle">
+          {{ displayStatus || 'Draft' }}, version {{ questionForm.get('version')?.value || 1 }}
+        </p>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <button *ngIf="canWithdrawToDraft"
+          type="button"
+          (click)="withdrawToDraft()"
+          [disabled]="withdrawing()"
+          class="qf-btn-outline">
+          {{ withdrawing() ? 'Withdrawing...' : 'Withdraw to draft' }}
+        </button>
+        <button type="button" (click)="cancel()" class="qf-btn-outline">
+          Back to my questions
+        </button>
+      </div>
+    </div>
+
+    <!-- Read-only Lock Notice -->
+    <div *ngIf="isLocked()" class="qf-lock-banner">
+      <b class="qf-badge is-fix">Locked</b>
+      <span>{{ lockReason }}</span>
+    </div>
+
+    <!-- 3-Step Chevron Bar -->
+    <div role="group" aria-label="Steps" class="qf-steps">
+      <button type="button"
+        (click)="setWizardStep(1)"
+        [attr.aria-pressed]="wizardStep() === 1"
+        class="qf-step qf-step--first"
+        [class.is-active]="wizardStep() === 1">
+        <b class="qf-step-name">1. Question</b>
+        <span class="qf-step-sub">
+          {{ wizardStep1TodoCount() === 0 ? 'All done' : (wizardStep1TodoCount() + (wizardStep1TodoCount() === 1 ? ' thing to do' : ' things to do')) }}
+        </span>
+      </button>
+
+      <button type="button"
+        (click)="setWizardStep(2)"
+        [attr.aria-pressed]="wizardStep() === 2"
+        class="qf-step qf-step--next"
+        [class.is-active]="wizardStep() === 2">
+        <b class="qf-step-name">2. Answers</b>
+        <span class="qf-step-sub">
+          {{ wizardStep2TodoCount() === 0 ? 'All done' : (wizardStep2TodoCount() + (wizardStep2TodoCount() === 1 ? ' thing to do' : ' things to do')) }}
+        </span>
+      </button>
+
+      <button type="button"
+        (click)="setWizardStep(3)"
+        [attr.aria-pressed]="wizardStep() === 3"
+        class="qf-step qf-step--next"
+        [class.is-active]="wizardStep() === 3">
+        <b class="qf-step-name">3. More details</b>
+        <span class="qf-step-sub">If you want</span>
+      </button>
+    </div>
+
+    <!-- Main Two-Column Form Body -->
+    <form [formGroup]="questionForm" (ngSubmit)="onFormSubmit()" class="qf-layout">
+      <!-- LEFT COLUMN -->
+      <div class="qf-main">
+        <!-- Write / Student View Toggle -->
+        <div role="group" aria-label="Mode" class="qf-mode-toggle">
+          <button type="button"
+            (click)="isPreviewMode.set(false)"
+            [attr.aria-pressed]="!isPreviewMode()"
+            [class.is-active]="!isPreviewMode()">
+            Write
+          </button>
+          <button type="button"
+            (click)="isPreviewMode.set(true)"
+            [attr.aria-pressed]="isPreviewMode()"
+            [class.is-active]="isPreviewMode()">
+            Student view
+          </button>
+        </div>
+
+        <!-- ========================================================= -->
+        <!-- STUDENT VIEW PREVIEW                                      -->
+        <!-- ========================================================= -->
+        <div *ngIf="isPreviewMode()" class="qf-student-preview">
+          <p class="qf-step-desc" style="margin-bottom: 16px">
+            This is how students will see the question during the exam.
+          </p>
+          <h2 lang="km" class="qf-preview-question">
+            {{ questionForm.get('question_text')?.value || '(No question text written yet)' }}
+          </h2>
+          <div *ngIf="imagePreview() || questionForm.get('image_url')?.value" class="mb-5">
+            <img [src]="imagePreview() || questionForm.get('image_url')?.value"
+              alt="Question picture"
+              class="max-h-72 border border-[#cccccc]" />
+          </div>
+
+          <ul *ngIf="questionForm.get('qtype')?.value === 'multichoice' || questionForm.get('qtype')?.value === 'truefalse'"
+            class="qf-preview-choices">
+            <li *ngFor="let ctrl of answers.controls; let i = index"
+              class="qf-preview-choice cursor-pointer"
+              [class.is-picked]="studentSelectedAnswers().includes(i)"
+              (click)="toggleStudentAnswer(i)">
+              <input [type]="questionForm.get('single')?.value !== false ? 'radio' : 'checkbox'"
+                name="student_preview_choice"
+                [checked]="studentSelectedAnswers().includes(i)"
+                (click)="$event.stopPropagation()"
+                (change)="toggleStudentAnswer(i)"
+                [id]="'preview_opt_' + i" />
+              <label [for]="'preview_opt_' + i" lang="km" class="flex-1 cursor-pointer" (click)="$event.stopPropagation()">
+                <span>{{ ctrl.get('answer_text')?.value || ('Answer ' + (i + 1)) }}</span>
+                <img *ngIf="ctrl.get('image_url')?.value"
+                  [src]="ctrl.get('image_url')?.value"
+                  alt="Answer picture"
+                  class="block mt-2 max-h-24 border border-[#cccccc]" />
+              </label>
+            </li>
+          </ul>
+
+          <div *ngIf="questionForm.get('qtype')?.value === 'multichoice' || questionForm.get('qtype')?.value === 'truefalse'" class="rr-student-bar">
+            <button type="button"
+              (click)="checkPreviewAnswer()"
+              [disabled]="studentSelectedAnswers().length === 0"
+              class="rr-btn-blue">
+              Check answer
             </button>
+            <button *ngIf="studentSelectedAnswers().length > 0 || previewResult()"
+              type="button"
+              (click)="studentSelectedAnswers.set([]); previewResult.set(null)"
+              class="rr-btn-outline">
+              Try again
+            </button>
+            <div *ngIf="previewResult() as res" role="status" class="rr-student-result">
+              <b>Score: {{ res.grade }}%</b>
+              <span> — {{ res.feedback }}</span>
+            </div>
+          </div>
+
+          <div *ngIf="questionForm.get('qtype')?.value === 'shortanswer' || questionForm.get('qtype')?.value === 'numerical'" class="mt-4">
+            <input type="text" class="qf-input" placeholder="Student types answer here..." />
+          </div>
+
+          <div *ngIf="questionForm.get('qtype')?.value === 'essay'" class="mt-4">
+            <textarea rows="4" class="qf-textarea" placeholder="Student writes essay response here..."></textarea>
           </div>
         </div>
 
-        <!-- General Information Section -->
-        <section class="space-y-6">
-          <h2 class="text-lg font-bold text-gray-900 border-b border-blue-50 flex items-center gap-2">
-            <span class="bg-blue-100 text-blue-600 w-6 h-6 rounded-none flex items-center justify-center text-[10px] font-black uppercase">01</span>
-            General Information
-          </h2>
-          
-          <div class="grid grid-cols-1 gap-6">
-            <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
-              <div class="md:col-span-3">
-                <div class="flex items-center justify-between mb-1">
-                  <label class="block text-sm font-bold text-gray-700">Question Type</label>
-                  <a [routerLink]="['/teacher/guide', questionForm.get('qtype')?.value || '']" target="_blank" class="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 transition-colors">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor">
-                      <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd" />
-                    </svg>
-                    View Type Guide
-                  </a>
-                </div>
-                <div class="relative">
-                  <select formControlName="qtype"
-                    class="mt-1 block w-full border-blue-300 shadow-sm focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none p-4 pl-12 border bg-white font-bold transition-all appearance-none cursor-pointer">
-                    <option *ngFor="let type of questionTypes" [value]="type.value">{{ type.label }}</option>
-                  </select>
-                  <div class="absolute left-4 top-1/2 -translate-y-1/2 text-blue-500 pointer-events-none">
-                    <i [class]="getSelectedTypeInfo()?.icon || 'pi pi-question-circle'" class="text-xl"></i>
-                  </div>
-                </div>
-              </div>
+        <!-- ========================================================= -->
+        <!-- STEP 1: QUESTION                                          -->
+        <!-- ========================================================= -->
+        <section *ngIf="!isPreviewMode() && wizardStep() === 1" aria-label="Step 1, question">
+          <h2 class="qf-section-title">Write the question</h2>
+          <p class="qf-step-desc">Choose the type, pick a category, and write what students should answer.</p>
 
-              <!-- Modern Info Box -->
-              <div class="md:col-span-1">
-                <div class="h-full bg-blue-900 text-white p-4 relative overflow-hidden group min-h-[80px] flex flex-col justify-center">
-                  <div class="relative z-10">
-                    <h5 class="text-[9px] font-black uppercase tracking-[0.2em] mb-1 opacity-70">Moodle Concept</h5>
-                    <p class="text-[11px] leading-tight font-medium italic opacity-90 group-hover:opacity-100 transition-opacity">
-                      {{ getSelectedTypeInfo()?.info }}
-                    </p>
-                  </div>
-                  <div class="absolute -right-2 -bottom-2 opacity-5 scale-150 group-hover:scale-[2] transition-transform duration-1000">
-                    <i [class]="getSelectedTypeInfo()?.icon" class="text-7xl"></i>
-                  </div>
-                </div>
-              </div>
-            </div>
+          <div class="qf-field-grid">
+            <label class="qf-label">
+              Question type
+              <select formControlName="qtype" class="qf-select">
+                <option value="multichoice">Multiple choice</option>
+                <option value="truefalse">True/False</option>
+                <option value="shortanswer">Short answer</option>
+                <option value="matching">Matching</option>
+                <option value="numerical">Numerical</option>
+                <option value="essay">Essay</option>
+              </select>
+            </label>
 
-            <!-- Smart Advice Bar -->
-            <div *ngIf="getSelectedTypeInfo()?.advice" 
-              class="p-4 bg-blue-50 border-l-4 border-blue-600 animate-in slide-in-from-left-4 duration-300">
-              <div class="flex gap-3">
-                <div class="text-blue-600">
-                  <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-                    <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd" />
-                  </svg>
-                </div>
-                <div>
-                  <h6 class="text-[10px] font-black text-blue-900 uppercase tracking-widest mb-1">Creation Tip</h6>
-                  <p class="text-xs text-blue-800 font-medium leading-relaxed">{{ getSelectedTypeInfo()?.advice }}</p>
-                </div>
-              </div>
-            </div>
-
-            <div>
-              <div class="flex items-center justify-between mb-1">
-                <label class="block text-sm font-bold text-gray-700">Category</label>
-                <button type="button" (click)="showNewCategory.set(!showNewCategory())"
-                  class="text-xs font-bold flex items-center gap-1 transition-colors"
-                  [ngClass]="showNewCategory() ? 'text-gray-400 hover:text-gray-600' : 'text-blue-600 hover:text-blue-800'">
-                  <svg *ngIf="!showNewCategory()" xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M12 4v16m8-8H4" />
-                  </svg>
-                  <svg *ngIf="showNewCategory()" xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                  </svg>
-                  {{ showNewCategory() ? 'Cancel' : '+ New Category' }}
-                </button>
-              </div>
-              <select formControlName="category_id"
-                class="mt-1 block w-full border-blue-300 shadow-sm focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none p-3 border bg-gray-50/50 font-medium transition-all">
-                <option [ngValue]="null">No Category</option>
+            <label class="qf-label">
+              Category
+              <select formControlName="category_id" class="qf-select">
+                <option [ngValue]="null">Choose a category</option>
                 <option *ngFor="let cat of formCategories()" [ngValue]="cat.id">
-                  {{ '—'.repeat(cat.depth) }}{{ cat.depth > 0 ? ' ' : '' }}{{ cat.name }}
+                  {{ '— '.repeat(cat.depth) }}{{ cat.name }}
                 </option>
               </select>
-
-              <!-- Inline Create Category Form -->
-              <div *ngIf="showNewCategory()" class="mt-3 p-4 bg-blue-50/50 border border-blue-100 rounded-none space-y-3 animate-in fade-in slide-in-from-top-2 duration-200">
-                <div class="flex flex-col md:flex-row gap-3">
-                  <div class="flex-1">
-                    <label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">Category Name</label>
-                    <input type="text" [ngModel]="newCategoryName()" (ngModelChange)="newCategoryName.set($event)" [ngModelOptions]="{standalone: true}"
-                      placeholder="e.g. Chapter 1 - Introduction"
-                      class="block w-full border-blue-300 shadow-sm focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none p-2.5 border bg-white font-medium transition-all">
-                  </div>
-                  
-                  <div *ngIf="isAdmin" class="md:mt-5">
-                    <label class="flex items-center gap-2 px-3 py-2 bg-blue-100 border border-blue-200 cursor-pointer group hover:bg-blue-200 transition-colors h-[42px]">
-                      <input type="checkbox" [ngModel]="newCategoryIsGlobal()" (ngModelChange)="newCategoryIsGlobal.set($event)" [ngModelOptions]="{standalone: true}" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
-                      <span class="text-[10px] font-black text-blue-800 uppercase">Global</span>
-                    </label>
-                  </div>
-                </div>
-
-                <div>
-                  <label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">Parent Category (Optional)</label>
-                  <select [ngModel]="newCategoryParent()" (ngModelChange)="newCategoryParent.set($event)" [ngModelOptions]="{standalone: true}"
-                    class="block w-full border-blue-300 shadow-sm focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none p-2.5 border bg-white font-medium transition-all">
-                    <option [ngValue]="null">— Top Level (No Parent) —</option>
-                    <option *ngFor="let cat of formCategories()" [ngValue]="cat.id">
-                      {{ '—'.repeat(cat.depth) }}{{ cat.depth > 0 ? ' ' : '' }}{{ cat.name }}
-                    </option>
-                  </select>
-                </div>
-                <div class="flex items-center gap-2 pt-1">
-                  <button type="button" (click)="createCategory()" [disabled]="!newCategoryName().trim() || creatingCategory()"
-                    class="px-5 py-2 bg-blue-600 text-white rounded-none font-bold text-xs hover:bg-blue-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2">
-                    <span *ngIf="creatingCategory()" class="animate-spin h-3 w-3 border-2 border-white border-t-transparent rounded-none"></span>
-                    {{ creatingCategory() ? 'Creating...' : 'Create Category' }}
-                  </button>
-                  <button type="button" (click)="showNewCategory.set(false); newCategoryName.set(''); newCategoryParent.set(null); newCategoryIsGlobal.set(false)"
-                    class="px-4 py-2 text-gray-400 hover:text-gray-600 font-bold text-xs transition">
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div>
-              <label class="block text-sm font-bold text-gray-700">Question Name (Internal)</label>
-              <input type="text" formControlName="name" placeholder="e.g. History_Q1_FrenchRevolution"
-                class="mt-1 block w-full border-blue-300 shadow-sm focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none p-3 border bg-gray-50/50 font-medium transition-all">
-            </div>
-
-            <div>
-              <div class="flex items-center justify-between mb-1.5">
-                <div class="flex items-center gap-2">
-                  <label class="block text-sm font-bold text-gray-700">Question Text</label>
-                  <button *ngIf="spellUndoHistory.length > 0"
-                    type="button"
-                    (click)="undoSpellCorrection()"
-                    class="text-[11px] px-2.5 py-0.5 bg-amber-100 hover:bg-amber-200 text-amber-800 font-bold rounded-full transition flex items-center gap-1 shadow-sm"
-                    title="ត្រឡប់ពាក្យកែតម្រូវចុងក្រោយវិញ">
-                    <span>↩️</span> ត្រឡប់វិញ (Undo)
-                  </button>
-                </div>
-
-                <!-- Khmer Spell Check Trigger Button -->
-                <button type="button" (click)="toggleSpellCheck()"
-                  class="text-xs px-3 py-1 font-bold rounded-full transition-all flex items-center gap-1.5 cursor-pointer border shadow-sm"
-                  [ngClass]="{
-                    'bg-blue-600 text-white border-blue-600 ring-2 ring-blue-300': spellCheckActive(),
-                    'bg-white text-gray-700 border-gray-300 hover:border-blue-500 hover:text-blue-600': !spellCheckActive()
-                  }">
-                  <span>🔍 ពិនិត្យអក្ខរាវិរុទ្ធ (Khmer Spell Check)</span>
-                  <span *ngIf="spellCheckActive() && questionSpellErrorsCount() > 0" 
-                    class="bg-rose-500 text-white text-[10px] px-1.5 py-0.5 rounded-full font-black animate-pulse">
-                    {{ questionSpellErrorsCount() }} កំហុស
-                  </span>
-                  <span *ngIf="spellCheckActive() && questionSpellErrorsCount() === 0" 
-                    class="bg-emerald-500 text-white text-[10px] px-1.5 py-0.5 rounded-full font-black">
-                    ✓ ត្រឹមត្រូវទាំងអស់
-                  </span>
-                </button>
-              </div>
-
-              <!-- Quick-fix Chips Bar (Shown right above the text when typos are found in Question Text) -->
-              <div *ngIf="spellCheckActive() && questionSpellErrorsCount() > 0" 
-                   class="mt-2 flex items-center gap-1.5 flex-wrap p-2 bg-rose-50/70 border border-rose-200/80 rounded-xl animate-in fade-in duration-150">
-                <span class="text-[11px] font-black text-rose-700 flex items-center gap-1 shrink-0">
-                  <span>⚠️</span> {{ questionSpellErrorsCount() }} ពាក្យសង្ស័យខុសក្នុងសំណួរ:
-                </span>
-                <ng-container *ngFor="let token of getInvalidTokens()">
-                  <button type="button"
-                    *ngIf="getPrimarySuggestion(token.text); else noFormSugChip"
-                    (click)="quickFixToken(token, getPrimarySuggestion(token.text)!)"
-                    class="text-[11px] font-bold px-2.5 py-0.5 rounded-full border border-rose-300 bg-white text-rose-800 hover:bg-rose-100 hover:border-rose-400 transition flex items-center gap-1 shadow-2xs group cursor-pointer"
-                    [title]="'ចុចដើម្បីកែ «' + token.text + '» ➔ «' + getPrimarySuggestion(token.text) + '» ភ្លាមៗ'">
-                    <span class="line-through opacity-75">{{ token.text }}</span>
-                    <span class="text-emerald-700 font-extrabold group-hover:scale-105 transition-transform">➔ {{ getPrimarySuggestion(token.text) }}</span>
-                    <span class="text-[9px] bg-emerald-100 text-emerald-800 px-1 rounded-sm ml-0.5">កែ ✓</span>
-                  </button>
-                  <ng-template #noFormSugChip>
-                    <button type="button"
-                      (click)="onWordAction(token, $event)"
-                      class="text-[11px] font-bold px-2 py-0.5 rounded-full border border-rose-300 bg-white text-rose-700 hover:bg-rose-100 transition cursor-pointer">
-                      <span>{{ token.text }}</span>
-                      <span class="text-gray-400 text-[10px]">?</span>
-                    </button>
-                  </ng-template>
-                </ng-container>
-              </div>
-
-              <!-- Single Direct Text Editor Container (No other box!) -->
-              <div class="relative w-full rounded-none border border-blue-300 bg-white shadow-sm overflow-hidden focus-within:ring-4 focus-within:ring-blue-500/10 focus-within:border-blue-500 min-h-[120px] mt-1">
-                <!-- Backdrop Layer: Displays red wavy underlines and highlights behind transparent textarea -->
-                <div *ngIf="spellCheckActive()"
-                     #formBackdropRef
-                     class="spell-backdrop absolute inset-0 p-3 text-base leading-relaxed whitespace-pre-wrap break-words pointer-events-none select-none overflow-y-auto"
-                     style="color: transparent; box-sizing: border-box; font-family: inherit; margin: 0; border: 1px solid transparent; letter-spacing: normal; word-spacing: normal;"
-                     aria-hidden="true"><ng-container *ngFor="let token of spellCheckReport()?.tokens"><span *ngIf="!token.isValid; else validToken" class="text-transparent bg-rose-200/70 underline decoration-wavy decoration-rose-500 decoration-2 select-none" style="text-underline-offset: 3px;">{{ token.text }}</span><ng-template #validToken><span>{{ token.text }}</span></ng-template></ng-container></div>
-
-                <!-- Native Textarea: Handles typing, mouse clicks, and contextmenu for inline spellcheck -->
-                <textarea formControlName="question_text" rows="4"
-                  (scroll)="syncBackdropScroll($event)"
-                  (click)="onEditorClick($event)"
-                  (contextmenu)="onEditorContextMenu($event)"
-                  [placeholder]="questionForm.get('qtype')?.value === 'ddwtos' ? 'Use [[1]], [[2]] for the gaps. e.g. The capital of [[1]] is [[2]].' : 'What is the primary cause of...'"
-                  class="relative z-10 block w-full p-3 bg-transparent text-base leading-relaxed outline-none resize-y"
-                  style="box-sizing: border-box; margin: 0; border: 1px solid transparent; letter-spacing: normal; word-spacing: normal;"></textarea>
-              </div>
-            </div>
-
-            <!-- Floating Suggestion Context Menu Popup -->
-            <div *ngIf="activeSuggestion()" 
-              class="spell-suggestion-popup absolute z-[9999] bg-white border border-gray-200 rounded-2xl shadow-2xl p-3 w-[350px] animate-in zoom-in-95 duration-150 backdrop-blur-md"
-              [style.left.px]="activeSuggestion()!.x"
-              [style.top.px]="activeSuggestion()!.y"
-              (click)="$event.stopPropagation()">
-              
-              <div class="flex items-center justify-between border-b border-gray-100 pb-2 mb-2">
-                <div class="flex items-center gap-2">
-                  <span class="text-rose-500 font-black text-xs">❌</span>
-                  <span class="font-bold text-xs text-gray-800 font-mono">{{ activeSuggestion()!.token.text }}</span>
-                  <a *ngIf="activeSuggestion()?.token?.text"
-                     [href]="getKhmerDictUrl(activeSuggestion()!.token.text)"
-                     target="khmerdict_window"
-                     (click)="openKhmerDict(activeSuggestion()!.token.text, $event)"
-                     class="text-[9px] text-blue-500 hover:text-blue-700 hover:underline flex items-center gap-0.5"
-                     title="ស្វែងរកក្នុងវចនានុក្រម KhmerDict">
-                    <span>📖 វចនានុក្រម ↗</span>
-                  </a>
-                </div>
-                <button type="button" (mousedown)="$event.preventDefault(); $event.stopPropagation()" (click)="closeSuggestionMenu($event)" class="text-gray-400 hover:text-gray-600 text-xs font-bold">✕</button>
-              </div>
-
-              <!-- Suggestions List with Meaning -->
-              <div class="mb-2">
-                <span class="text-[10px] font-black uppercase text-gray-400 tracking-wider block mb-1.5">💡 តើអ្នកចង់សរសេរពាក្យនេះមែនទេ? (Suggestions & Meaning):</span>
-                
-                <div *ngIf="activeSuggestion()!.suggestions.length === 0" class="text-xs text-gray-400 italic py-1">
-                  គ្មានសំណើកែតម្រូវជិតស្និទ្ធក្នុងវចនានុក្រម
-                </div>
-
-                <div class="space-y-1.5 max-h-64 overflow-y-auto pr-0.5">
-                  <div *ngFor="let s of activeSuggestion()!.suggestions"
-                    (click)="applySuggestion(activeSuggestion()!.token, s)"
-                    class="w-full text-left p-2 rounded-xl transition border border-blue-100/60 hover:border-blue-300 hover:bg-blue-50/80 group cursor-pointer">
-                    <div class="flex items-center justify-between gap-1.5">
-                      <div class="flex items-center gap-1.5">
-                        <span class="text-xs font-extrabold text-blue-800 group-hover:text-blue-950">{{ s }}</span>
-                        <a [href]="getKhmerDictUrl(s)" target="khmerdict_window"
-                           (click)="openKhmerDict(s, $event)"
-                           class="text-gray-400 hover:text-blue-600 hover:bg-white p-0.5 rounded text-[11px] transition"
-                           title="មើលក្នុងវចនានុក្រម KhmerDict">
-                          📖
-                        </a>
-                      </div>
-                      <span class="text-[10px] text-blue-700 bg-white group-hover:bg-blue-600 group-hover:text-white font-bold px-2 py-0.5 rounded-md border border-blue-200 transition shrink-0">
-                        កែតម្រូវ ✓
-                      </span>
-                    </div>
-                    <p *ngIf="getWordDefinition(s)" class="text-[11px] text-slate-600 font-normal leading-snug line-clamp-2 mt-1 select-text">
-                      {{ getWordDefinition(s) }}
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Context Actions -->
-              <div class="border-t border-gray-100 pt-2 space-y-1">
-                <button type="button" (click)="addWordToDictionary(activeSuggestion()!.token)"
-                  class="w-full text-left px-2 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50 rounded-lg transition flex items-center gap-1.5 cursor-pointer">
-                  <span>➕ បន្ថែមទៅវចនានុក្រម (Add to Dictionary)</span>
-                </button>
-
-                <button type="button" (click)="ignoreSpellWord(activeSuggestion()!.token)"
-                  class="w-full text-left px-2 py-1 text-[11px] font-semibold text-gray-600 hover:bg-gray-100 rounded-lg transition flex items-center gap-1.5 cursor-pointer">
-                  <span>👁️ រំលងពាក្យនេះ (Ignore Once)</span>
-                </button>
-              </div>
-            </div>
-
-            <!-- Image Support -->
-            <div *ngIf="questionForm.get('qtype')?.value !== 'coderunner'" class="space-y-4 pt-4 border-t border-blue-100/50">
-              <div class="flex items-center justify-between">
-                <label class="block text-xs font-black text-gray-400 uppercase tracking-widest">
-                  {{ questionForm.get('qtype')?.value === 'ddimageortext' ? 'Background Image (Required)' : 'Question Illustration (Optional)' }}
-                </label>
-                
-                <button *ngIf="!imagePreview() && !showImageUpload()" 
-                  type="button" (click)="showImageUpload.set(true)"
-                  class="text-xs bg-blue-50 hover:bg-blue-100 text-blue-600 px-3 py-1.5 rounded-none font-bold transition flex items-center gap-1">
-                  <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M12 4v16m8-8H4" />
-                  </svg>
-                  Add Illustration
-                </button>
-              </div>
-              
-              <!-- Upload Area -->
-              <div *ngIf="!imagePreview() || showImageUpload()" 
-                class="relative border-2 border-dashed border-blue-100 rounded-3xl p-8 text-center bg-gray-50 hover:bg-white hover:border-blue-400 transition-all cursor-pointer group"
-                (dragover)="$event.preventDefault()" (drop)="onDrop($event)" (click)="fileInput.click()">
-                <input type="file" #fileInput (change)="onFileSelected($event)" accept="image/*" class="hidden">
-                <div *ngIf="!uploading()" class="space-y-4">
-                  <div class="w-16 h-16 bg-blue-100 text-blue-600 rounded-none flex items-center justify-center mx-auto shadow-sm group-hover:scale-110 transition">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                    </svg>
-                  </div>
-                  <p class="text-gray-600 font-bold">Drag image here or <span class="text-blue-600">click to browse</span></p>
-                </div>
-                <div *ngIf="uploading()" class="animate-pulse flex flex-col items-center">
-                  <div class="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-none animate-spin mb-2"></div>
-                  <p class="text-blue-600 font-bold">Processing Image...</p>
-                </div>
-              </div>
-
-              <!-- Static Preview Area (non drag-and-drop question types) -->
-              <div *ngIf="imagePreview() && !uploading() && !['ddimageortext', 'ddmarker'].includes(questionForm.get('qtype')?.value!)" class="relative rounded-3xl overflow-hidden shadow-2xl border-4 border-white bg-gray-100 p-2">
-                <img [src]="imagePreview()" class="max-h-[300px] object-contain block mx-auto rounded-2xl">
-                <!-- Delete Image Button -->
-                <button type="button" (click)="removeImage()" 
-                  class="absolute top-4 right-4 bg-red-600 text-white p-2 rounded-none shadow-lg hover:bg-red-700 transition transform hover:scale-110">
-                  <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-                    <path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd" />
-                  </svg>
-                </button>
-              </div>
-
-              <!-- Interactive Preview Area (drag and drop questions) -->
-              <div *ngIf="imagePreview() && !uploading() && ['ddimageortext', 'ddmarker'].includes(questionForm.get('qtype')?.value!)" class="space-y-4">
-                <div class="flex items-center justify-between mb-2">
-                   <div class="flex items-center gap-2">
-                      <span class="bg-blue-600 w-2 h-2 rounded-none animate-ping"></span>
-                      <span class="text-xs font-bold text-gray-500 uppercase tracking-widest">Interactive Designer</span>
-                   </div>
-                   <button type="button" (click)="togglePreview()" 
-                      class="text-xs font-bold px-3 py-1.5 rounded-none transition-all border"
-                      [ngClass]="isPreviewMode() ? 'bg-blue-600 text-white border-blue-600 shadow-lg' : 'bg-white text-gray-600 border-blue-100 hover:bg-gray-50'">
-                      {{ isPreviewMode() ? 'Exit Student View' : 'Preview as Student' }}
-                   </button>
-                </div>
-
-                <div class="relative rounded-3xl overflow-hidden shadow-2xl border-4 border-white select-none bg-gray-200"
-                  (mouseup)="stopDragging()" (mouseleave)="stopDragging()">
-                  
-                  <img id="previewImg" [src]="imagePreview()" class="w-full max-h-[600px] object-contain block mx-auto pointer-events-none select-none">
-                  
-                  <!-- SVG Overlays for Drop Zones (Designer mode for ddmarker) -->
-                  <svg *ngIf="questionForm.get('qtype')?.value === 'ddmarker' && !isPreviewMode()" 
-                    class="absolute inset-0 w-full h-full pointer-events-none z-10">
-                    <ng-container *ngFor="let answer of answers.controls; let i=index">
-                      <!-- Circle -->
-                      <circle *ngIf="answer.get('marker_shape')?.value === 'circle' && answer.get('marker_coords')?.value"
-                        [attr.cx]="answer.get('marker_coords')?.value.split(';')[0]?.split(',')[0] + '%'"
-                        [attr.cy]="answer.get('marker_coords')?.value.split(';')[0]?.split(',')[1] + '%'"
-                        [attr.r]="answer.get('marker_coords')?.value.split(';')[1] + '%'"
-                        fill="rgba(59, 130, 246, 0.3)" stroke="#3b82f6" stroke-width="2" />
-                      
-                      <!-- Rectangle -->
-                      <rect *ngIf="answer.get('marker_shape')?.value === 'rectangle' && answer.get('marker_coords')?.value"
-                        [attr.x]="answer.get('marker_coords')?.value.split(';')[0]?.split(',')[0] + '%'"
-                        [attr.y]="answer.get('marker_coords')?.value.split(';')[0]?.split(',')[1] + '%'"
-                        [attr.width]="answer.get('marker_coords')?.value.split(';')[1]?.split(',')[0] + '%'"
-                        [attr.height]="answer.get('marker_coords')?.value.split(';')[1]?.split(',')[1] + '%'"
-                        fill="rgba(168, 85, 247, 0.3)" stroke="#a855f7" stroke-width="2" />
-
-                      <!-- Polygon -->
-                      <polygon *ngIf="answer.get('marker_shape')?.value === 'polygon' && answer.get('marker_coords')?.value"
-                        [attr.points]="getSvgPolygonPoints(answer.get('marker_coords')?.value)"
-                        fill="rgba(16, 185, 129, 0.3)" stroke="#10b981" stroke-width="2" />
-                    </ng-container>
-                  </svg>
-
-                  <!-- Markers (Always Draggable) -->
-                  <ng-container *ngIf="questionForm.get('qtype')?.value === 'ddimageortext' && !isPreviewMode()">
-                    <div *ngFor="let answer of answers.controls; let i=index" 
-                      [style.left.%]="answer.get('x')?.value" [style.top.%]="answer.get('y')?.value"
-                      (mousedown)="startDragging(i, $event)"
-                      [ngClass]="{
-                        'bg-blue-600': answer.get('fraction')?.value == 100,
-                        'bg-purple-600': answer.get('fraction')?.value == 50,
-                        'bg-emerald-600': answer.get('fraction')?.value == 0
-                      }"
-                      class="absolute -translate-x-1/2 -translate-y-1/2 text-white px-3 py-1.5 rounded-none shadow-xl text-xs font-black whitespace-nowrap border-2 border-white transition-all cursor-grab active:cursor-grabbing hover:scale-110 z-10">
-                      {{ answer.get('answer_text')?.value || 'Label ' + (i+1) }}
-                    </div>
-                  </ng-container>
-
-                  <!-- Student Mode Zones (Targets) -->
-                  <ng-container *ngIf="questionForm.get('qtype')?.value === 'ddimageortext' && isPreviewMode()">
-                    <div *ngFor="let answer of answers.controls; let i=index" 
-                      [style.left.%]="answer.get('x')?.value" [style.top.%]="answer.get('y')?.value"
-                      class="absolute -translate-x-1/2 -translate-y-1/2 w-[120px] h-[40px] border-2 border-dashed border-white/50 bg-black/20 rounded-none flex items-center justify-center z-0">
-                      <span class="text-[10px] text-white/20 font-bold uppercase">{{ i + 1 }}</span>
-                    </div>
-
-                  <!-- Draggable labels that have been placed on image -->
-                  <ng-container *ngIf="['ddimageortext', 'ddmarker'].includes(questionForm.get('qtype')?.value!)">
-                    <ng-container *ngFor="let answer of answers.controls; let i=index">
-                      <div *ngIf="studentPlacement()[i]"
-                        [style.left.%]="studentPlacement()[i]?.x" [style.top.%]="studentPlacement()[i]?.y"
-                        (mousedown)="startDragging(i, $event)"
-                        class="absolute -translate-x-1/2 -translate-y-1/2 bg-blue-600 text-white px-3 py-1.5 rounded-none shadow-xl text-xs font-black whitespace-nowrap border-2 border-white transition-all cursor-grab active:cursor-grabbing hover:scale-110 z-40">
-                        {{ answer.get('answer_text')?.value }}
-                      </div>
-                    </ng-container>
-                  </ng-container>
-
-                  <!-- Label Bank (Dock) -->
-                  <div *ngIf="['ddimageortext', 'ddmarker'].includes(questionForm.get('qtype')?.value!) && isPreviewMode()" 
-                    class="absolute bottom-0 left-0 right-0 bg-black/60 backdrop-blur-md p-4 flex flex-wrap gap-3 justify-center border-t border-white/10 z-30">
-                    <div *ngFor="let answer of answers.controls; let i=index">
-                      <div (mousedown)="startDragging(i, $event)"
-                        [class.invisible]="questionForm.get('qtype')?.value === 'ddimageortext' ? studentPlacement()[i] : (!answer.get('marker_infinite')?.value && studentPlacement()[i])"
-                        class="bg-blue-600/80 hover:bg-blue-600 text-white px-3 py-1.5 rounded-none shadow-lg text-xs font-black whitespace-nowrap border border-white/20 transition-all cursor-grab active:cursor-grabbing">
-                        {{ answer.get('answer_text')?.value || 'Marker ' + (i+1) }}
-                      </div>
-                    </div>
-                  </div>
-                </ng-container>
-
-                  <!-- Delete Image Button -->
-                  <button *ngIf="!isPreviewMode()" type="button" (click)="removeImage()" 
-                    class="absolute top-4 right-4 bg-red-600 text-white p-2 rounded-none shadow-lg hover:bg-red-700 transition transform hover:scale-110">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-                      <path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd" />
-                    </svg>
-                  </button>
-                </div>
-              </div>
-            </div>
+            </label>
           </div>
-        </section>
 
-        <!-- Question Options Section (Specific to MCQ) -->
-        <section class="space-y-6" *ngIf="questionForm.get('qtype')?.value === 'multichoice'">
-          <h2 class="text-lg font-bold text-gray-900 border-b border-blue-50 flex items-center gap-2">
-            <span class="bg-blue-100 text-blue-600 w-6 h-6 rounded-none flex items-center justify-center text-[10px] font-black uppercase">02</span>
-            Question Options
-          </h2>
-          
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div>
-              <label class="block text-sm font-bold text-gray-700">One or multiple answers?</label>
-              <select formControlName="single"
-                class="mt-1 block w-full border-blue-300 shadow-sm focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none p-3 border bg-gray-50/50 font-medium transition-all">
-                <option [ngValue]="true">One answer only</option>
-                <option [ngValue]="false">Multiple answers allowed</option>
-              </select>
+          <label class="qf-label" style="margin-top: 20px">
+            Question
+            <div class="qf-spell-field">
+              <div *ngIf="showSpellPanel() && questionSpellErrorsCount() > 0"
+                #qSpellBackdrop
+                aria-hidden="true"
+                lang="km"
+                class="qf-spell-backdrop qf-spell-backdrop--textarea">
+                <ng-container *ngFor="let t of getSpellHighlightTokens(spellCheckReport())"><span *ngIf="!t.isValid && t.isKhmer && t.text.trim().length > 0" class="qf-spell-mark">{{ t.text }}</span><ng-container *ngIf="t.isValid || !t.isKhmer || t.text.trim().length === 0">{{ t.text }}</ng-container></ng-container>
+              </div>
+              <textarea formControlName="question_text"
+                rows="4"
+                lang="km"
+                placeholder="Write your question here..."
+                (scroll)="syncWizardSpellScroll($event, 'q')"
+                class="qf-textarea qf-textarea--lg qf-spell-control"></textarea>
             </div>
+          </label>
 
-            <div>
-              <label class="block text-sm font-bold text-gray-700">Shuffle the choices?</label>
-              <select formControlName="shuffleanswers"
-                class="mt-1 block w-full border-blue-300 shadow-sm focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none p-3 border bg-gray-50/50 font-medium transition-all">
-                <option [ngValue]="true">Yes</option>
-                <option [ngValue]="false">No</option>
-              </select>
-            </div>
+          <label class="qf-label" style="margin-top: 20px">
+            Short title (optional — auto-filled if left blank)
+            <input type="text"
+              formControlName="name"
+              lang="km"
+              placeholder="e.g. AI ethics in the workplace"
+              class="qf-input" />
+          </label>
 
-            <div>
-              <label class="block text-sm font-bold text-gray-700">Number the choices?</label>
-              <select formControlName="answernumbering"
-                class="mt-1 block w-full border-blue-300 shadow-sm focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none p-3 border bg-gray-50/50 font-medium transition-all">
-                <option value="abc">a., b., c., ...</option>
-                <option value="ABCD">A., B., C., ...</option>
-                <option value="123">1., 2., 3., ...</option>
-                <option value="none">No numbering</option>
-              </select>
-            </div>
-          </div>
-        </section>
-
-        <!-- Gap Fill Options Section (Specific to Gap Fill) -->
-        <section class="space-y-6" *ngIf="questionForm.get('qtype')?.value === 'gapfill'">
-          <h2 class="text-lg font-bold text-gray-900 border-b border-blue-50 flex items-center gap-2">
-            <span class="bg-blue-100 text-blue-600 w-6 h-6 rounded-none flex items-center justify-center text-[10px] font-black uppercase">02</span>
-            Gap Fill Options
-          </h2>
-          
-          <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
-            <div>
-              <label class="block text-sm font-bold text-gray-700">Gapfill Mode</label>
-              <select formControlName="gapfill_mode"
-                class="mt-1 block w-full border-blue-300 shadow-sm focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none p-3 border bg-gray-50/50 font-medium transition-all">
-                <option value="dragdrop">Drag and Drop</option>
-                <option value="dropdown">Dropdown List</option>
-                <option value="gapfill">Text Input</option>
-              </select>
-            </div>
-
-            <div>
-              <label class="block text-sm font-bold text-gray-700">Delimiters</label>
-              <input type="text" formControlName="gapfill_delimiters"
-                class="mt-1 block w-full border-blue-300 shadow-sm focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none p-3 border bg-gray-50/50 font-medium transition-all"
-                placeholder="e.g. []">
-            </div>
-
-            <div class="flex items-center h-full pt-6">
-              <label class="flex items-center gap-2 cursor-pointer select-none">
-                <input type="checkbox" formControlName="gapfill_casesensitive" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
-                <span class="text-sm font-bold text-gray-700">Case Sensitive</span>
+          <!-- Question Picture -->
+          <div class="qf-picture-box">
+            <div class="flex items-center gap-4 flex-wrap">
+              <label class="qf-link-btn">
+                <span>{{ (imagePreview() || questionForm.get('image_url')?.value) ? 'Change picture' : 'Add picture' }}</span>
+                <input type="file" accept="image/*" (change)="onFileSelected($event)" class="hidden" />
               </label>
+              <button *ngIf="imagePreview() || questionForm.get('image_url')?.value"
+                type="button"
+                (click)="removeImage()"
+                class="qf-link-btn">
+                Remove picture
+              </button>
+              <span *ngIf="uploading()" class="text-sm text-[#4d4d4d]">Uploading...</span>
             </div>
-
-            <div class="flex items-center h-full pt-6">
-              <label class="flex items-center gap-2 cursor-pointer select-none">
-                <input type="checkbox" formControlName="gapfill_fixedgapsize" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
-                <span class="text-sm font-bold text-gray-700">Fixed Gap Size</span>
-              </label>
-            </div>
+            <img *ngIf="imagePreview() || questionForm.get('image_url')?.value"
+              [src]="imagePreview() || questionForm.get('image_url')?.value"
+              alt="Question attachment"
+              class="mt-3 max-h-56 border border-[#cccccc]" />
           </div>
-        </section>
 
-        <!-- Scoring Section -->
-        <section class="space-y-6">
-          <h2 class="text-lg font-bold text-gray-900 border-b border-blue-50 flex items-center gap-2">
-            <span class="bg-blue-100 text-blue-600 w-6 h-6 rounded-none flex items-center justify-center text-[10px] font-black uppercase">03</span>
-            General Feedback
-          </h2>
-          
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div class="md:col-span-2">
-              <label class="block text-sm font-bold text-gray-700">General Feedback (Shown to all students after submission)</label>
-              <textarea formControlName="general_feedback" rows="2"
-                placeholder="Explain the correct answer or solution here..."
-                class="mt-1 block w-full border-blue-300 shadow-sm focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none p-3 border bg-gray-50/50 font-medium transition-all"></textarea>
-            </div>
-          </div>
-        </section>
-
-        <!-- Answers Section -->
-        <section class="space-y-6" *ngIf="questionForm.get('qtype')?.value !== 'essay' && questionForm.get('qtype')?.value !== 'coderunner'">
-          <div class="flex flex-wrap justify-between items-center gap-3 border-b border-blue-50 pb-2">
-            <h2 class="text-lg font-bold text-gray-900 flex items-center gap-2">
-              <span class="bg-blue-100 text-blue-600 w-6 h-6 rounded-none flex items-center justify-center text-[10px] font-black uppercase">04</span>
-              {{ questionForm.get('qtype')?.value === 'ddimageortext' ? 'Answers - Draggable Labels' : (questionForm.get('qtype')?.value === 'ddwtos' ? 'Answers - Draggable Choices (Choice 1 fills [[1]], Choice 2 fills [[2]], etc.)' : (questionForm.get('qtype')?.value === 'gapselect' ? 'Answers - Dropdown Choices (Choice 1 fills [[1]], Choice 2 fills [[2]], etc.)' : (questionForm.get('qtype')?.value === 'gapfill' ? 'Answers - Choices & Distractors' : 'Answers - Choices & Grading (Set Correct Answers Here)'))) }}
-            </h2>
-
-            <!-- Dedicated Spell Check Button for Answers -->
-            <button type="button" (click)="toggleSpellCheck()"
-              class="text-xs px-3.5 py-1.5 font-bold rounded-full transition-all flex items-center gap-2 cursor-pointer border shadow-sm"
-              [ngClass]="{
-                'bg-blue-600 text-white border-blue-600 ring-2 ring-blue-300': spellCheckActive(),
-                'bg-white text-gray-700 border-gray-300 hover:border-blue-500 hover:text-blue-600': !spellCheckActive()
-              }">
-              <span>🔍 ពិនិត្យអក្ខរាវិរុទ្ធជម្រើស (Check Answers Spell)</span>
-              <span *ngIf="spellCheckActive() && getAnswersTotalErrors() > 0" 
-                class="bg-rose-500 text-white text-[10px] px-2 py-0.5 rounded-full font-black animate-pulse">
-                {{ getAnswersTotalErrors() }} កំហុស
-              </span>
-              <span *ngIf="spellCheckActive() && getAnswersTotalErrors() === 0" 
-                class="bg-emerald-500 text-white text-[10px] px-2 py-0.5 rounded-full font-black">
-                ✓ ត្រឹមត្រូវទាំងអស់
-              </span>
+          <div class="qf-step-footer">
+            <span></span>
+            <button type="button" (click)="setWizardStep(2)" class="qf-btn-blue">
+              Next: answers
             </button>
           </div>
+        </section>
 
-          <!-- Correct Answer Selector for True/False -->
-          <div *ngIf="isTrueFalse" class="p-6 bg-blue-50/30 border border-blue-100 rounded-none mb-6">
-            <label class="block text-sm font-bold text-gray-700 mb-2">Correct Answer</label>
-            <select [ngModel]="getTrueFalseCorrectAnswer()" (ngModelChange)="setTrueFalseCorrectAnswer($event)"
-              [ngModelOptions]="{standalone: true}"
-              class="w-full text-sm border border-blue-300 bg-white px-3 py-2 font-bold focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none transition-all rounded-none">
-              <option value="True">True</option>
-              <option value="False">False</option>
-            </select>
-          </div>
+        <!-- ========================================================= -->
+        <!-- STEP 2: ANSWERS (EXACT MATCH TO MOCKUP)                   -->
+        <!-- ========================================================= -->
+        <section *ngIf="!isPreviewMode() && wizardStep() === 2" aria-label="Step 2, answers">
+          <h2 class="qf-section-title">Write the answers</h2>
 
-          <div formArrayName="answers" class="space-y-6">
-            <div *ngFor="let answer of answers.controls; let i=index" [formGroupName]="i" 
-              class="p-6 bg-gray-50 rounded-none border border-blue-100 relative group animate-fade-in shadow-sm">
-              
-              <button *ngIf="answers.length > 2" type="button" (click)="removeAnswer(i)"
-                class="absolute -top-2 -right-2 bg-red-500 text-white rounded-none p-1 shadow-lg hover:bg-red-600 transition">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                </svg>
+          <!-- MULTIPLE CHOICE -->
+          <ng-container *ngIf="questionForm.get('qtype')?.value === 'multichoice'">
+            <p class="qf-step-desc">
+              {{ questionForm.get('single')?.value !== false
+                ? 'Mark the one correct answer. It gets 100%.'
+                : 'Tick every correct answer. The score is shared equally between them.' }}
+            </p>
+
+            <fieldset class="qf-how-many">
+              <legend class="qf-how-many-legend">How many answers are correct?</legend>
+              <div class="qf-radio-row">
+                <label class="qf-radio-label">
+                  <input type="radio"
+                    name="qf_single_mode"
+                    [checked]="questionForm.get('single')?.value !== false"
+                    (change)="setSingleAnswerMode(true)"
+                    [disabled]="isLocked()" />
+                  <span>One</span>
+                </label>
+                <label class="qf-radio-label">
+                  <input type="radio"
+                    name="qf_single_mode"
+                    [checked]="questionForm.get('single')?.value === false"
+                    (change)="setSingleAnswerMode(false)"
+                    [disabled]="isLocked()" />
+                  <span>More than one</span>
+                </label>
+              </div>
+            </fieldset>
+
+            <div formArrayName="answers" class="qf-answers-list">
+              <div *ngFor="let ans of answers.controls; let i = index" [formGroupName]="i" class="qf-answer-card">
+                <div class="qf-answer-top">
+                  <input [type]="questionForm.get('single')?.value !== false ? 'radio' : 'checkbox'"
+                    [name]="questionForm.get('single')?.value !== false ? 'qf_correct_answer' : ('qf_correct_' + i)"
+                    [checked]="isAnswerCorrect(i)"
+                    (change)="toggleAnswerCorrect(i)"
+                    [disabled]="isLocked()"
+                    [attr.aria-label]="'Mark Answer ' + (i + 1) + ' as correct'"
+                    class="qf-answer-check" />
+
+                  <div class="qf-spell-field flex-1">
+                    <div *ngIf="showSpellPanel() && hasAnswerSpellErrors(i)"
+                      [attr.data-ans-backdrop]="i"
+                      aria-hidden="true"
+                      lang="km"
+                      class="qf-spell-backdrop qf-spell-backdrop--input">
+                      <ng-container *ngFor="let t of getSpellHighlightTokens(answerSpellReports()[i])"><span *ngIf="!t.isValid && t.isKhmer && t.text.trim().length > 0" class="qf-spell-mark">{{ t.text }}</span><ng-container *ngIf="t.isValid || !t.isKhmer || t.text.trim().length === 0">{{ t.text }}</ng-container></ng-container>
+                    </div>
+                    <input type="text"
+                      formControlName="answer_text"
+                      lang="km"
+                      [placeholder]="'Answer ' + (i + 1)"
+                      [attr.aria-label]="'Answer ' + (i + 1)"
+                      (scroll)="syncWizardSpellScroll($event, i)"
+                      class="qf-input qf-spell-control" />
+                  </div>
+
+                  <ng-container *ngIf="!customScoresMode()">
+                    <span class="qf-answer-score" [class.is-correct]="isAnswerCorrect(i)">
+                      {{ formatAnswerScoreLabel(i) }}
+                    </span>
+                  </ng-container>
+
+                  <ng-container *ngIf="customScoresMode()">
+                    <select formControlName="fraction"
+                      [attr.aria-label]="'Score for Answer ' + (i + 1)"
+                      class="qf-score-select">
+                      <option *ngFor="let opt of customFractionChoices" [ngValue]="opt.value">
+                        {{ opt.label }}
+                      </option>
+                    </select>
+                  </ng-container>
+                </div>
+
+                <!-- Answer Links Row: Add picture | Add message | Remove -->
+                <div class="qf-answer-links">
+                  <label class="qf-link-btn">
+                    <span>{{ ans.get('image_url')?.value ? 'Change picture' : 'Add picture' }}</span>
+                    <input type="file" accept="image/*" (change)="uploadAnswerImage(i, $event)" class="hidden" [disabled]="isLocked()" />
+                  </label>
+                  <button *ngIf="ans.get('image_url')?.value"
+                    type="button"
+                    (click)="removeAnswerImage(i)"
+                    class="qf-link-btn">
+                    Remove picture
+                  </button>
+                  <button type="button"
+                    (click)="toggleAnswerFeedbackBox(i)"
+                    class="qf-link-btn">
+                    {{ isAnswerFeedbackOpen(i) ? 'Hide message' : 'Add message' }}
+                  </button>
+                  <button *ngIf="answers.length > 2"
+                    type="button"
+                    (click)="removeAnswer(i)"
+                    [disabled]="isLocked()"
+                    class="qf-link-btn">
+                    Remove
+                  </button>
+                </div>
+
+                <!-- Answer Image Preview -->
+                <div *ngIf="ans.get('image_url')?.value" class="qf-answer-extra">
+                  <img [src]="ans.get('image_url')?.value" alt="Answer picture" class="max-h-24 border border-[#cccccc] bg-white" />
+                </div>
+
+                <!-- Inline Answer Feedback Message -->
+                <div *ngIf="isAnswerFeedbackOpen(i)" class="qf-answer-extra">
+                  <input type="text"
+                    formControlName="feedback"
+                    lang="km"
+                    placeholder="Message shown to students who pick this answer..."
+                    class="qf-input" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Add another answer + Set the scores myself -->
+            <div class="qf-answers-toolbar">
+              <button type="button"
+                (click)="addAnswer()"
+                [disabled]="isLocked()"
+                class="qf-btn-outline">
+                Add another answer
               </button>
 
-              <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
-                <div class="md:col-span-3 space-y-3" *ngIf="questionForm.get('qtype')?.value !== 'match'">
-                  <div>
-                    <div class="flex items-center justify-between mb-1">
-                      <label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest">
-                        {{ questionForm.get('qtype')?.value === 'ddimageortext' ? 'Label Text' : (questionForm.get('qtype')?.value === 'ddwtos' ? 'Choice [[' + (i + 1) + ']] Text (Draggable Word)' : (questionForm.get('qtype')?.value === 'gapselect' ? 'Choice [[' + (i + 1) + ']] Text (Dropdown Option)' : (questionForm.get('qtype')?.value === 'gapfill' ? 'Choice / Distractor Word' : 'Choice Text'))) }}
-                      </label>
-                      <div *ngIf="spellCheckActive()" class="flex items-center gap-1.5">
-                        <span *ngIf="getAnswerSpellReport(i)?.errorCount" 
-                              class="text-[10px] font-bold text-rose-600 bg-rose-50 px-2.5 py-0.5 rounded-full border border-rose-200 animate-pulse">
-                          ⚠️ {{ getAnswerSpellReport(i)?.errorCount }} កំហុសអក្ខរាវិរុទ្ធ
-                        </span>
-                        <span *ngIf="hasAnswerContent(i) && (!getAnswerSpellReport(i) || getAnswerSpellReport(i)?.errorCount === 0)" 
-                              class="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200 flex items-center gap-1">
-                          <span>✓</span> ត្រឹមត្រូវ (0 errors)
-                        </span>
-                      </div>
-                    </div>
+              <label class="qf-inline-check">
+                <input type="checkbox"
+                  [checked]="customScoresMode()"
+                  (change)="customScoresMode.set(!customScoresMode())" />
+                <span>Set the scores myself</span>
+              </label>
+            </div>
+          </ng-container>
 
-                    <!-- Mini Quick-fix Chips for Choice i -->
-                    <div *ngIf="spellCheckActive() && getAnswerSpellReport(i)?.errorCount" 
-                         class="mb-1.5 flex items-center gap-1.5 flex-wrap p-1.5 bg-rose-50/70 border border-rose-200/80 rounded-lg">
-                      <ng-container *ngFor="let token of getAnswerInvalidTokens(i)">
-                        <button type="button"
-                          *ngIf="getPrimarySuggestion(token.text); else noAnsSug"
-                          (click)="quickFixAnswerToken(i, token, getPrimarySuggestion(token.text)!)"
-                          class="text-[10px] font-bold px-2 py-0.5 rounded-full border border-rose-300 bg-white text-rose-800 hover:bg-rose-100 transition flex items-center gap-1 cursor-pointer"
-                          [title]="'ចុចដើម្បីកែ «' + token.text + '» ➔ «' + getPrimarySuggestion(token.text) + '»'">
-                          <span class="line-through opacity-75">{{ token.text }}</span>
-                          <span class="text-emerald-700 font-extrabold">➔ {{ getPrimarySuggestion(token.text) }}</span>
-                          <span class="text-[8px] bg-emerald-100 text-emerald-800 px-1 rounded-sm ml-0.5">កែ ✓</span>
-                        </button>
-                        <ng-template #noAnsSug>
-                          <button type="button"
-                            (click)="onAnswerWordAction(i, token, $event)"
-                            class="text-[10px] font-bold px-2 py-0.5 rounded-full border border-rose-300 bg-white text-rose-700 hover:bg-rose-100 transition cursor-pointer">
-                            {{ token.text }}
-                          </button>
-                        </ng-template>
-                      </ng-container>
-                    </div>
-
-                    <!-- Unified Direct Input Box for Choice i -->
-                    <div class="relative w-full rounded-none border border-blue-300 bg-white shadow-sm overflow-hidden focus-within:ring-2 focus-within:ring-blue-500 min-h-[48px]">
-                      <!-- Backdrop Layer -->
-                      <div *ngIf="spellCheckActive()"
-                           class="answer-backdrop absolute inset-0 p-2.5 text-sm md:text-base font-semibold leading-relaxed whitespace-pre-wrap break-words pointer-events-none select-none overflow-y-auto"
-                           style="color: transparent; box-sizing: border-box; font-family: inherit; margin: 0; border: 1px solid transparent; letter-spacing: normal; word-spacing: normal;"
-                           aria-hidden="true"><ng-container *ngFor="let token of getAnswerSpellReport(i)?.tokens"><span *ngIf="!token.isValid; else validAnsToken" class="text-transparent bg-rose-200/70 underline decoration-wavy decoration-rose-500 decoration-2 select-none" style="text-underline-offset: 3px;">{{ token.text }}</span><ng-template #validAnsToken><span>{{ token.text }}</span></ng-template></ng-container></div>
-
-                      <!-- Native Textarea (supports comfortable multi-line and long Khmer choice text) -->
-                      <textarea formControlName="answer_text"
-                        rows="2"
-                        (scroll)="syncAnswerBackdropScroll($event, i)"
-                        (click)="onAnswerEditorClick($event, i)"
-                        (contextmenu)="onAnswerEditorContextMenu($event, i)"
-                        [placeholder]="questionForm.get('qtype')?.value === 'ddimageortext' ? 'e.g. Brain' : (questionForm.get('qtype')?.value === 'ddwtos' ? 'e.g. Option ' + (i + 1) + ' for [[' + (i + 1) + ']]' : 'Enter option text...')"
-                        class="relative z-10 block w-full p-2.5 bg-transparent font-semibold text-sm md:text-base leading-relaxed outline-none resize-y"
-                        style="box-sizing: border-box; margin: 0; border: 1px solid transparent; letter-spacing: normal; word-spacing: normal;"></textarea>
-                    </div>
-                  </div>
-                  <!-- Choice Image Upload (Optional for MCQ) -->
-                  <div *ngIf="questionForm.get('qtype')?.value !== 'ddimageortext' && !isTrueFalse" class="mt-2">
-                    <label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">
-                      Choice Illustration (Optional)
-                    </label>
-                    <div class="flex items-center gap-4">
-                      <!-- Trigger button -->
-                      <button type="button" (click)="ansImageInput.click()" 
-                        class="text-[11px] bg-white hover:bg-gray-100 text-blue-600 border border-blue-200 px-3 py-1.5 rounded-none font-bold transition flex items-center gap-1">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                        </svg>
-                        {{ answer.get('image_url')?.value ? 'Change Image' : 'Add Image' }}
-                      </button>
-                      <input type="file" #ansImageInput (change)="uploadAnswerImage(i, $event)" accept="image/*" class="hidden">
-                      
-                      <!-- Uploading indicator -->
-                      <span *ngIf="answer.get('uploading')?.value" class="text-xs text-blue-600 font-bold animate-pulse">Uploading...</span>
-                      
-                      <!-- Thumbnail preview -->
-                      <div *ngIf="answer.get('image_url')?.value" class="relative group border border-gray-200 p-1 bg-white inline-block">
-                        <img [src]="answer.get('image_url')?.value" class="h-10 w-10 object-cover">
-                        <button type="button" (click)="removeAnswerImage(i)" 
-                          class="absolute -top-1.5 -right-1.5 bg-red-600 text-white p-0.5 rounded-none shadow hover:bg-red-700 transition">
-                          <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                          </svg>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                  <!-- Specific Feedback (Moodle compliance) -->
-                  <div *ngIf="questionForm.get('qtype')?.value !== 'ddimageortext'">
-                    <label class="block text-[10px] font-black text-blue-400 uppercase tracking-widest mb-1">
-                      Specific Feedback for this Choice
-                    </label>
-                    <textarea formControlName="feedback" rows="2"
-                      placeholder="e.g. Correct! This option is indeed..."
-                      class="block w-full border-blue-300 shadow-sm focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none p-2 border bg-white transition-all text-xs font-medium resize-y"></textarea>
-                  </div>
-                </div>
-
-                <!-- MATCHING FIELDS -->
-                <div class="md:col-span-3 grid grid-cols-1 md:grid-cols-2 gap-4" *ngIf="questionForm.get('qtype')?.value === 'match'">
-                  <div>
-                    <label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">Sub-question</label>
-                    <input type="text" formControlName="match_subquestion" placeholder="e.g. Paris (or leave empty for extra answer choices)"
-                      class="block w-full border-blue-300 shadow-sm focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none p-2.5 border bg-white transition-all font-semibold">
-                    
-                    <!-- Sub-question Image Upload (Optional) -->
-                    <div class="mt-2 flex items-center gap-4">
-                      <button type="button" (click)="matchImageInput.click()" 
-                        class="text-[11px] bg-white hover:bg-gray-100 text-blue-600 border border-blue-200 px-3 py-1.5 rounded-none font-bold transition flex items-center gap-1">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                        </svg>
-                        {{ answer.get('image_url')?.value ? 'Change Image' : 'Add Image' }}
-                      </button>
-                      <input type="file" #matchImageInput (change)="uploadAnswerImage(i, $event)" accept="image/*" class="hidden">
-                      
-                      <!-- Uploading indicator -->
-                      <span *ngIf="answer.get('uploading')?.value" class="text-xs text-blue-600 font-bold animate-pulse">Uploading...</span>
-                      
-                      <!-- Thumbnail preview -->
-                      <div *ngIf="answer.get('image_url')?.value" class="relative group border border-gray-200 p-1 bg-white inline-block">
-                        <img [src]="answer.get('image_url')?.value" class="h-10 w-10 object-cover">
-                        <button type="button" (click)="removeAnswerImage(i)" 
-                          class="absolute -top-1.5 -right-1.5 bg-red-600 text-white p-0.5 rounded-none shadow hover:bg-red-700 transition">
-                          <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                          </svg>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                  <div>
-                    <label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">Matching Answer</label>
-                    <input type="text" formControlName="match_answer" placeholder="e.g. France"
-                      class="block w-full border-blue-300 shadow-sm focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none p-2.5 border bg-white transition-all font-semibold">
-                  </div>
-                </div>
-
-                <!-- DRAG AND DROP MARKERS FIELDS -->
-                <div class="md:col-span-3 grid grid-cols-1 md:grid-cols-4 gap-4" *ngIf="questionForm.get('qtype')?.value === 'ddmarker'">
-                  <div class="md:col-span-1">
-                    <label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">Marker Text</label>
-                    <input type="text" formControlName="answer_text" placeholder="e.g. Heart"
-                      class="block w-full border-blue-300 shadow-sm focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none p-2.5 border bg-white transition-all font-semibold">
-                  </div>
-                  <div class="md:col-span-1">
-                    <label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">Shape</label>
-                    <select formControlName="marker_shape"
-                      class="block w-full border-blue-300 shadow-sm focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none p-2.5 border bg-white transition-all font-semibold appearance-none cursor-pointer">
-                      <option value="circle">Circle</option>
-                      <option value="rectangle">Rectangle</option>
-                      <option value="polygon">Polygon</option>
-                    </select>
-                  </div>
-                  <div class="md:col-span-1">
-                    <label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">Coordinates (%)</label>
-                    <input type="text" formControlName="marker_coords" placeholder="e.g. 50,50;15"
-                      class="block w-full border-blue-300 shadow-sm focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none p-2.5 border bg-white transition-all font-semibold">
-                  </div>
-                  <div class="md:col-span-1 flex items-center h-full pt-4">
-                    <label class="flex items-center gap-2 cursor-pointer select-none">
-                      <input type="checkbox" formControlName="marker_infinite" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
-                      <span class="text-[10px] font-black uppercase text-gray-700">Infinite</span>
-                    </label>
-                  </div>
-                </div>
-
-                <div *ngIf="['multichoice', 'multichoiceanswernone', 'shortanswer', 'numerical'].includes(questionForm.get('qtype')?.value!)">
-                  <label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">
-                    Grade / Scoring
-                  </label>
-                  
-                  <div class="flex flex-col gap-2">
-                    <!-- Moodle-standard fraction dropdown — hidden for True/False (always binary) -->
-                    <select *ngIf="!isTrueFalse" formControlName="fraction"
-                      class="w-full text-xs border border-blue-300 bg-white px-2 py-1.5 font-bold focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 outline-none transition-all rounded-none"
-                      title="Set exact Moodle-standard grade fraction for this answer">
-                      <option *ngFor="let f of moodleFractionOptions" [ngValue]="f.value">{{ f.label }}</option>
-                    </select>
-
-                    <!-- True/False: show a simple read-only indicator instead -->
-                    <div *ngIf="isTrueFalse"
-                      class="text-[10px] font-black uppercase tracking-widest text-center py-1"
-                      [class.text-green-600]="isAnswerCorrect(i)"
-                      [class.text-gray-400]="!isAnswerCorrect(i)">
-                      {{ isAnswerCorrect(i) ? '✓ Correct side' : 'Wrong side' }}
-                    </div>
-                  </div>
-                </div>
-                <!-- Coordinates only for Drag and Drop -->
-                <div class="md:col-span-4" *ngIf="questionForm.get('qtype')?.value === 'ddimageortext'">
-                  <div class="flex gap-4">
-                    <div class="flex-1">
-                      <label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">X Coordinate %</label>
-                      <input type="number" formControlName="x" class="w-full p-2 border border-blue-300 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none bg-white font-bold text-xs transition-all">
-                    </div>
-                    <div class="flex-1">
-                      <label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">Y Coordinate %</label>
-                      <input type="number" formControlName="y" class="w-full p-2 border border-blue-300 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none bg-white font-bold text-xs transition-all">
-                    </div>
-                  </div>
+          <!-- TRUE / FALSE -->
+          <ng-container *ngIf="questionForm.get('qtype')?.value === 'truefalse'">
+            <p class="qf-step-desc">Mark whether the statement is True or False.</p>
+            <div formArrayName="answers" class="qf-answers-list">
+              <div *ngFor="let ans of answers.controls; let i = index" [formGroupName]="i" class="qf-answer-card">
+                <div class="qf-answer-top">
+                  <input type="radio"
+                    name="qf_tf_correct"
+                    [checked]="isAnswerCorrect(i)"
+                    (change)="toggleAnswerCorrect(i)"
+                    [disabled]="isLocked()"
+                    class="qf-answer-check" />
+                  <span class="flex-1 font-bold text-[#12284c]">
+                    {{ ans.get('answer_text')?.value || (i === 0 ? 'True' : 'False') }}
+                  </span>
+                  <span class="qf-answer-score" [class.is-correct]="isAnswerCorrect(i)">
+                    {{ formatAnswerScoreLabel(i) }}
+                  </span>
                 </div>
               </div>
             </div>
-          </div>
+          </ng-container>
 
-          <!-- Add Choice Button below the answers -->
-          <div class="mt-6 flex justify-end" *ngIf="!isTrueFalse">
-            <button type="button" (click)="addAnswer()" class="text-blue-600 hover:text-blue-800 text-sm font-bold flex items-center gap-1 bg-blue-50/50 px-4 py-2 border border-blue-100/50 hover:bg-blue-100 transition-colors">
-              <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M12 4v16m8-8H4" />
-              </svg>
-              Add {{ questionForm.get('qtype')?.value === 'ddimageortext' ? 'Label' : (questionForm.get('qtype')?.value === 'gapfill' ? 'Choice / Distractor' : 'Choice') }}
+          <!-- SHORT ANSWER / NUMERICAL -->
+          <ng-container *ngIf="questionForm.get('qtype')?.value === 'shortanswer' || questionForm.get('qtype')?.value === 'numerical'">
+            <p class="qf-step-desc">Enter the accepted answer(s) and mark the correct one(s) with 100%.</p>
+            <div formArrayName="answers" class="qf-answers-list">
+              <div *ngFor="let ans of answers.controls; let i = index" [formGroupName]="i" class="qf-answer-card">
+                <div class="qf-answer-top">
+                  <input type="text"
+                    formControlName="answer_text"
+                    lang="km"
+                    [placeholder]="'Accepted answer ' + (i + 1)"
+                    class="qf-input flex-1" />
+                  <select formControlName="fraction" class="qf-score-select">
+                    <option [ngValue]="100">100% (Correct)</option>
+                    <option [ngValue]="50">50%</option>
+                    <option [ngValue]="0">0%</option>
+                  </select>
+                </div>
+                <div class="qf-answer-links" *ngIf="answers.length > 1">
+                  <button type="button" (click)="removeAnswer(i)" class="qf-link-btn">Remove</button>
+                </div>
+              </div>
+            </div>
+            <div class="qf-answers-toolbar">
+              <button type="button" (click)="addAnswer()" class="qf-btn-outline">Add another answer</button>
+            </div>
+          </ng-container>
+
+          <!-- MATCHING -->
+          <ng-container *ngIf="questionForm.get('qtype')?.value === 'matching'">
+            <p class="qf-step-desc">Write at least 2 matching pairs.</p>
+            <div formArrayName="answers" class="qf-answers-list">
+              <div *ngFor="let ans of answers.controls; let i = index" [formGroupName]="i" class="qf-answer-card">
+                <div class="qf-field-grid">
+                  <input type="text" formControlName="match_subquestion" lang="km" [placeholder]="'Prompt ' + (i + 1)" class="qf-input" />
+                  <input type="text" formControlName="match_answer" lang="km" [placeholder]="'Matching answer ' + (i + 1)" class="qf-input" />
+                </div>
+                <div class="qf-answer-links" *ngIf="answers.length > 2">
+                  <button type="button" (click)="removeAnswer(i)" class="qf-link-btn">Remove</button>
+                </div>
+              </div>
+            </div>
+            <div class="qf-answers-toolbar">
+              <button type="button" (click)="addAnswer()" class="qf-btn-outline">Add another pair</button>
+            </div>
+          </ng-container>
+
+          <!-- ESSAY -->
+          <ng-container *ngIf="questionForm.get('qtype')?.value === 'essay'">
+            <p class="qf-step-desc">Essay questions are graded manually by the teacher. No answer choices are needed.</p>
+          </ng-container>
+
+          <!-- Step 2 Bottom Footer -->
+          <div class="qf-step-footer">
+            <button type="button" (click)="setWizardStep(1)" class="qf-btn-outline">
+              Back
+            </button>
+            <button type="button" (click)="setWizardStep(3)" class="qf-btn-blue">
+              Next: more details
             </button>
           </div>
         </section>
- 
-        <!-- Combined Feedback Section (Moodle compliance) -->
-        <section class="space-y-6" *ngIf="['multichoice', 'multichoiceanswernone'].includes(questionForm.get('qtype')?.value!)">
-          <h2 class="text-lg font-bold text-gray-900 border-b border-blue-50 flex items-center gap-2">
-            <span class="bg-blue-100 text-blue-600 w-6 h-6 rounded-none flex items-center justify-center text-[10px] font-black uppercase">05</span>
-            Combined Feedback
-          </h2>
 
-          <div class="grid grid-cols-1 gap-6 bg-gray-50/50 p-6 border border-blue-50 rounded-none shadow-sm">
-            <!-- Correct Response -->
-            <div>
-              <label class="block text-sm font-bold text-gray-700">For any correct response</label>
-              <textarea formControlName="correct_feedback" rows="2"
-                placeholder="Defaults to: Your answer is correct."
-                class="mt-1 block w-full border-blue-300 shadow-sm focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none p-3 border bg-white font-medium transition-all"></textarea>
-            </div>
+        <!-- ========================================================= -->
+        <!-- STEP 3: MORE DETAILS                                      -->
+        <!-- ========================================================= -->
+        <section *ngIf="!isPreviewMode() && wizardStep() === 3" aria-label="Step 3, more details">
+          <h2 class="qf-section-title">More details</h2>
+          <p class="qf-step-desc">These are optional, but they help students learn and make questions easier to find.</p>
 
-            <!-- Partially Correct Response -->
-            <div>
-              <label class="block text-sm font-bold text-gray-700">For any partially correct response</label>
-              <textarea formControlName="partially_correct_feedback" rows="2"
-                placeholder="Defaults to: Your answer is partially correct."
-                class="mt-1 block w-full border-blue-300 shadow-sm focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none p-3 border bg-white font-medium transition-all"></textarea>
-            </div>
+          <label class="qf-label">
+            Explain the correct answer (shown to students after answering)
+            <textarea formControlName="general_feedback"
+              rows="3"
+              lang="km"
+              placeholder="Explain why the correct answer is right..."
+              class="qf-textarea"></textarea>
+          </label>
 
-            <!-- Incorrect Response -->
-            <div>
-              <label class="block text-sm font-bold text-gray-700">For any incorrect response</label>
-              <textarea formControlName="incorrect_feedback" rows="2"
-                placeholder="Defaults to: Your answer is incorrect."
-                class="mt-1 block w-full border-blue-300 shadow-sm focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none p-3 border bg-white font-medium transition-all"></textarea>
-            </div>
+          <div class="qf-field-grid" style="margin-top: 20px">
+            <label class="qf-label">
+              Thinking level (Bloom's taxonomy)
+              <select formControlName="bloom_level" class="qf-select">
+                <option value="">Choose a thinking level</option>
+                <option *ngFor="let b of bloomLevels" [value]="b.value">{{ b.label }}</option>
+              </select>
+            </label>
 
-            <!-- Checkbox Option (Show number of correct responses) -->
-            <div class="pt-2">
-              <label class="flex items-center gap-3 cursor-pointer group">
-                <input type="checkbox" formControlName="show_num_correct"
-                  class="rounded-none border-blue-200 text-blue-600 focus:ring-blue-500 w-4 h-4">
-                <span class="text-xs font-bold text-gray-700 select-none group-hover:text-blue-600 transition-colors">
-                  Show the number of correct responses once the question has been finished
-                </span>
-              </label>
-            </div>
-          </div>
-        </section>
-
-        <!-- Question Tags Section -->
-        <section class="space-y-6">
-          <h2 class="text-lg font-bold text-gray-900 border-b border-blue-50 flex items-center gap-2">
-            <span class="bg-blue-100 text-blue-600 w-6 h-6 rounded-none flex items-center justify-center text-[10px] font-black uppercase">
-              <i class="pi pi-tags"></i>
-            </span>
-          </h2>
-          <div class="bg-gray-50/50 p-6 border border-blue-50 rounded-none shadow-sm space-y-4">
-            <div>
-              <label class="block text-sm font-bold text-gray-700 mb-1">Question Difficulty Level</label>
-              <select [ngModel]="difficulty()" (ngModelChange)="setDifficulty($event)" [ngModelOptions]="{standalone: true}" [disabled]="isLocked()"
-                class="block w-full border-blue-300 shadow-sm focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none p-3 border bg-white font-medium transition-all cursor-pointer">
-                <option value="">— Select Difficulty —</option>
+            <label class="qf-label">
+              Difficulty level
+              <select class="qf-select"
+                [ngModel]="difficulty()"
+                [ngModelOptions]="{ standalone: true }"
+                (ngModelChange)="difficulty.set($event)">
+                <option value="">Not specified</option>
                 <option value="L1">Easy (L1)</option>
                 <option value="L2">Medium (L2)</option>
                 <option value="L3">Hard (L3)</option>
               </select>
-            </div>
+            </label>
+          </div>
 
-            <div>
-              <label class="block text-sm font-bold text-gray-700 flex items-center gap-2 mb-1">
-                Tags
-                <span class="text-[10px] font-normal text-gray-400 normal-case">(Type a tag then press Enter to add)</span>
-              </label>
-              <p-autocomplete formControlName="tags" 
-                               [multiple]="true"
-                               [unique]="true"
-                               [suggestions]="filteredTags()"
-                               (completeMethod)="filterTags($event)"
-                               (keydown)="onTagInputKeydown($event)"
-                               [delay]="0"
-                               [autoHighlight]="true"
-                               [completeOnFocus]="true"
-                               placeholder="Type a tag and press Enter..."
-                               styleClass="w-full"
-                               inputStyleClass="w-full mt-1 block border-blue-300 shadow-sm focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none p-2 border bg-white font-medium transition-all rounded-none min-h-[44px]">
-              </p-autocomplete>
-            </div>
+          <label class="qf-label" style="margin-top: 20px">
+            Learning outcome (optional)
+            <input type="text"
+              formControlName="learning_outcome"
+              placeholder="e.g. Identify ethical risks when using AI tools"
+              class="qf-input" />
+          </label>
+
+          <div class="qf-label" style="margin-top: 20px">
+            <span>Tags</span>
+            <p-autocomplete formControlName="tags"
+              [suggestions]="filteredTags()"
+              (completeMethod)="filterTags($event)"
+              [multiple]="true"
+              placeholder="Type a tag (e.g. exam, midterm)..."
+              styleClass="w-full">
+            </p-autocomplete>
+          </div>
+
+          <label class="qf-inline-check" style="margin-top: 20px">
+            <input type="checkbox" formControlName="shuffleanswers" />
+            <span>Shuffle answer choices for each student</span>
+          </label>
+
+          <div class="qf-step-footer">
+            <button type="button" (click)="setWizardStep(2)" class="qf-btn-outline">
+              Back
+            </button>
+            <span></span>
           </div>
         </section>
+      </div>
 
-        <!-- Pedagogical Blueprint & Live Quality Gate Section -->
-        <section class="space-y-4 pt-6 border-t border-blue-100/50">
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 bg-slate-50/80 p-5 border border-slate-200">
-            <div>
-              <label class="block text-xs font-black uppercase tracking-wider text-slate-700 mb-1.5">
-                🎯 Bloom's Taxonomy Level
-              </label>
-              <select formControlName="bloom_level"
-                class="w-full px-3 py-2.5 text-sm border border-slate-300 bg-white font-semibold outline-none focus:border-indigo-500">
-                <option value="">-- Select Cognitive Level --</option>
-                <option *ngFor="let b of bloomLevels" [value]="b.value">
-                  {{ b.label }} ({{ b.khLabel }}) — {{ b.verbs }}
-                </option>
-              </select>
-            </div>
-
-            <div>
-              <label class="block text-xs font-black uppercase tracking-wider text-slate-700 mb-1.5">
-                📊 Expected Difficulty
-              </label>
-              <select formControlName="expected_difficulty"
-                class="w-full px-3 py-2.5 text-sm border border-slate-300 bg-white font-semibold outline-none focus:border-indigo-500">
-                <option value="">-- Unspecified --</option>
-                <option value="easy">Easy (p ≈ 0.70–0.85)</option>
-                <option value="medium">Medium (p ≈ 0.45–0.70)</option>
-                <option value="hard">Hard (p ≈ 0.30–0.45)</option>
-              </select>
-            </div>
-
-            <div>
-              <label class="block text-xs font-black uppercase tracking-wider text-slate-700 mb-1.5">
-                🎓 Learning Outcome / Objective Code
-              </label>
-              <input type="text" formControlName="learning_outcome"
-                placeholder="e.g., LO-2.3: Explain memory hierarchy"
-                class="w-full px-3 py-2.5 text-sm border border-slate-300 bg-white font-medium outline-none focus:border-indigo-500" />
-            </div>
-          </div>
-
-          <!-- Live Pre-Flight Quality Readiness Card -->
-          <ng-container *ngIf="getLiveQualityReport() as qr">
-            <div class="p-4 border space-y-2.5"
-              [ngClass]="qr.passed ? 'bg-emerald-50/40 border-emerald-200' : 'bg-rose-50/50 border-rose-300'">
-              <div class="flex items-center justify-between flex-wrap gap-2">
-                <div class="flex items-center gap-2">
-                  <span class="text-sm font-black uppercase tracking-wider"
-                    [ngClass]="qr.passed ? 'text-emerald-800' : 'text-rose-800'">
-                    {{ qr.passed ? '✅ Pre-Flight Quality Gate: Ready to Submit' : '🚫 Pre-Flight Quality Gate: Fix Blockers Before Submitting' }}
-                  </span>
-                </div>
-                <span class="px-2.5 py-0.5 rounded-full text-xs font-black"
-                  [ngClass]="qr.passed ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'">
-                  QA Score: {{ qr.score }}%
-                </span>
-              </div>
-
-              <div *ngFor="let b of qr.blockers" class="text-xs text-rose-800 flex items-start gap-2 bg-rose-100/70 px-3 py-2 border border-rose-200">
-                <span class="font-black shrink-0">BLOCKER:</span>
-                <span><strong>{{ b.title }}</strong> — {{ b.detail }}</span>
-              </div>
-
-              <div *ngFor="let w of qr.warnings" class="text-xs text-amber-900 flex items-start gap-2 bg-amber-50 px-3 py-1.5 border border-amber-200">
-                <span class="font-black shrink-0">TIP:</span>
-                <span><strong>{{ w.title }}</strong> — {{ w.detail }}</span>
-              </div>
-            </div>
-          </ng-container>
-        </section>
-
-        <!-- Version Info Bar (Inside Form) -->
-        <div class="pt-10 flex items-center justify-between border-t border-blue-100/50">
-          <div class="flex items-center gap-3">
-            <div class="px-4 py-1.5 bg-blue-50 text-blue-700 rounded-none text-sm font-black border border-blue-100 flex items-center gap-2">
-              <span class="opacity-50">Version</span>
-              <select (change)="onVersionChange($event)" class="bg-transparent border-none font-black focus:ring-0 cursor-pointer">
-                <option *ngFor="let v of availableVersions()" [value]="v.id" [selected]="v.id === questionId()">
-                  v{{ v.version }} ({{ v.status === 'approved' ? 'Ready' : v.status.split('_')[0] }})
-                </option>
-              </select>
-            </div>
-            <span class="px-4 py-1.5 rounded-none text-sm font-black uppercase tracking-widest border"
-              [ngClass]="{
-                'bg-green-50 text-green-700 border-green-100': questionForm.get('status')?.value === 'approved',
-                'bg-yellow-50 text-yellow-700 border-yellow-100': questionForm.get('status')?.value === 'pending_review' || questionForm.get('status')?.value === 'pending_teacher_review',
-                'bg-red-50 text-red-700 border-red-100': questionForm.get('status')?.value === 'rejected',
-                'bg-gray-50 text-gray-500 border-blue-100/50': questionForm.get('status')?.value === 'draft'
-              }">
-              {{ displayStatus }}
-            </span>
-          </div>
-
-          <a [routerLink]="isAdmin ? '/admin' : '/teacher'" class="text-gray-400 hover:text-gray-600 font-bold text-sm">
-            Exit Editor
-          </a>
-        </div>
-
-        <!-- Terminology Warning -->
-        <div *ngIf="isReady" class="bg-blue-50 border border-blue-100 rounded-none p-4 flex items-center gap-4 animate-fade-in">
-          <div class="bg-blue-100 p-2 rounded-none text-blue-600">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-              <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd" />
-            </svg>
-          </div>
-          <div>
-            <p class="text-sm font-bold text-blue-800">This version is "Ready" and locked.</p>
-            <p class="text-xs text-blue-600">Editing and saving will automatically create <span class="font-bold underline text-blue-700">Version {{ (questionForm.get('version')?.value || 1) + 1 }}</span> as a new draft.</p>
-          </div>
-        </div>
-
-        <!-- Streamlined Sticky Footer Actions -->
-        <div class="fixed bottom-0 left-0 right-0 bg-white/90 backdrop-blur-xl border-t border-blue-100/50 px-8 py-4 flex justify-between items-center z-50 shadow-[0_-10px_25px_-5px_rgba(0,0,0,0.05)]">
-          <div class="flex items-center gap-4">
-            <button type="button" (click)="cancel()"
-              class="text-red-500 hover:text-red-700 hover:bg-red-50 font-bold px-4 py-2 rounded-none transition text-sm flex items-center gap-2">
-              <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-              </svg>
-              Close
-            </button>
-            
-            <div class="h-6 w-px bg-gray-200"></div>
-
-            <!-- Save Progress (Stay on page) -->
-            <button *ngIf="!isReady" type="button" (click)="saveAndContinueEditing()" [disabled]="questionForm.invalid || loading()"
-              class="px-5 py-2.5 border border-gray-200 text-gray-600 hover:bg-gray-50 font-bold rounded-none transition-all flex items-center gap-2 text-sm">
-              <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
-              </svg>
-              Save Progress
-            </button>
-          </div>
-
-          <div class="flex items-center gap-3">
-            <!-- Student Preview -->
-            <button type="button" (click)="togglePreview()"
-              class="px-5 py-2.5 border border-gray-200 text-gray-600 hover:bg-gray-50 font-bold rounded-none transition flex items-center gap-2 text-sm">
-              <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-              </svg>
-              {{ isPreviewMode() ? 'Exit Preview' : 'Student Preview' }}
-            </button>
-
-            <!-- Role-Specific Primary Actions -->
-            <ng-container *ngIf="!isReady">
-              <!-- Reviewer Actions -->
-              <ng-container *ngIf="(isAdmin || isAssignedReviewer) && questionForm.get('status')?.value === 'pending_review'">
-                <button type="button" (click)="rejectQuestion()" 
-                  class="px-6 py-2.5 bg-red-50 text-red-600 rounded-none font-bold hover:bg-red-100 transition border border-red-100 text-sm">
-                  Reject
-                </button>
-                
-                <button type="button" (click)="approveQuestion()" 
-                  class="px-8 py-2.5 bg-green-600 text-white rounded-none font-black hover:bg-green-700 transition shadow-lg shadow-green-200 flex items-center gap-2">
-                  <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M5 13l4 4L19 7" />
-                  </svg>
-                  Approve & Set Ready
-                </button>
-              </ng-container>
-
-              <!-- Teacher Peer-Review Actions (when status is pending_teacher_review) -->
-              <ng-container *ngIf="isTeacher && questionForm.get('status')?.value === 'pending_teacher_review'">
-                <button type="button" (click)="teacherRejectToDraft()" 
-                  class="px-6 py-2.5 bg-red-50 text-red-600 rounded-none font-bold hover:bg-red-100 transition border border-red-100 text-sm">
-                  Reject & Return to Assistant
-                </button>
-                
-                <button type="button" (click)="teacherApproveToAdmin()" 
-                  class="px-8 py-2.5 bg-green-600 text-white rounded-none font-black hover:bg-green-700 transition shadow-lg shadow-green-200 flex items-center gap-2">
-                  <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M5 13l4 4L19 7" />
-                  </svg>
-                  Approve & Submit to Admin
-                </button>
-              </ng-container>
- 
-              <!-- Author Primary Action (Only if not in review by someone else) -->
-              <button *ngIf="questionForm.get('status')?.value === 'draft' || questionForm.get('status')?.value === 'rejected'"
-                type="submit" [disabled]="questionForm.invalid || loading()"
-                class="px-10 py-3 bg-blue-600 text-white rounded-none font-black shadow-xl shadow-blue-200 hover:bg-blue-700 transition-all transform active:scale-95 flex items-center gap-2">
-                <span *ngIf="loading()" class="animate-spin h-5 w-5 border-3 border-white border-t-transparent rounded-none"></span>
-                <svg *ngIf="!loading()" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
-                </svg>
-                {{ loading() ? 'Submitting...' : (isAssistant ? 'Submit to Teacher' : 'Submit for Review') }}
+      <!-- RIGHT SIDEBAR: CHECKLIST, TIPS & ACTIONS -->
+      <aside aria-label="Checklist and actions" class="qf-sidebar">
+        <!-- Checklist -->
+        <div>
+          <h3 class="qf-side-heading">
+            {{ wizardFixCount() === 0
+              ? 'Ready to send'
+              : (wizardFixCount() + (wizardFixCount() === 1 ? ' thing to do before you send' : ' things to do before you send')) }}
+          </h3>
+          <ul class="qf-side-list">
+            <li *ngFor="let item of wizardChecklist()" class="qf-side-row">
+              <button type="button" (click)="setWizardStep(item.step)" class="qf-side-row-btn">
+                <b class="qf-badge" [class.is-fix]="!item.done">{{ item.done ? 'OK' : 'Fix' }}</b>
+                <span [style.font-weight]="item.done ? 400 : 700">{{ item.label }}</span>
               </button>
+            </li>
+          </ul>
+        </div>
 
-              <!-- Non-Draft / Non-Review Save Changes (e.g., testing or direct edit) -->
-              <button *ngIf="questionForm.get('status')?.value !== 'draft' && questionForm.get('status')?.value !== 'rejected' && !((isAdmin || isAssignedReviewer) && questionForm.get('status')?.value === 'pending_review') && !(isTeacher && questionForm.get('status')?.value === 'pending_teacher_review')"
-                type="button" (click)="saveExistingQuestion()" [disabled]="questionForm.invalid || loading()"
-                class="px-8 py-3 bg-blue-600 text-white rounded-none font-black shadow-xl shadow-blue-200 hover:bg-blue-700 transition flex items-center gap-2">
-                <span *ngIf="loading()" class="animate-spin h-5 w-5 border-3 border-white border-t-transparent rounded-none"></span>
-                <svg *ngIf="!loading()" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M5 13l4 4L19 7" />
-                </svg>
-                Save Changes
+        <!-- Tips -->
+        <div>
+          <h3 class="qf-side-heading">Tips to make it better</h3>
+          <ul class="qf-side-list">
+            <li *ngFor="let tip of wizardTips()" class="qf-side-row">
+              <button type="button" (click)="setWizardStep(tip.step)" class="qf-side-row-btn">
+                <b class="qf-badge" [class.is-tip]="!tip.done">{{ tip.done ? 'OK' : 'Tip' }}</b>
+                <span>{{ tip.label }}</span>
               </button>
-            </ng-container>
+            </li>
+          </ul>
+        </div>
 
-            <!-- If Already Ready, show New Version option -->
-            <button *ngIf="isReady" type="submit" [disabled]="questionForm.invalid || loading()"
-              class="px-8 py-3 bg-indigo-600 text-white rounded-none font-black hover:bg-indigo-700 transition shadow-xl shadow-indigo-100 flex items-center gap-2">
-              <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M12 4v16m8-8H4" />
-              </svg>
-              Create New Version
-            </button>
+        <!-- Action Buttons -->
+        <div class="qf-side-actions">
+          <button type="submit"
+            [disabled]="loading() || isLocked() || wizardFixCount() > 0"
+            class="qf-action-btn qf-action-btn--send"
+            [class.is-ready]="wizardFixCount() === 0 && !isLocked()">
+            {{ loading() ? 'Sending...' : 'Send for review' }}
+          </button>
+
+          <p *ngIf="wizardFixCount() > 0" class="qf-send-hint">
+            Finish the {{ wizardFixCount() }} {{ wizardFixCount() === 1 ? 'item' : 'items' }} marked “Fix” first.
+          </p>
+
+          <div *ngIf="submitErrorMessage()" role="alert" class="qf-spell-strip" style="border-color: #ff4438; background: #fff5f5">
+            <b class="qf-badge is-fix">Fix</b>
+            <span>{{ submitErrorMessage() }}</span>
+          </div>
+
+          <button type="button"
+            (click)="saveDraft()"
+            [disabled]="loading() || isLocked()"
+            class="qf-action-btn">
+            Save draft
+          </button>
+
+          <button type="button"
+            (click)="triggerKhmerSpellCheck()"
+            [disabled]="loading()"
+            class="qf-action-btn">
+            Check Khmer spelling
+          </button>
+
+          <p *ngIf="spellCheckNotice()" class="qf-send-hint">
+            {{ spellCheckNotice() }}
+          </p>
+
+          <!-- Interactive Khmer Spelling Fix List -->
+          <div *ngIf="showSpellPanel() && spellErrorItems().length > 0" class="qf-spell-panel">
+            <div *ngFor="let item of spellErrorItems()" class="qf-spell-item">
+              <div class="qf-spell-head">
+                <button type="button" (click)="jumpToSpellError(item.answerIndex)" class="qf-spell-loc">
+                  {{ item.location }}
+                </button>
+              </div>
+              <div lang="km" class="qf-spell-context">
+                <span>{{ item.before }}</span><span class="rr-spell-bad font-bold">{{ item.word }}</span><span>{{ item.after }}</span>
+              </div>
+
+              <div *ngIf="item.suggestions.length > 0" class="qf-spell-chips">
+                <button *ngFor="let sug of item.suggestions"
+                  type="button"
+                  lang="km"
+                  (click)="applySpellFixItem(item, sug)"
+                  class="qf-spell-chip">
+                  {{ sug }}
+                </button>
+              </div>
+              <p *ngIf="item.suggestions.length === 0" class="text-xs text-[#4d4d4d] m-0">
+                No automatic suggestion. Edit the text directly or keep this word.
+              </p>
+
+              <button type="button"
+                (click)="keepSpellWord(item.word)"
+                class="qf-link-btn"
+                style="font-size: 13px; margin-top: 4px">
+                Keep this word
+              </button>
+            </div>
           </div>
         </div>
-      </form>
-    </div>
-  </div>
-</div>
-
-<!-- Floating Selected Text Khmer Dictionary & Spell Lookup Card -->
-<div *ngIf="activeSelectionLookup() as sel"
-     class="dict-lookup-popup fixed z-[9999] bg-white/95 backdrop-blur-md rounded-2xl shadow-2xl border border-slate-200/90 p-4 transition-all duration-150 ease-out animate-in fade-in zoom-in-95 pointer-events-auto"
-     [class.-translate-y-full]="sel.placeAbove"
-     [style.left.px]="sel.x"
-     [style.top.px]="sel.y"
-     style="width: 350px; max-width: calc(100vw - 32px);">
-  
-  <!-- Pointer Arrow -->
-  <div [class]="sel.placeAbove 
-         ? 'absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-3.5 h-3.5 bg-white border-b border-r border-slate-200/90 rotate-45' 
-         : 'absolute -top-1.5 left-1/2 -translate-x-1/2 w-3.5 h-3.5 bg-white border-t border-l border-slate-200/90 rotate-45'">
-  </div>
-
-  <!-- Header -->
-  <div class="relative z-10 flex items-start justify-between gap-2 border-b border-slate-100 pb-2.5 mb-2.5">
-    <div class="flex items-center gap-2 min-w-0">
-      <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-100 border border-blue-200/60 text-blue-700 flex items-center justify-center text-sm font-bold shadow-xs shrink-0">
-        📖
-      </div>
-      <div class="min-w-0">
-        <div class="flex items-center gap-1.5 flex-wrap">
-          <h4 class="font-black text-slate-900 text-base leading-tight truncate tracking-wide font-sans">{{ sel.word }}</h4>
-          <span *ngIf="sel.isValid" class="inline-flex items-center px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-[9px] font-extrabold border border-emerald-200/80">
-            ✓ ត្រឹមត្រូវ
-          </span>
-          <span *ngIf="!sel.isValid" class="inline-flex items-center px-1.5 py-0.5 rounded-md bg-rose-50 text-rose-700 text-[9px] font-extrabold border border-rose-200/80">
-            ⚠️ មិនទាន់ស្គាល់
-          </span>
-        </div>
-        <span class="text-[10px] text-slate-400 font-medium">វចនានុក្រម និងអក្ខរាវិរុទ្ធ (KhmerDict & Spellcheck)</span>
-      </div>
-    </div>
-    <button type="button" 
-            (click)="closeSelectionLookup($event)" 
-            class="text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg p-1 text-xs transition shrink-0"
-            title="បិទ (Close)">
-      ✕
-    </button>
-  </div>
-
-  <!-- Compound Words Breakdown (if multi-word phrase) -->
-  <div *ngIf="sel.subWords && sel.subWords.length > 1" class="relative z-10 mb-2.5 p-2 bg-slate-50/90 rounded-xl border border-slate-200/60">
-    <div class="text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1.5 flex items-center justify-between">
-      <span>ពាក្យក្នុងឃ្លា (Words in Phrase):</span>
-    </div>
-    <div class="flex flex-wrap gap-1">
-      <button *ngFor="let sw of sel.subWords" 
-              type="button"
-              (click)="selectSubWordInLookup(sw, $event)"
-              class="px-2 py-0.5 rounded-lg text-xs font-bold transition shadow-xs flex items-center gap-1"
-              [ngClass]="sw === sel.word ? 'bg-blue-600 text-white shadow-xs' : 'bg-white hover:bg-blue-50 text-slate-700 border border-slate-200'">
-        <span>{{ sw }}</span>
-      </button>
-    </div>
-  </div>
-
-  <!-- Spelling Suggestions (if any) -->
-  <div *ngIf="sel.suggestions && sel.suggestions.length > 0" class="relative z-10 mb-2.5 p-2.5 bg-rose-50/70 border border-rose-200/70 rounded-xl">
-    <div class="text-[10px] font-bold text-rose-700 mb-1.5 flex items-center gap-1">
-      <span>⚡ ពាក្យណែនាំសម្រាប់កែតម្រូវ (Suggestions):</span>
-    </div>
-    <div class="flex flex-wrap gap-1.5">
-      <button *ngFor="let sug of sel.suggestions"
-              type="button"
-              (click)="applySuggestionFromLookup(sug, $event)"
-              class="px-2.5 py-1 bg-white hover:bg-emerald-600 hover:text-white text-emerald-800 text-xs font-extrabold rounded-lg border border-emerald-200 transition flex items-center gap-1 shadow-xs group"
-              title="ចុចដើម្បីកែ ឬចម្លងពាក្យនេះ">
-        <span>{{ sug }}</span>
-        <span class="text-[9px] text-emerald-600 group-hover:text-white font-bold">✓ កែ</span>
-      </button>
-    </div>
-  </div>
-
-    <!-- Sophat.Space Digital Term Result (English <-> Khmer) -->
-    <div *ngIf="sel.sophatTerm as st" class="relative z-10 mb-2.5 p-2.5 bg-emerald-50/90 border border-emerald-200/90 rounded-xl space-y-1.5">
-      <div class="flex items-center justify-between gap-1 text-[11px] font-black text-emerald-900 border-b border-emerald-200/60 pb-1">
-        <span class="flex items-center gap-1">
-          <span>🌐</span> វាក្យសព្ទឌីជីថល (Sophat.Space)
-        </span>
-        <span class="text-xs font-mono font-bold text-emerald-700">{{ st.english }}</span>
-      </div>
-      <div class="flex flex-wrap gap-1.5 pt-0.5">
-        <div *ngFor="let src of (st.sources | keyvalue)" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white border border-emerald-300 text-xs shadow-2xs">
-          <span class="font-extrabold text-slate-800">{{ $any(src.value).term }}</span>
-          <span class="text-[9px] text-emerald-700 font-bold uppercase">({{ src.key }})</span>
-        </div>
-      </div>
-      <div class="pt-1 text-right">
-        <a [href]="sel.sophatUrl" target="_blank" rel="noopener noreferrer" class="text-[10px] text-emerald-700 hover:text-emerald-900 font-bold underline inline-flex items-center gap-0.5">
-          <span>មើលលើ Sophat.Space</span>
-          <span>↗</span>
-        </a>
-      </div>
-    </div>
-
-  <!-- Add to Dictionary Button (if invalid or unknown word) -->
-  <div *ngIf="!sel.isValid" class="relative z-10 mb-2.5">
-    <button type="button"
-            (click)="addWordToDictionaryFromLookup(sel.word, $event)"
-            class="w-full px-2.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-extrabold rounded-xl border border-indigo-200 transition flex items-center justify-center gap-1.5 shadow-xs"
-            title="បន្ថែមពាក្យនេះទៅក្នុងវចនានុក្រមផ្ទាល់ខ្លួនដើម្បីកុំឱ្យប្រព័ន្ធសម្គាល់ថាខុស">
-      <span>➕ បន្ថែម «{{ sel.word }}» ទៅវចនានុក្រម</span>
-    </button>
-  </div>
-
-  <!-- Definition Content -->
-  <div class="relative z-10">
-    <div *ngIf="sel.definition" class="text-xs text-slate-700 leading-relaxed max-h-36 overflow-y-auto pr-1 select-text bg-slate-50/80 p-2.5 rounded-xl border border-slate-200/60 mb-2.5 space-y-1 custom-scrollbar">
-      <p class="whitespace-pre-line font-medium">{{ sel.definition }}</p>
-    </div>
-    <div *ngIf="!sel.definition" class="text-xs text-amber-800 bg-amber-50/90 border border-amber-200/70 rounded-xl p-2.5 mb-2.5 flex items-start gap-2">
-      <span class="shrink-0 mt-0.5">ℹ️</span>
-      <span class="leading-relaxed">ពុំមាននិយមន័យសង្ខេបក្នុងប្រព័ន្ធ។ អ្នកអាចចុចខាងក្រោមដើម្បីបើកមើលក្នុង KhmerDict.com</span>
-    </div>
-
-    <!-- KhmerDict Action Link -->
-    <a [href]="sel.url" 
-       target="khmerdict_window" 
-       (click)="openKhmerDict(sel.url, $event)"
-       class="w-full flex items-center justify-center gap-2 px-3 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl text-xs font-bold transition shadow-sm hover:shadow active:scale-[0.98]">
-      <span>📖 បើកមើលក្នុង KhmerDict.com</span>
-      <span class="text-[11px] opacity-80">↗</span>
-    </a>
+      </aside>
+    </form>
   </div>
 </div>

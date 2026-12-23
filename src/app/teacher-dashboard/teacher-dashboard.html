@@ -1,2044 +1,1149 @@
 <!-- Toast Notification -->
 <p-toast position="top-center"></p-toast>
 
-<div class="min-h-screen bg-[#f2f2f2]">
-  <!-- Official CADT IDG Top Brand Strip -->
-  <div class="idg-brand-strip w-full sticky top-0 z-50"></div>
+<div class="rr-shell">
+  <!-- CADT IDG Redesigned Teacher Header -->
+  <header class="rr-header">
+    <div class="rr-header-inner">
+      <a routerLink="/teacher" (click)="switchTeacherTab('draft')" title="Go to My Questions" class="inline-flex items-center shrink-0">
+        <img src="images/cadt-idg-logo.svg" alt="CADT Institute of Digital Governance" class="rr-logo" />
+      </a>
 
-  <!-- Full-Width Sticky Top Navbar (Auto-hides on scroll down, shows on scroll up) -->
-  <header class="bg-white border-b border-[#e6e6e6] sticky top-[4px] z-40 shadow-sm transition-transform duration-200 ease-out"
-          [ngClass]="isNavbarHidden() ? '-translate-y-full pointer-events-none' : 'translate-y-0'">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-      <div class="flex items-center gap-3.5 min-w-0">
-        <div class="pr-3.5 border-r border-[#e6e6e6] shrink-0">
-          <a routerLink="/teacher" title="Go to Home" class="inline-flex items-center hover:opacity-85 transition cursor-pointer">
-            <img src="images/cadt-idg-logo.png" alt="CADT - Institute of Digital Governance" class="h-8 sm:h-9 w-auto object-contain select-none" />
-          </a>
-        </div>
-        <div class="min-w-0 hidden sm:block">
-          <h1 class="text-sm sm:text-base font-black text-[#13284c] tracking-tight leading-tight truncate">Teacher Workspace</h1>
-          <p class="text-[11px] font-bold text-[#3db5e6] truncate">Question Bank &amp; Review Portal</p>
-        </div>
-      </div>
+      <nav aria-label="Teacher" class="rr-nav">
+        <button type="button"
+          (click)="switchTeacherTab('draft'); closeImportView()"
+          aria-current="page"
+          class="rr-nav-link is-active">
+          My Questions
+        </button>
+      </nav>
 
-      <div class="flex items-center justify-end gap-2.5 shrink-0">
-        <a routerLink="/teacher/guide" 
-           class="h-10 px-3.5 flex items-center justify-center gap-2 text-[#13284c] hover:text-white bg-[#eef9fe] hover:bg-[#3db5e6] transition-colors border border-[#b9e5fb] hover:border-[#3db5e6] rounded-none group cursor-pointer"
-           title="Question Type Guide &amp; Quality Standards">
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-[#3db5e6] group-hover:text-white transition-colors shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-          <span class="text-[11px] font-black uppercase tracking-wider hidden lg:inline">Type Guide</span>
-        </a>
-
-        <!-- User Profile -->
-        <div class="hidden md:flex items-center gap-3 pl-2 pr-3 border-r border-[#e6e6e6]">
-          <a routerLink="/teacher/profile" class="text-right hover:opacity-80 transition cursor-pointer">
-            <div class="flex items-center justify-end gap-2">
-              <span class="text-xs font-black text-[#13284c]">{{ supabaseService.currentUserName }}</span>
-              <span *ngIf="supabaseService.currentUserRole()" 
-                    [class]="supabaseService.currentUserRole() === 'admin' ? 'bg-[#13284c] text-white' : 
-                             supabaseService.currentUserRole() === 'assistant_teacher' ? 'bg-[#fff3c4] text-[#7a5505]' : 
-                             'bg-[#eef9fe] text-[#1c75a6] border border-[#b9e5fb]'"
-                    class="px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest">
-                {{ supabaseService.currentUserRole() === 'admin' ? 'System Admin' : 
-                   supabaseService.currentUserRole() === 'assistant_teacher' ? 'Assistant Teacher' : 
-                   'Teacher' }}
-              </span>
-            </div>
-            <p class="text-[10px] text-[#808080] font-bold leading-none mt-1">{{ supabaseService.currentUser()?.email }}</p>
-          </a>
-          <a routerLink="/teacher/profile" class="w-9 h-9 rounded-full bg-[#eef9fe] flex items-center justify-center text-[#13284c] text-xs font-black hover:ring-2 hover:ring-[#3db5e6] transition cursor-pointer overflow-hidden relative border border-[#b9e5fb] z-0">
-            <img *ngIf="supabaseService.currentUserProfile()?.avatar_url" 
-                 [src]="supabaseService.currentUserProfile()?.avatar_url"
-                 [style.object-position]="supabaseService.currentUserProfile()?.avatar_pos_x + '% ' + supabaseService.currentUserProfile()?.avatar_pos_y + '%'"
-                 [style.transform]="'scale(' + supabaseService.currentUserProfile()?.avatar_scale + ')'"
-                 class="w-full h-full object-cover origin-center block">
-            <span *ngIf="!supabaseService.currentUserProfile()?.avatar_url">
-              {{ supabaseService.currentUserName.substring(0,1).toUpperCase() }}
-            </span>
-          </a>
-        </div>
-
-        <!-- Notifications -->
+      <div class="rr-user-bar">
+        <!-- Notifications Button & Dropdown -->
         <div class="relative" #notificationContainer>
-          <button (click)="showNotifications.set(!showNotifications())" class="h-10 w-10 flex items-center justify-center bg-[#f8fafb] border border-[#e6e6e6] text-[#13284c] hover:border-[#3db5e6] hover:text-[#3db5e6] transition relative cursor-pointer" title="Notifications">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+          <button type="button"
+            (click)="showNotifications.set(!showNotifications()); showHeaderMenu.set(false)"
+            class="rr-header-btn"
+            [class.is-open]="showNotifications()"
+            [attr.aria-expanded]="showNotifications()">
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+              <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
             </svg>
-            <span *ngIf="notificationService.unreadCount() > 0" class="absolute top-1 right-1 bg-red-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full border-2 border-white">
+            <span>Notifications</span>
+            <span *ngIf="notificationService.unreadCount() > 0" class="rr-unread-navy">
               {{ notificationService.unreadCount() }}
             </span>
           </button>
 
-          <!-- Notification Panel (Simple Overlay) -->
-          <div *ngIf="showNotifications()" class="absolute right-0 mt-2 w-80 bg-white border border-gray-100 shadow-2xl z-50 animate-in slide-in-from-top-2 duration-200">
-            <div class="p-4 border-b border-gray-100 bg-gray-50/50 flex flex-col gap-2">
+          <div *ngIf="showNotifications()"
+            class="absolute right-0 mt-2 w-96 bg-white border border-[#808080] shadow-xl z-50">
+            <div class="p-4 border-b border-[#e6e6e6] bg-[#f2f2f2] flex flex-col gap-2">
               <div class="flex justify-between items-center">
-                <h3 class="text-xs font-black text-gray-900 uppercase tracking-wider">Notifications</h3>
-                <button (click)="notificationService.markAllAsRead()" class="text-[10px] font-bold text-blue-600 hover:underline">Mark all read</button>
+                <h3 class="text-xs font-bold text-[#12284c] uppercase tracking-wider m-0">Notifications</h3>
+                <button type="button" (click)="notificationService.markAllAsRead()"
+                  class="text-xs font-bold underline text-[#12284c] bg-transparent border-0 p-0">Mark all read</button>
               </div>
-              <div class="flex gap-1.5 mt-1">
-                <button (click)="dropdownFilter.set('unread')"
-                  [ngClass]="dropdownFilter() === 'unread' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-500 border-gray-200 hover:bg-gray-100'"
-                  class="px-2 py-0.5 text-[9px] font-black uppercase tracking-wider border transition">
+              <div class="flex gap-2 mt-1">
+                <button type="button" (click)="dropdownFilter.set('unread')"
+                  [ngClass]="dropdownFilter() === 'unread' ? 'bg-[#12284c] text-white border-[#12284c]' : 'bg-white text-[#12284c] border-[#808080]'"
+                  class="px-2.5 py-1 text-xs font-bold border">
                   Unread ({{ notificationService.unreadCount() }})
                 </button>
-                <button (click)="dropdownFilter.set('all')"
-                  [ngClass]="dropdownFilter() === 'all' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-500 border-gray-200 hover:bg-gray-100'"
-                  class="px-2 py-0.5 text-[9px] font-black uppercase tracking-wider border transition">
+                <button type="button" (click)="dropdownFilter.set('all')"
+                  [ngClass]="dropdownFilter() === 'all' ? 'bg-[#12284c] text-white border-[#12284c]' : 'bg-white text-[#12284c] border-[#808080]'"
+                  class="px-2.5 py-1 text-xs font-bold border">
                   All
                 </button>
               </div>
             </div>
             <div class="max-h-[400px] overflow-y-auto">
-              <div *ngIf="dropdownFilter() === 'unread' ? (notificationService.unreadCount() === 0) : (notificationService.notifications().length === 0)" class="p-8 text-center text-gray-400 text-xs font-bold">
+              <div *ngIf="dropdownFilter() === 'unread' ? (notificationService.unreadCount() === 0) : (notificationService.notifications().length === 0)"
+                class="p-8 text-center text-[#666666] text-sm">
                 No recent {{ dropdownFilter() === 'unread' ? 'unread ' : '' }}notifications
               </div>
               <ng-container *ngFor="let n of notificationService.notifications()">
-                <div *ngIf="dropdownFilter() === 'all' || !n.is_read" 
-                     [class.bg-blue-50]="!n.is_read"
-                     class="p-4 border-b border-gray-50 hover:bg-gray-50 transition cursor-pointer"
-                     (click)="onNotificationClick(n)">
-                  <div class="flex gap-3">
-                    <div [class]="n.type === 'review_assigned' ? 'bg-orange-100 text-orange-600' : 
-                                  n.type === 'question_approved' ? 'bg-green-100 text-green-600' : 
-                                  n.type === 'question_rejected' ? 'bg-red-100 text-red-600' : 
-                                  'bg-gray-100 text-gray-600'" 
-                         class="w-8 h-8 rounded-full flex items-center justify-center shrink-0">
-                      <mat-icon class="text-lg">{{ n.type === 'review_assigned' ? 'assignment' : n.type === 'question_approved' ? 'check_circle' : n.type === 'question_rejected' ? 'cancel' : 'notifications' }}</mat-icon>
-                    </div>
-                    <div>
-                      <p class="text-xs font-black text-gray-900">{{ n.title }}</p>
-                      <p class="text-[11px] text-gray-600 leading-relaxed mt-0.5">{{ n.message }}</p>
-                      <p class="text-[9px] text-gray-400 mt-1 font-bold">{{ n.created_at | date:'short' }}</p>
-                    </div>
-                  </div>
+                <div *ngIf="dropdownFilter() === 'all' || !n.is_read" [class.bg-[#eef9fe]]="!n.is_read"
+                  class="p-4 border-b border-[#e6e6e6] hover:bg-[#f2f2f2] cursor-pointer"
+                  (click)="onNotificationClick(n)">
+                  <p class="text-sm font-bold text-[#12284c] m-0">{{ n.title }}</p>
+                  <p class="text-xs text-[#4d4d4d] leading-relaxed mt-1 mb-0">{{ n.message }}</p>
+                  <p class="text-[11px] text-[#666666] mt-1 mb-0">{{ n.created_at | date:'short' }}</p>
                 </div>
               </ng-container>
             </div>
-            <!-- View All Notifications Footer -->
-            <div class="p-3 text-center border-t border-gray-100 bg-gray-50/50">
-              <button (click)="openAllNotifications()"
-                class="text-xs font-black text-blue-600 hover:text-blue-700 transition">
+            <div class="p-3 text-center border-t border-[#e6e6e6] bg-[#f2f2f2]">
+              <button type="button" (click)="openAllNotifications()"
+                class="text-xs font-bold underline text-[#12284c] bg-transparent border-0 p-0">
                 View All Notifications Archive
               </button>
             </div>
           </div>
         </div>
 
+        <!-- Profile Button & Dropdown (Replaces Menu) -->
+        <div class="relative" #headerMenuContainer>
+          <button type="button"
+            (click)="showHeaderMenu.set(!showHeaderMenu()); showNotifications.set(false)"
+            class="rr-header-btn rr-profile-btn"
+            [class.is-blue]="showHeaderMenu()"
+            [attr.aria-expanded]="showHeaderMenu()"
+            aria-label="Profile menu">
+            <span class="rr-profile-avatar" aria-hidden="true">
+              <img *ngIf="supabaseService.currentUserProfile()?.avatar_url"
+                [src]="supabaseService.currentUserProfile()?.avatar_url"
+                alt=""
+                class="w-full h-full object-cover block" />
+              <span *ngIf="!supabaseService.currentUserProfile()?.avatar_url">
+                {{ supabaseService.currentUserName.substring(0, 1).toUpperCase() }}
+              </span>
+            </span>
+            <span>{{ supabaseService.currentUserName }}</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </button>
 
-        <button (click)="signOut()" class="h-10 w-10 flex items-center justify-center bg-[#f8fafb] border border-[#e6e6e6] text-[#666666] hover:border-[#ff4539] hover:bg-[#fff2f1] hover:text-[#ff4539] transition cursor-pointer" title="Sign Out">
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M10 3H3v18h7M16 17l5-5-5-5M21 12H9" />
-          </svg>
-        </button>
+          <div *ngIf="showHeaderMenu()" class="rr-menu-panel" role="menu">
+            <a routerLink="/teacher/profile" (click)="showHeaderMenu.set(false)" class="rr-menu-user">
+              <div class="font-bold text-[#12284c]">{{ supabaseService.currentUserName }}</div>
+              <div class="text-xs text-[#4d4d4d] mt-0.5">
+                {{ supabaseService.currentUserRole() === 'admin' ? 'System Admin' :
+                   supabaseService.currentUserRole() === 'assistant_teacher' ? 'Assistant Teacher' : 'Teacher' }}
+              </div>
+              <div class="text-xs text-[#666666]">{{ supabaseService.currentUser()?.email }}</div>
+            </a>
+
+            <div class="rr-menu-section">
+              <a routerLink="/teacher/profile" (click)="showHeaderMenu.set(false)" class="rr-menu-item no-underline">
+                My profile
+              </a>
+              <button type="button" role="menuitem"
+                (click)="openCategoryManager(); showHeaderMenu.set(false)"
+                class="rr-menu-item">
+                Manage categories
+              </button>
+              <button type="button" role="menuitem"
+                (click)="showMoodleSyncDialog.set(true); showHeaderMenu.set(false)"
+                class="rr-menu-item">
+                Moodle 5.0+
+              </button>
+            </div>
+
+            <div class="rr-menu-section">
+              <button type="button" role="menuitem"
+                (click)="showHeaderMenu.set(false); signOut()"
+                class="rr-menu-item rr-menu-item--danger">
+                Log out
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </header>
 
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-0 sm:pt-8">
+  <!-- =================================================================== -->
+  <!-- REDESIGNED TEACHER WORKSPACE: MY QUESTIONS                          -->
+  <!-- =================================================================== -->
+  <main *ngIf="!showImportModal()" id="bank" class="rr-main">
+    <div class="rr-title-row">
+      <h1 class="rr-page-title" style="margin: 0">My questions</h1>
+      <div class="rr-title-actions">
+        <button type="button" (click)="openImportView()" class="rr-btn-outline">
+          Import questions
+        </button>
+        <a routerLink="/teacher/new-question" class="rr-btn-blue">
+          Add a question
+        </a>
+      </div>
+    </div>
 
-    <!-- Primary Workspace Tabs -->
-    <div class="flex flex-wrap gap-1 mb-6 bg-white border border-[#e6e6e6] shadow-sm px-2">
-      <button (click)="currentView.set('my'); currentPage.set(1); filterStatus.set('')"
-              [ngClass]="currentView() === 'my' ? 'text-[#13284c] border-[#3db5e6] bg-[#eef9fe]/60' : 'text-[#666666] border-transparent hover:text-[#13284c] hover:bg-[#f8fafb]'"
-              class="px-5 h-12 text-xs font-black uppercase tracking-wider transition-all border-b-[3px] flex items-center gap-2 cursor-pointer">
-        My Questions
-        <span class="px-2 py-0.5 rounded-full text-[10px] font-black"
-              [ngClass]="currentView() === 'my' ? 'bg-[#3db5e6] text-white' : 'bg-[#f2f2f2] text-[#4d4d4d]'"
-              *ngIf="myQuestionsCount() >= 0">
-          {{ myQuestionsCount() }}
-        </span>
+    <!-- 3-Step Chevron Pipeline -->
+    <div role="group" aria-label="Steps" class="rr-steps">
+      <button type="button"
+        (click)="switchTeacherTab('draft')"
+        [attr.aria-pressed]="teacherTab() === 'draft'"
+        class="rr-step rr-step--first"
+        [class.is-active]="teacherTab() === 'draft'">
+        <b class="rr-step-name">1. Write</b>
+        <span>{{ teacherCounts().draft }} {{ teacherCounts().draft === 1 ? 'draft' : 'drafts' }}</span>
+      </button>
+
+      <button type="button"
+        (click)="switchTeacherTab('review')"
+        [attr.aria-pressed]="teacherTab() === 'review'"
+        class="rr-step rr-step--next"
+        [class.is-active]="teacherTab() === 'review'">
+        <b class="rr-step-name">2. In review</b>
+        <span>{{ teacherCounts().review }} {{ teacherCounts().review === 1 ? 'question' : 'questions' }} being checked</span>
+      </button>
+
+      <button type="button"
+        (click)="switchTeacherTab('ready')"
+        [attr.aria-pressed]="teacherTab() === 'ready'"
+        class="rr-step rr-step--next"
+        [class.is-active]="teacherTab() === 'ready'">
+        <b class="rr-step-name">3. Ready</b>
+        <span>{{ teacherCounts().ready }} approved for the exam</span>
+      </button>
+    </div>
+
+    <!-- Secondary Side Links -->
+    <div class="rr-sides">
+      <button type="button"
+        (click)="switchTeacherTab('fix')"
+        [attr.aria-pressed]="teacherTab() === 'fix'"
+        class="rr-side-btn"
+        [class.is-active]="teacherTab() === 'fix'">
+        Sent back to fix ({{ teacherCounts().fix }})
       </button>
       <button *ngIf="supabaseService.currentUserRole() !== 'assistant_teacher'"
-              (click)="currentView.set('assigned'); currentPage.set(1); selectedCategoryId.set(null); filterStatus.set('')"
-              [ngClass]="currentView() === 'assigned' ? 'text-[#13284c] border-[#3db5e6] bg-[#eef9fe]/60' : 'text-[#666666] border-transparent hover:text-[#13284c] hover:bg-[#f8fafb]'"
-              class="px-5 h-12 text-xs font-black uppercase tracking-wider transition-all border-b-[3px] flex items-center gap-2 cursor-pointer">
-        Assigned for Review
-        <span class="px-2 py-0.5 rounded-full text-[10px] font-black"
-              [ngClass]="pendingAssignmentsCount() > 0 ? 'bg-[#13284c] text-white' : 'bg-[#f2f2f2] text-[#4d4d4d]'"
-              *ngIf="pendingAssignmentsCount() >= 0">
-          {{ pendingAssignmentsCount() }}
-        </span>
+        type="button"
+        (click)="switchTeacherTab('helper')"
+        [attr.aria-pressed]="teacherTab() === 'helper'"
+        class="rr-side-btn"
+        [class.is-active]="teacherTab() === 'helper'">
+        From my assistant ({{ teacherCounts().helper }})
       </button>
-      <button *ngIf="supabaseService.currentUserRole() === 'teacher'"
-              (click)="currentView.set('assistant_submissions'); currentPage.set(1); selectedCategoryId.set(null); filterStatus.set('')"
-              [ngClass]="currentView() === 'assistant_submissions' ? 'text-[#13284c] border-[#f98e2b] bg-[#fff6ec]' : 'text-[#666666] border-transparent hover:text-[#13284c] hover:bg-[#f8fafb]'"
-              class="px-5 h-12 text-xs font-black uppercase tracking-wider transition-all border-b-[3px] flex items-center gap-2 cursor-pointer">
-        Assistant Submissions
-        <span class="px-2 py-0.5 rounded-full text-[10px] font-black"
-              [ngClass]="pendingAssistantSubmissionsCount() > 0 ? 'bg-[#f98e2b] text-white' : 'bg-[#f2f2f2] text-[#4d4d4d]'"
-              *ngIf="pendingAssistantSubmissionsCount() >= 0">
-          {{ pendingAssistantSubmissionsCount() }}
-        </span>
+      <button *ngIf="supabaseService.currentUserRole() !== 'assistant_teacher'"
+        type="button"
+        (click)="switchTeacherTab('peer')"
+        [attr.aria-pressed]="teacherTab() === 'peer'"
+        class="rr-side-btn"
+        [class.is-active]="teacherTab() === 'peer'">
+        For me to review ({{ teacherCounts().peer }})
       </button>
-      <button (click)="currentView.set('archive'); currentPage.set(1)"
-              [ngClass]="currentView() === 'archive' ? 'text-[#13284c] border-[#13284c] bg-[#f2f2f2]/80' : 'text-[#666666] border-transparent hover:text-[#13284c] hover:bg-[#f8fafb]'"
-              class="px-5 h-12 text-xs font-black uppercase tracking-wider transition-all border-b-[3px] flex items-center gap-2 cursor-pointer">
+      <button type="button"
+        (click)="switchTeacherTab('old')"
+        [attr.aria-pressed]="teacherTab() === 'old'"
+        class="rr-side-btn"
+        [class.is-active]="teacherTab() === 'old'">
         Archive
       </button>
     </div>
-    <!-- IMPORT MODAL -->
-    <p-dialog [visible]="showImportModal()" (visibleChange)="showImportModal.set($event)" [modal]="true" [style]="{ width: '50rem' }" [breakpoints]="{ '1199px': '75vw', '575px': '90vw' }" [draggable]="false" [resizable]="false">
-      <ng-template pTemplate="header">
-        <div>
-          <h2 class="text-xl font-extrabold text-gray-900">Import Questions</h2>
-          <p class="text-xs text-gray-400 mt-0.5">Moodle XML &bull; GIFT &bull; Aiken</p>
-        </div>
-      </ng-template>
 
-      <div class="space-y-5 py-2">
-        <!-- Format tabs -->
-        <div class="flex gap-1 bg-gray-100 p-1 rounded-none w-fit">
-          <button (click)="importFormat.set('moodle_xml'); resetImport()"
-                  [class.bg-white]="importFormat() === 'moodle_xml'"
-                  [class.shadow]="importFormat() === 'moodle_xml'"
-                  [class.text-blue-600]="importFormat() === 'moodle_xml'"
-                  [class.font-bold]="importFormat() === 'moodle_xml'"
-                  class="px-4 py-2 rounded-none text-sm font-medium text-gray-500 transition-all">
-            Moodle XML
-          </button>
-          <button (click)="importFormat.set('gift'); resetImport()"
-                  [class.bg-white]="importFormat() === 'gift'"
-                  [class.shadow]="importFormat() === 'gift'"
-                  [class.text-blue-600]="importFormat() === 'gift'"
-                  [class.font-bold]="importFormat() === 'gift'"
-                  class="px-4 py-2 rounded-none text-sm font-medium text-gray-500 transition-all">
-            GIFT
-          </button>
-          <button (click)="importFormat.set('aiken'); resetImport()"
-                  [class.bg-white]="importFormat() === 'aiken'"
-                  [class.shadow]="importFormat() === 'aiken'"
-                  [class.text-blue-600]="importFormat() === 'aiken'"
-                  [class.font-bold]="importFormat() === 'aiken'"
-                  class="px-4 py-2 rounded-none text-sm font-medium text-gray-500 transition-all">
-            Aiken
-          </button>
-          <button (click)="importFormat.set('word_docx'); resetImport()"
-                  [class.bg-white]="importFormat() === 'word_docx'"
-                  [class.shadow]="importFormat() === 'word_docx'"
-                  [class.text-blue-600]="importFormat() === 'word_docx'"
-                  [class.font-bold]="importFormat() === 'word_docx'"
-                  class="px-4 py-2 rounded-none text-sm font-medium text-gray-500 transition-all">
-            Word (.docx)
-          </button>
-        </div>
-        <!-- Format hint -->
-        <div class="bg-blue-50 border border-blue-100 rounded-none p-3 text-xs text-blue-700 leading-relaxed">
-          <span *ngIf="importFormat() === 'moodle_xml'">📄 <strong>Moodle XML</strong> — Upload a .xml file exported from Moodle or this system. Supports all question types with full metadata.</span>
-          <span *ngIf="importFormat() === 'gift'">🎁 <strong>GIFT</strong> — Plain text format. Example: <code class="bg-blue-100 px-1 rounded">::Name::What is 2+2? {{ '{' }}=4 ~3 ~5{{ '}' }}</code></span>
-          <span *ngIf="importFormat() === 'aiken'">📋 <strong>Aiken</strong> — MC only. Choices as <code class="bg-blue-100 px-1 rounded">A. text</code>, answer line as <code class="bg-blue-100 px-1 rounded">ANSWER: A</code></span>
-          <span *ngIf="importFormat() === 'word_docx'">📝 <strong>Word (.docx)</strong> — Import questions directly from a Word document. The system will extract text and look for Aiken or GIFT patterns.</span>
-        </div>
-        <!-- File upload -->
-        <div *ngIf="importFormat() !== 'word_docx' || !importText">
-          <label class="block text-sm font-bold text-gray-700 mb-2">Upload File</label>
-          <input type="file" #fileInput [accept]="importFormat() === 'moodle_xml' ? '.xml' : (importFormat() === 'word_docx' ? '.docx' : '.txt,.gift')"
-                 (change)="onImportFileSelected($event, fileInput)"
-                 class="block w-full text-sm text-gray-600 file:mr-4 file:py-2 file:px-4 file:rounded-none file:border-0 file:font-bold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100">
-        </div>
-        <!-- Paste -->
-        <div *ngIf="importFormat() !== 'word_docx'">
-          <label class="block text-sm font-bold text-gray-700 mb-2">Or Paste Text</label>
-          <textarea [(ngModel)]="importText" (input)="parseImportPreview()" rows="5"
-                    class="w-full px-4 py-3 border border-gray-200 rounded-none text-xs font-mono focus:ring-2 focus:ring-blue-500 outline-none resize-none"
-                    placeholder="Paste content here..."></textarea>
-        </div>
-        <!-- Error -->
-        <div *ngIf="importError()" class="bg-red-50 border border-red-100 rounded-none p-3 text-sm text-red-700 font-medium">
-          ⚠️ {{ importError() }}
-        </div>
+    <!-- Status / Undo Banner -->
+    <div *ngIf="teacherBanner() as banner" role="status" class="rr-status-banner">
+      <b>{{ banner.message }}</b>
+      <button *ngIf="banner.undoQuestionId" type="button"
+        (click)="undoTeacherAction()"
+        [disabled]="teacherActionBusy()"
+        class="rr-status-undo">
+        Undo
+      </button>
+    </div>
 
-        <!-- Destination Category -->
-        <div class="bg-gray-50 border border-gray-100 p-4 space-y-4">
-          <div class="flex items-center gap-2 mb-2">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
-            </svg>
-            <h3 class="text-xs font-bold text-gray-700 uppercase tracking-wider">Destination Category</h3>
-          </div>
+    <!-- Loading State -->
+    <div *ngIf="loading()" class="bg-white p-8 text-[#4d4d4d]">
+      Loading questions...
+    </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label class="block text-[11px] font-black text-gray-400 uppercase tracking-widest mb-1">Select Existing</label>
-              <select [ngModel]="importTargetCategoryId()" (ngModelChange)="importTargetCategoryId.set($event)"
-                      class="w-full px-3 py-2 border border-gray-200 rounded-none text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none">
-                <option [ngValue]="null">Default (Current View)</option>
-                <option *ngFor="let cat of roleScopedFlatCategories()" [value]="cat.id">
-                  {{ '—'.repeat(cat.depth) }} {{ cat.name }}
-                </option>
-              </select>
-            </div>
-            <div>
-              <label class="block text-[11px] font-black text-gray-400 uppercase tracking-widest mb-1">Or Create New</label>
-              <input type="text" [ngModel]="importNewCategoryName()" (ngModelChange)="importNewCategoryName.set($event)"
-                     placeholder="New category name..."
-                     class="w-full px-3 py-2 border border-gray-200 rounded-none text-sm focus:ring-2 focus:ring-blue-500 outline-none">
-            </div>
-          </div>
-          <p *ngIf="importNewCategoryName()" class="text-[11px] text-blue-600 font-bold">
-            ✨ Questions will be imported into a new category named "<strong>{{ importNewCategoryName() }}</strong>".
-          </p>
-        </div>
-
-        <!-- Preview -->
-        <div *ngIf="importPreview().length > 0">
-          <div class="flex items-center justify-between mb-2">
-            <h3 class="text-sm font-extrabold text-gray-800">{{ importPreview().length }} question(s) found</h3>
-            <span class="text-xs text-gray-400">Will be saved as <strong>Draft</strong></span>
-          </div>
-          <div class="border border-gray-100 rounded-none overflow-hidden max-h-44 overflow-y-auto">
-            <table class="w-full text-xs">
-              <thead class="bg-gray-50 sticky top-0">
-                <tr>
-                  <th class="px-3 py-2 text-left text-gray-500 font-bold uppercase tracking-wider">#</th>
-                  <th class="px-3 py-2 text-left text-gray-500 font-bold uppercase tracking-wider">Name</th>
-                  <th class="px-3 py-2 text-left text-gray-500 font-bold uppercase tracking-wider w-20">Type</th>
-                  <th class="px-3 py-2 text-left text-gray-500 font-bold uppercase tracking-wider">Category Path</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-gray-50">
-                <tr *ngFor="let q of importPreview(); let i = index" class="hover:bg-blue-50/30">
-                  <td class="px-3 py-2 text-gray-400 font-bold">{{ i + 1 }}</td>
-                  <td class="px-3 py-2 text-gray-700 max-w-xs truncate">{{ q.name }}</td>
-                  <td class="px-3 py-2"><span class="px-1.5 py-0.5 bg-blue-100 text-blue-700 rounded font-bold uppercase text-[10px]">{{ q.qtype.substring(0,4) }}</span></td>
-                  <td class="px-3 py-2 text-gray-400 truncate max-w-[200px]" [title]="q.category_path || 'Selected Category'">{{ q.category_path || '---' }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <!-- No questions found warning -->
-        <div *ngIf="importPreview().length === 0 && (importText || importFileBuffer) && !importLoading()" class="p-6 text-center bg-gray-50 border border-gray-100 rounded-none text-gray-400 animate-in fade-in duration-200">
-          <div class="text-2xl mb-1.5">📂</div>
-          <p class="font-black text-xs uppercase tracking-wider text-gray-700">0 questions detected</p>
-          <p class="text-[11px] text-gray-400 font-medium mt-1">Please verify that your file contents or pasted text matches the selected format standard (Moodle XML, GIFT, Aiken, or Word docx).</p>
-        </div>
-
-        <!-- Detailed Log -->
-        <div *ngIf="importLoading()" class="bg-gray-900 rounded-none p-4 font-mono text-[11px] text-green-400 space-y-1 max-h-40 overflow-y-auto">
-          <div *ngFor="let log of importLogs()">> {{ log }}</div>
-          <div class="animate-pulse">_</div>
-        </div>
-      </div>
-
-      <ng-template pTemplate="footer">
-        <div class="flex items-center justify-between w-full flex-wrap gap-2">
-          <div class="flex gap-2" *ngIf="importedGIFTText()">
-            <p-button label="Copy GIFT" severity="info" [outlined]="true" icon="pi pi-copy" (click)="copyConvertedGIFT()" size="small" />
-            <p-button label="Download GIFT" severity="success" [outlined]="true" icon="pi pi-download" (click)="downloadConvertedGIFT()" size="small" />
-          </div>
-          <div class="flex gap-2 ml-auto">
-            <p-button label="Cancel" severity="secondary" (click)="showImportModal.set(false)" text="true" />
-            <p-button [label]="importLoading() ? 'Importing...' : 'Import ' + importPreview().length + ' Questions'" 
-                      [loading]="importLoading()" 
-                      [disabled]="importPreview().length === 0 || importLoading()" 
-                      (click)="confirmImport()" />
-          </div>
-        </div>
-      </ng-template>
-    </p-dialog>
-
-    <!-- Header Actions removed (duplicate button) -->
-
-    <!-- Category Filter & Quick Actions Bar -->
-    <div class="mb-6 bg-white border border-[#e6e6e6] p-4 shadow-sm">
-      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <!-- Left: Searchable Category Selector + Hide Empty + Manage Modal -->
-        <div class="flex flex-wrap items-center gap-2.5 flex-1 min-w-0">
-          <!-- Searchable Hierarchical Category Dropdown -->
-          <div class="w-full sm:w-72 md:w-80">
-            <p-select
-              [ngModel]="selectedCategoryId()"
-              (ngModelChange)="selectCategory($event)"
-              [options]="categoryFilterOptions()"
-              optionLabel="label"
-              optionValue="id"
-              [filter]="true"
-              filterBy="searchLabel"
-              filterPlaceholder="Search category..."
-              placeholder="All Categories"
-              appendTo="body"
-              styleClass="w-full h-10 border border-[#cccccc] bg-[#f8fafb] rounded-none text-xs font-bold text-[#13284c] flex items-center">
-              <ng-template pTemplate="selectedItem" let-selected>
-                <div class="flex items-center justify-between gap-2 w-full pr-1" *ngIf="selected">
-                  <div class="flex items-center gap-2 min-w-0">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 text-[#3db5e6] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
-                    </svg>
-                    <span class="truncate font-black text-[#13284c]">{{ selected.label }}</span>
-                    <span *ngIf="selected.isGlobal" class="px-2 py-0.5 rounded-full bg-[#13284c] text-white text-[9px] font-black uppercase tracking-wider shrink-0">Global</span>
-                  </div>
-                  <span class="px-2 py-0.5 rounded-full bg-[#3db5e6] text-white text-[10px] font-black shrink-0">{{ selected.count }}</span>
-                </div>
-              </ng-template>
-              <ng-template pTemplate="item" let-opt>
-                <div class="flex items-center justify-between gap-2 w-full py-0.5" [style.padding-left.px]="opt.depth * 14">
-                  <div class="flex items-center gap-1.5 min-w-0">
-                    <span *ngIf="opt.depth > 0" class="text-[#999999] font-mono text-xs">↳</span>
-                    <span class="truncate text-xs" [ngClass]="opt.id === null ? 'font-black text-[#13284c]' : 'font-bold text-[#13284c]'">
-                      {{ opt.label }}
-                    </span>
-                    <span *ngIf="opt.isGlobal" class="px-2 py-0.5 rounded-full bg-[#13284c] text-white text-[9px] font-black uppercase tracking-wider shrink-0">Global</span>
-                  </div>
-                  <span class="px-2 py-0.5 rounded-full text-[10px] font-black shrink-0"
-                        [ngClass]="opt.count > 0 ? 'bg-[#eef9fe] text-[#1c75a6]' : 'bg-[#f2f2f2] text-[#808080]'">
-                    {{ opt.count }}
-                  </span>
-                </div>
-              </ng-template>
-            </p-select>
-          </div>
-
-          <!-- Toggle Hide Empty Categories Button -->
-          <button type="button"
-                  (click)="toggleHideEmptyCategories()"
-                  [ngClass]="hideEmptyCategories() ? 'bg-[#eef9fe] text-[#13284c] border-[#3db5e6]' : 'bg-white text-[#666666] border-[#e6e6e6] hover:border-[#cccccc]'"
-                  class="h-10 text-xs font-bold border px-3 transition-all flex items-center gap-1.5 cursor-pointer select-none shrink-0"
-                  [title]="hideEmptyCategories() ? 'Click to show all categories' : 'Click to hide categories with 0 questions'">
-            <span class="text-xs">{{ hideEmptyCategories() ? '👁️' : '👁️‍🗨️' }}</span>
-            <span>{{ hideEmptyCategories() ? 'Active Only' : 'Hide Empty' }}</span>
-            <span *ngIf="emptyCategoryCount() > 0" 
-                  class="text-[10px] px-2 py-0.5 rounded-full font-extrabold leading-tight"
-                  [ngClass]="hideEmptyCategories() ? 'bg-[#3db5e6] text-white' : 'bg-[#f2f2f2] text-[#666666]'">
-              {{ emptyCategoryCount() }}
-            </span>
-          </button>
-
-          <!-- Manage Categories Modal Trigger -->
-          <button type="button"
-                  (click)="showCategoryPanel.set(true)" 
-                  class="h-10 px-3.5 bg-[#f8fafb] hover:bg-[#eef9fe] border border-[#e6e6e6] hover:border-[#3db5e6] text-[#13284c] flex items-center gap-2 text-xs font-black uppercase tracking-wider transition-colors cursor-pointer shrink-0">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-[#3db5e6]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
-            </svg>
-            <span>Manage</span>
-          </button>
-        </div>
-
-        <!-- Right: Primary Question Actions -->
-        <div class="flex flex-wrap items-center gap-2.5 shrink-0">
-          <!-- Moodle 5.0+ Sync Button -->
-          <button type="button"
-                  (click)="showMoodleSyncDialog.set(true)"
-                  class="h-10 px-3.5 flex items-center gap-2 border border-[#3db5e6] bg-[#eef9fe] text-[#13284c] hover:bg-[#3db5e6] hover:text-white font-black text-xs uppercase tracking-wider transition-colors justify-center cursor-pointer"
-                  title="Push Ready questions to or Pull questions from Moodle 5.0+ Question Bank">
-            <i class="pi pi-sync text-xs"></i>
-            <span>Moodle 5.0+</span>
-            <span *ngIf="moodleSyncService.ltiContext()"
-                  class="w-2 h-2 rounded-full bg-[#76bd22]"
-                  title="Connected via LTI 1.3"></span>
-          </button>
-
-          <!-- Import Questions Button -->
-          <button (click)="showImportModal.set(true); resetImport()" 
-                  class="h-10 px-4 flex items-center gap-2 border border-[#13284c] bg-white text-[#13284c] hover:bg-[#13284c] hover:text-white font-black text-xs uppercase tracking-wider transition-colors justify-center cursor-pointer">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M4 16v1a2 2 0 002 2h12a2 2 0 002-2v-1M12 12V4m0 0L8 8m4-4l4 4" />
-            </svg>
-            <span>Import</span>
-          </button>
-
-          <a [routerLink]="['/teacher/new-question']" 
-             [queryParams]="{ category_id: selectedCategoryId() }"
-             class="h-10 px-4 bg-[#3db5e6] hover:bg-[#2696cc] text-white font-black text-xs uppercase tracking-wider transition-colors flex items-center gap-2 cursor-pointer">
-            <i class="pi pi-plus text-xs"></i>
-            <span>Add New Question</span>
-          </a>
-        </div>
-      </div>
-
-      <!-- Active Category Breadcrumb & Sub-Categories Strip (Only shown when a category is selected) -->
-      <div *ngIf="selectedCategoryId()" class="mt-3 pt-3 border-t border-[#f2f2f2] flex flex-wrap items-center justify-between gap-2.5">
-        <div class="flex flex-wrap items-center gap-1.5 text-xs">
-          <button type="button" (click)="selectCategory(null)"
-                  class="font-bold text-[#808080] hover:text-[#3db5e6] transition-colors cursor-pointer">
-            All Categories
-          </button>
-          <ng-container *ngFor="let crumb of selectedCategoryPath(); let last = last">
-            <span class="text-[#cccccc] font-bold">/</span>
-            <button type="button" (click)="selectCategory(crumb.id)"
-                    [ngClass]="last ? 'font-black text-[#13284c] bg-[#eef9fe] border border-[#b9e5fb] px-2 py-0.5' : 'font-bold text-[#666666] hover:text-[#3db5e6]'"
-                    class="transition-colors cursor-pointer">
-              {{ formatCategoryName(crumb.name) }}
-            </button>
-          </ng-container>
-
-          <!-- Direct Sub-Categories of Selected Parent -->
-          <ng-container *ngIf="selectedCategoryChildren().length > 0">
-            <span class="text-[#cccccc] mx-1">|</span>
-            <span class="text-[10px] font-black uppercase tracking-wider text-[#808080]">Sub:</span>
-            <button *ngFor="let sub of selectedCategoryChildren()" type="button"
-                    (click)="selectCategory(sub.id)"
-                    class="px-2.5 py-1 bg-[#f8fafb] hover:bg-[#eef9fe] border border-[#e6e6e6] hover:border-[#3db5e6] text-xs font-bold text-[#13284c] transition-colors flex items-center gap-1.5 cursor-pointer">
-              <span>{{ formatCategoryName(sub.name) }}</span>
-              <span class="text-[10px] font-black text-[#1c75a6] bg-[#eef9fe] px-1.5 py-0.5 rounded-full">{{ activeViewCategoryCounts().get(sub.id) || 0 }}</span>
-            </button>
-          </ng-container>
-        </div>
-
-        <button type="button" (click)="selectCategory(null)"
-                class="text-[11px] font-black uppercase tracking-wider text-[#ff4539] hover:text-[#c22015] transition-colors cursor-pointer shrink-0">
-          ✕ Clear Filter
+    <!-- =============================================================== -->
+    <!-- LIST VIEW                                                       -->
+    <!-- =============================================================== -->
+    <section *ngIf="!loading() && !teacherOpenQuestion()" [attr.aria-label]="getTeacherListMeta().title">
+      <!-- Fix Alert Strip (in Drafts when there are rejected questions) -->
+      <div *ngIf="teacherTab() === 'draft' && teacherCounts().fix > 0" class="rr-fix-banner">
+        <b class="rr-check-tag is-fix">Fix</b>
+        <span style="flex: 1 1 240px; line-height: 1.4">
+          {{ teacherCounts().fix }} {{ teacherCounts().fix === 1 ? 'question was' : 'questions were' }} sent back to you by the reviewer.
+        </span>
+        <button type="button" (click)="openFirstFixQuestion()" class="rr-btn-outline">
+          Fix it now
         </button>
       </div>
 
-      <!-- Manage Categories Modal Dialog -->
-      <p-dialog [visible]="showCategoryPanel()"
-                (visibleChange)="showCategoryPanel.set($event)"
-                [modal]="true"
-                [dismissableMask]="true"
-                [draggable]="false"
-                [resizable]="false"
-                [style]="{ width: '58rem' }"
-                [breakpoints]="{ '1199px': '85vw', '640px': '95vw' }">
-        <ng-template pTemplate="header">
-          <div class="flex items-center gap-2.5">
-            <span class="w-2.5 h-2.5 bg-[#3db5e6] shrink-0"></span>
-            <div>
-              <h3 class="text-base font-black text-[#13284c] uppercase tracking-wider leading-tight">Manage Categories</h3>
-              <p class="text-[11px] text-[#808080] font-medium mt-0.5">Click a category on the left to add a sub-category, or create a top-level category on the right.</p>
-            </div>
-          </div>
-        </ng-template>
+      <h2 id="teacher-table-top" class="rr-list-heading" style="margin-bottom: 8px">
+        {{ getTeacherListMeta().title }}
+      </h2>
+      <p style="margin: 0 0 12px; line-height: 1.4; color: var(--grey-700)">
+        {{ getTeacherListMeta().note }}
+      </p>
 
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start py-1">
-          <!-- Left: Existing Category Tree (Click to choose Parent, or Edit / Set Global / Delete inline) -->
-          <div class="lg:col-span-7 bg-white border border-[#e6e6e6]">
-            <div class="px-3.5 py-2.5 bg-[#f2f2f2] border-b border-[#e6e6e6] flex items-center justify-between gap-2">
-              <span class="text-[10px] font-black text-[#13284c] uppercase tracking-wider">Existing Categories ({{ roleScopedFlatCategories().length }})</span>
-              <div class="flex items-center gap-2">
-                <span class="text-[10px] text-[#808080] font-bold hidden sm:inline">Click a row to set parent</span>
-                <button *ngIf="newCategoryParent" type="button" (click)="newCategoryParent = null"
-                        class="text-[10px] font-black uppercase tracking-wider text-[#3db5e6] hover:text-[#13284c] cursor-pointer">
-                  Reset to Top Level
-                </button>
-              </div>
-            </div>
-            <div class="divide-y divide-[#f2f2f2] max-h-[360px] overflow-y-auto">
-              <div *ngIf="roleScopedFlatCategories().length === 0" class="text-xs font-bold text-[#808080] py-8 text-center">
-                No categories yet. Create one on the right.
-              </div>
-              <ng-container *ngFor="let cat of roleScopedFlatCategories()">
-                <div (click)="editingCategory()?.id !== cat.id && selectParentCategoryForNew(cat.id)"
-                     [ngClass]="newCategoryParent === cat.id ? 'bg-[#eef9fe] border-l-4 border-l-[#3db5e6]' : 'hover:bg-[#eef9fe]/50 border-l-4 border-l-transparent'"
-                     class="flex items-center justify-between px-3 py-2.5 transition-colors cursor-pointer"
-                     [style.padding-left.px]="12 + cat.depth * 20"
-                     title="Click to select as Parent Category for a new sub-category">
-                  <div class="flex items-center gap-2 flex-1 min-w-0">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 text-[#ffc600] flex-shrink-0" fill="currentColor" viewBox="0 0 24 24">
-                      <path d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z" />
-                    </svg>
+      <ng-container *ngIf="teacherBaseList().length > 0">
+        <!-- Filter Toolbar -->
+        <div class="rr-toolbar">
+          <input type="search"
+            class="rr-field"
+            aria-label="Search my questions"
+            placeholder="Search my questions"
+            style="flex: 1 1 240px; width: auto; min-width: 0"
+            [ngModel]="teacherSearch()"
+            (ngModelChange)="teacherSearch.set($event); teacherPage.set(1)">
 
-                    <!-- Inline edit input -->
-                    <ng-container *ngIf="editingCategory()?.id === cat.id; else displayMode">
-                      <input type="text" 
-                             (click)="$event.stopPropagation()"
-                             [ngModel]="editingCategory()!.name" 
-                             (ngModelChange)="updateEditingCategoryName($event)"
-                             class="px-2 py-1 border border-[#3db5e6] bg-white text-xs font-bold text-[#13284c] outline-none focus:ring-2 focus:ring-[#3db5e6]/25 flex-1 min-w-0"
-                             (keyup.enter)="saveCategoryName()"
-                             (keyup.escape)="cancelEditCategory()"
-                             [autofocus]="true">
-                      <button (click)="$event.stopPropagation(); saveCategoryName()" 
-                              class="px-2 py-1 bg-[#76bd22] hover:bg-[#629f1b] text-white text-[10px] font-black uppercase tracking-wider transition-colors cursor-pointer"
-                              title="Save Changes">
-                        Save
-                      </button>
-                      <button (click)="$event.stopPropagation(); cancelEditCategory()" 
-                              class="px-2 py-1 bg-[#f2f2f2] hover:bg-[#e6e6e6] text-[#4d4d4d] text-[10px] font-black uppercase tracking-wider transition-colors cursor-pointer"
-                              title="Cancel">
-                        Cancel
-                      </button>
-                    </ng-container>
+          <select aria-label="Question type"
+            class="rr-select"
+            [ngModel]="teacherFilterType()"
+            (ngModelChange)="teacherFilterType.set($event); teacherPage.set(1)">
+            <option value="">All types</option>
+            <option value="multichoice">Multiple choice</option>
+            <option value="truefalse">True/False</option>
+            <option value="shortanswer">Short answer</option>
+            <option value="matching">Matching</option>
+            <option value="essay">Essay</option>
+            <option value="numerical">Numerical</option>
+            <option value="cloze">Cloze</option>
+          </select>
 
-                    <!-- Normal view mode -->
-                    <ng-template #displayMode>
-                      <span class="text-xs font-bold text-[#13284c] truncate">{{ formatCategoryName(cat.name) }}</span>
-                      <span *ngIf="cat.is_global" class="px-2 py-0.5 rounded-full bg-[#13284c] text-white text-[9px] font-black uppercase tracking-wider shrink-0">Global</span>
-                      <span class="text-[10px] font-bold text-[#808080] shrink-0">({{ activeViewCategoryCounts().get(cat.id) || 0 }})</span>
-                      <span *ngIf="newCategoryParent === cat.id" class="px-2 py-0.5 rounded-full bg-[#3db5e6] text-white text-[9px] font-black uppercase tracking-wider shrink-0">Selected Parent</span>
-                    </ng-template>
-                  </div>
+          <select aria-label="Category"
+            class="rr-select"
+            [ngModel]="teacherFilterCategory()"
+            (ngModelChange)="teacherFilterCategory.set($event); teacherPage.set(1)">
+            <option value="">All categories</option>
+            <option *ngFor="let c of flatCategories()" [value]="c.id">{{ c.name }}</option>
+          </select>
 
-                  <div *ngIf="editingCategory()?.id !== cat.id && canManageCategory(cat)" class="flex items-center gap-1 shrink-0 ml-2">
-                    <button *ngIf="canSetGlobalCategory()"
-                            (click)="$event.stopPropagation(); toggleCategoryGlobal(cat)"
-                            [ngClass]="cat.is_global ? 'bg-[#13284c] text-white hover:bg-[#3db5e6]' : 'bg-[#f2f2f2] text-[#666666] hover:bg-[#eef9fe] hover:text-[#13284c]'"
-                            class="px-2.5 py-1 rounded-full text-[9px] font-black uppercase tracking-wider transition-colors cursor-pointer"
-                            [title]="cat.is_global ? 'Click to make Private' : 'Click to make Global (visible to all teachers)'">
-                      {{ cat.is_global ? 'Global ✓' : 'Set Global' }}
-                    </button>
-                    <button (click)="$event.stopPropagation(); startEditCategory(cat)" 
-                            class="text-[#666666] hover:text-[#3db5e6] hover:bg-[#eef9fe] transition-colors p-1 cursor-pointer"
-                            title="Rename Category">
-                      <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
-                      </svg>
-                    </button>
-                    <button (click)="$event.stopPropagation(); initiateDeleteCategory(cat.id)" 
-                            class="text-[#666666] hover:text-[#ff4539] hover:bg-[#fff2f1] transition-colors p-1 cursor-pointer"
-                            title="Delete Category">
-                      <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                      </svg>
-                    </button>
-                  </div>
-                </div>
-              </ng-container>
-            </div>
-          </div>
+          <label class="rr-check-label">
+            <input type="checkbox"
+              [checked]="teacherProblemsOnly()"
+              (change)="teacherProblemsOnly.set(!teacherProblemsOnly()); teacherPage.set(1)">
+            Only questions with problems
+          </label>
 
-          <!-- Right: Create New Category Form -->
-          <div class="lg:col-span-5 bg-[#f8fafb] border border-[#e6e6e6] border-t-2 border-t-[#3db5e6] p-4 flex flex-col gap-3">
-            <div class="text-[11px] font-black text-[#13284c] uppercase tracking-wider pb-2 border-b border-[#e6e6e6]">
-              Create New Category
-            </div>
-
-            <div class="flex flex-col gap-1">
-              <label class="text-[10px] font-black text-[#666666] uppercase tracking-wider">Parent Category</label>
-              <select [(ngModel)]="newCategoryParent"
-                      class="w-full h-10 px-3 border border-[#cccccc] bg-white rounded-none text-xs font-bold text-[#13284c] focus:border-[#3db5e6] outline-none transition-colors">
-                <option [ngValue]="null">Top Level (No Parent)</option>
-                <option *ngFor="let cat of roleScopedFlatCategories()" [ngValue]="cat.id">
-                  {{ '—'.repeat(cat.depth) }} {{ formatCategoryName(cat.name) }}
-                </option>
-              </select>
-            </div>
-
-            <div class="flex flex-col gap-1">
-              <label class="text-[10px] font-black text-[#666666] uppercase tracking-wider">
-                {{ newCategoryParent ? 'Sub-Category Name' : 'Category Name' }} <span class="text-[#ff4539]">*</span>
-              </label>
-              <input [(ngModel)]="newCategoryName" 
-                     (keyup.enter)="addCategory()"
-                     [placeholder]="newCategoryParent ? 'Enter sub-category name...' : 'e.g. Digital Governance'"
-                     class="w-full h-10 px-3 border border-[#cccccc] bg-white rounded-none text-xs font-bold text-[#13284c] focus:border-[#3db5e6] outline-none transition-colors">
-            </div>
-
-            <div class="flex flex-col gap-1">
-              <label class="text-[10px] font-black text-[#666666] uppercase tracking-wider">Description</label>
-              <input [(ngModel)]="newCategoryDescription" 
-                     (keyup.enter)="addCategory()"
-                     placeholder="Optional description"
-                     class="w-full h-10 px-3 border border-[#cccccc] bg-white rounded-none text-xs text-[#13284c] focus:border-[#3db5e6] outline-none transition-colors">
-            </div>
-
-            <label *ngIf="canSetGlobalCategory()" 
-                   class="flex items-center gap-2 px-3 h-10 bg-[#eef9fe] border border-[#b9e5fb] cursor-pointer hover:bg-[#d8f0fd] transition-colors">
-              <input type="checkbox" [(ngModel)]="newCategoryIsGlobal" class="border-[#3db5e6] text-[#3db5e6] focus:ring-[#3db5e6]">
-              <span class="text-xs font-black text-[#13284c]">Make Global</span>
-              <span class="text-[10px] text-[#1c75a6] font-bold">(Visible to all teachers)</span>
-            </label>
-
-            <div class="pt-2 border-t border-[#e6e6e6]">
-              <button type="button"
-                      (click)="addCategory()"
-                      [disabled]="!newCategoryName.trim()"
-                      class="w-full h-10 bg-[#3db5e6] hover:bg-[#2696cc] text-white text-xs font-black uppercase tracking-wider transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50">
-                <i class="pi pi-plus text-xs"></i>
-                <span>Add Category</span>
-              </button>
-            </div>
-          </div>
+          <button type="button"
+            (click)="teacherMoreFilters.set(!teacherMoreFilters())"
+            [attr.aria-expanded]="teacherMoreFilters()"
+            class="rr-side-btn">
+            {{ teacherMoreFilters() ? 'Fewer filters' : 'More filters' }}
+          </button>
         </div>
 
-        <ng-template pTemplate="footer">
-          <div class="flex justify-end w-full">
-            <button type="button" (click)="showCategoryPanel.set(false)"
-                    class="h-9 px-5 bg-[#13284c] hover:bg-[#0c1b36] text-white text-xs font-black uppercase tracking-wider transition-colors cursor-pointer">
-              Done
-            </button>
+        <!-- Expandable More Filters Panel -->
+        <div *ngIf="teacherMoreFilters()" class="rr-more-panel">
+          <label class="rr-more-label">
+            Changed after
+            <input type="date" class="rr-field"
+              [ngModel]="teacherDateFrom()"
+              (ngModelChange)="teacherDateFrom.set($event); teacherPage.set(1)">
+          </label>
+          <label class="rr-more-label">
+            Changed before
+            <input type="date" class="rr-field"
+              [ngModel]="teacherDateTo()"
+              (ngModelChange)="teacherDateTo.set($event); teacherPage.set(1)">
+          </label>
+          <label class="rr-more-label">
+            Sort by
+            <select class="rr-field"
+              [ngModel]="teacherSortOrder()"
+              (ngModelChange)="teacherSortOrder.set($event); teacherPage.set(1)">
+              <option value="newest">Newest change first</option>
+              <option value="oldest">Oldest change first</option>
+            </select>
+          </label>
+        </div>
+
+        <!-- Range Status Line -->
+        <p role="status" style="margin: 0 0 12px; font-weight: 700">
+          {{ teacherFilteredList().length
+            ? (teacherStartIndex() + 1) + '–' + teacherEndIndex() + ' of ' + teacherFilteredList().length + ' ' + (teacherFilteredList().length === 1 ? 'question' : 'questions')
+            : 'No questions found. Try other words or filters.' }}
+        </p>
+
+        <!-- Questions Table -->
+        <table *ngIf="teacherFilteredList().length > 0" class="rr-table">
+          <thead>
+            <tr>
+              <th scope="col" style="width: 6%">No.</th>
+              <th scope="col" style="width: 52%">Question</th>
+              <th scope="col" style="width: 14%">Type</th>
+              <th scope="col" style="width: 16%">Category</th>
+              <th scope="col" style="width: 12%">{{ getTeacherListMeta().lastCol }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let q of teacherPaginatedList(); let i = index">
+              <td class="rr-table-num">{{ teacherStartIndex() + i + 1 }}</td>
+              <th scope="row" lang="km" style="font-weight: 700">
+                <button type="button" (click)="openTeacherQuestion(q)" class="rr-q-link">
+                  {{ teacherStripHtml(q.question_text || q.name) || '(no question text yet)' }}
+                </button>
+              </th>
+              <td>{{ teacherQuestionTypeLabel(q.qtype) }}</td>
+              <td>{{ getCategoryNameById(q.category_id) || 'Uncategorized' }}</td>
+              <td>
+                <b class="rr-badge-pill" [class.is-fix]="getTeacherRowCheckBadge(q).isFix">
+                  {{ getTeacherRowCheckBadge(q).label }}
+                </b>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <!-- Pagination Bar -->
+        <nav *ngIf="teacherFilteredList().length > 0"
+          aria-label="Question pages"
+          class="rr-pagination"
+          style="margin-top: 0">
+          <div class="rr-pagination-info">
+            <label class="rr-pagesize-label">
+              <span>Questions per page</span>
+              <select aria-label="Questions per page"
+                class="rr-pagesize-select"
+                [ngModel]="teacherPageSize()"
+                (ngModelChange)="onTeacherPageSizeChange($event)">
+                <option *ngFor="let size of teacherPageSizeOptions" [ngValue]="size">{{ size }}</option>
+              </select>
+            </label>
           </div>
-        </ng-template>
-      </p-dialog>
-    </div>
 
-    <!-- Floating Bulk Actions Dock (Clean 2-row CADT card anchored above sticky pagination) -->
-    <div *ngIf="selectedIds().size > 0"
-         class="fixed bottom-16 left-1/2 -translate-x-1/2 z-[100] animate-in slide-in-from-bottom-6 duration-200 w-[calc(100%-2rem)] max-w-3xl">
-      <div class="bg-white border border-[#13284c]/25 border-t-[3px] border-t-[#3db5e6] shadow-[0_14px_38px_-10px_rgba(19,40,76,0.35)]">
-        
-        <!-- Row 1: Compact Navy Selection Header + Quick Actions -->
-        <div class="bg-[#13284c] text-white px-4 py-2 flex items-center justify-between gap-3 flex-wrap">
-          <div class="flex items-center gap-2.5">
-            <span class="inline-flex items-center justify-center min-w-[26px] h-6 px-2 rounded-full bg-[#3db5e6] text-white text-xs font-black tabular-nums">
-              {{ selectedIds().size }}
-            </span>
-            <span class="text-xs font-black uppercase tracking-wider text-white">
-              {{ selectedIds().size === 1 ? 'Question Selected' : 'Questions Selected' }}
-            </span>
-            <button *ngIf="selectedIds().size < filteredQuestions().length"
-                    type="button"
-                    (click)="selectAllQuestions()"
-                    class="text-[11px] font-bold text-[#9be1ff] hover:text-white bg-white/10 hover:bg-white/20 px-2.5 py-1 border border-white/20 transition cursor-pointer whitespace-nowrap">
-              Select All ({{ filteredQuestions().length }})
-            </button>
-          </div>
-
-          <div class="flex items-center gap-2">
-            <!-- Normal View: Soft Delete -->
-            <button *ngIf="currentView() !== 'archive'"
-                    type="button"
-                    (click)="bulkDeleteQuestions()"
-                    class="px-2.5 py-1 text-[11px] font-bold text-[#ff8a82] hover:text-white hover:bg-[#ff4539]/25 border border-[#ff4539]/40 transition flex items-center gap-1.5 cursor-pointer">
-              <i class="pi pi-trash text-[11px]"></i>
-              <span>Delete</span>
+          <div *ngIf="teacherTotalPages() > 1" class="rr-pagination-controls">
+            <button type="button"
+              (click)="goToTeacherPage(teacherSafePage() - 1)"
+              [disabled]="teacherSafePage() <= 1"
+              class="rr-page-btn">
+              Previous
             </button>
 
-            <!-- Archive View: Permanent Delete -->
-            <button *ngIf="currentView() === 'archive'"
-                    type="button"
-                    (click)="bulkPurgeQuestions()"
-                    class="px-2.5 py-1 text-[11px] font-bold text-[#ff8a82] hover:text-white hover:bg-[#ff4539]/25 border border-[#ff4539]/40 transition flex items-center gap-1.5 cursor-pointer">
-              <i class="pi pi-trash text-[11px]"></i>
-              <span>Delete Permanently</span>
-            </button>
+            <ng-container *ngFor="let p of teacherPageNumbers()">
+              <span *ngIf="p === '...'" class="rr-page-ellipsis" aria-hidden="true">…</span>
+              <button *ngIf="p !== '...'"
+                type="button"
+                (click)="goToTeacherPage(p)"
+                [attr.aria-current]="p === teacherSafePage() ? 'page' : null"
+                class="rr-page-btn rr-page-num"
+                [class.is-active]="p === teacherSafePage()">
+                {{ p }}
+              </button>
+            </ng-container>
 
             <button type="button"
-                    (click)="clearSelection()"
-                    title="Clear selection"
-                    class="px-2.5 py-1 text-[11px] font-bold text-slate-300 hover:text-white bg-white/10 hover:bg-white/20 border border-white/20 transition flex items-center gap-1 cursor-pointer">
-              <span>✕</span>
-              <span>Clear</span>
+              (click)="goToTeacherPage(teacherSafePage() + 1)"
+              [disabled]="teacherSafePage() >= teacherTotalPages()"
+              class="rr-page-btn">
+              Next
             </button>
           </div>
-        </div>
+        </nav>
+      </ng-container>
+    </section>
 
-        <!-- Row 2: Clean Labeled 2-Step Move Form (Category -> Sub-Category -> Move) -->
-        <div class="px-4 py-3 bg-[#f8fafb] grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-3 items-end">
-          <!-- Step 1: Parent Category -->
-          <div class="min-w-0">
-            <label class="block text-[10px] font-black uppercase tracking-wider text-[#666666] mb-1">
-              1. Category
-            </label>
-            <p-select [ngModel]="bulkTargetParentCategoryId()"
-                      (ngModelChange)="onBulkMoveParentChange($event)"
-                      [options]="moveParentCategoryOptions()"
-                      optionLabel="label"
-                      optionValue="id"
-                      placeholder="Choose category..."
-                      [filter]="true"
-                      filterBy="searchLabel"
-                      filterPlaceholder="Search category..."
-                      appendTo="body"
-                      styleClass="w-full h-9 text-xs bg-white border border-[#cccccc] text-[#13284c] rounded-none flex items-center"
-                      panelStyleClass="bg-white text-[#13284c] border border-[#cccccc] shadow-2xl min-w-[260px]">
-              <ng-template pTemplate="selectedItem" let-selected>
-                <div class="flex items-center justify-between gap-1.5 w-full min-w-0 pr-1" *ngIf="selected">
-                  <span class="truncate font-bold text-[#13284c] text-xs">{{ selected.label }}</span>
-                  <span *ngIf="selected.subCount > 0" class="px-2 py-0.5 rounded-full bg-[#eef9fe] text-[#1c75a6] text-[9px] font-black shrink-0">{{ selected.subCount }} sub</span>
-                </div>
-              </ng-template>
-              <ng-template pTemplate="item" let-opt>
-                <div class="flex items-center justify-between gap-2 w-full py-0.5 min-w-0">
-                  <div class="flex items-center gap-1.5 min-w-0">
-                    <span class="truncate text-xs font-bold text-[#13284c]">{{ opt.label }}</span>
-                    <span *ngIf="opt.isGlobal" class="px-2 py-0.5 rounded-full bg-[#13284c] text-white text-[9px] font-black uppercase tracking-wider shrink-0">Global</span>
-                  </div>
-                  <span *ngIf="opt.subCount > 0" class="px-2 py-0.5 rounded-full bg-[#eef9fe] text-[#1c75a6] text-[10px] font-black shrink-0">{{ opt.subCount }} sub</span>
-                </div>
-              </ng-template>
-            </p-select>
-          </div>
-
-          <!-- Step 2: Sub-Category -->
-          <div class="min-w-0">
-            <label class="block text-[10px] font-black uppercase tracking-wider text-[#666666] mb-1">
-              2. Sub-Category <span class="font-semibold normal-case text-[#999999]">(optional)</span>
-            </label>
-            <p-select [ngModel]="bulkTargetSubCategoryId()"
-                      (ngModelChange)="onBulkMoveSubChange($event)"
-                      [options]="moveSubCategoryOptions()"
-                      optionLabel="label"
-                      optionValue="id"
-                      [disabled]="!bulkTargetParentCategoryId() || moveSubCategoryOptions().length === 0"
-                      [placeholder]="!bulkTargetParentCategoryId() ? 'Select category first...' : (moveSubCategoryOptions().length > 0 ? 'Choose sub-category...' : 'No sub-categories')"
-                      [filter]="true"
-                      filterBy="searchLabel"
-                      filterPlaceholder="Search sub-category..."
-                      appendTo="body"
-                      styleClass="w-full h-9 text-xs bg-white border border-[#cccccc] text-[#13284c] rounded-none flex items-center"
-                      panelStyleClass="bg-white text-[#13284c] border border-[#cccccc] shadow-2xl min-w-[260px]">
-              <ng-template pTemplate="selectedItem" let-selected>
-                <div class="flex items-center gap-1.5 min-w-0" *ngIf="selected">
-                  <span *ngIf="selected.id !== ''" class="text-[#3db5e6] font-mono text-xs shrink-0">↳</span>
-                  <span class="truncate font-bold text-[#13284c] text-xs">{{ selected.label }}</span>
-                </div>
-              </ng-template>
-              <ng-template pTemplate="item" let-opt>
-                <div class="flex items-center justify-between gap-2 w-full py-0.5 min-w-0" [style.padding-left.px]="opt.depth * 14">
-                  <div class="flex items-center gap-1.5 min-w-0">
-                    <span *ngIf="opt.id !== ''" class="text-[#3db5e6] font-mono text-xs shrink-0">↳</span>
-                    <span class="truncate text-xs" [ngClass]="opt.id === '' ? 'font-semibold text-[#666666] italic' : 'font-bold text-[#13284c]'">
-                      {{ opt.label }}
-                    </span>
-                  </div>
-                  <span *ngIf="opt.isGlobal" class="px-2 py-0.5 rounded-full bg-[#13284c] text-white text-[9px] font-black uppercase tracking-wider shrink-0">Global</span>
-                </div>
-              </ng-template>
-            </p-select>
-          </div>
-
-          <!-- Move CTA -->
+    <!-- =============================================================== -->
+    <!-- SINGLE QUESTION DETAIL VIEW                                     -->
+    <!-- =============================================================== -->
+    <section *ngIf="!loading() && teacherOpenQuestion() as cur" aria-label="One question">
+      <div class="rr-toolbar" style="gap: 8px 16px">
+        <button type="button" (click)="teacherOpenId.set(null)" class="rr-btn-outline">
+          Back to the list
+        </button>
+        <b *ngIf="teacherOpenIndex() >= 0">
+          Question {{ teacherOpenIndex() + 1 }} of {{ teacherFilteredList().length }}
+        </b>
+        <span class="rr-pager">
           <button type="button"
-                  (click)="moveSelectedQuestions(bulkTargetCategoryId())"
-                  [disabled]="!bulkTargetCategoryId() || loading()"
-                  class="h-9 px-5 bg-[#3db5e6] hover:bg-[#2696cc] disabled:opacity-40 text-white text-xs font-black uppercase tracking-wider rounded-none transition flex items-center justify-center gap-1.5 cursor-pointer shrink-0">
-            <i class="pi pi-directions text-xs"></i>
-            <span>Move</span>
+            (click)="stepTeacherOpenQuestion(-1)"
+            [disabled]="teacherFilteredList().length <= 1"
+            class="rr-btn-outline">
+            Previous
           </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Advanced Filters -->
-    <div class="bg-white p-5 rounded-none shadow-sm border border-[#e6e6e6] mb-6">
-      <!-- Filter Header -->
-      <div class="flex flex-wrap items-center justify-between gap-2 pb-3.5 mb-4 border-b border-[#f2f2f2]">
-        <div class="flex items-center gap-2">
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-[#3db5e6]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
-          </svg>
-          <h3 class="text-xs font-black text-[#13284c] uppercase tracking-wider">Search &amp; Filters</h3>
-        </div>
-        <div class="flex items-center gap-2">
-          <button type="button" (click)="showTypeHelp.set(!showTypeHelp())"
-                  [ngClass]="showTypeHelp() ? 'bg-[#eef9fe] border-[#3db5e6] text-[#13284c]' : 'bg-[#f8fafb] border-[#e6e6e6] text-[#1c75a6] hover:border-[#3db5e6]'"
-                  class="h-8 px-3 border text-[11px] font-black uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer">
-            <i class="pi text-xs" [class.pi-info-circle]="!showTypeHelp()" [class.pi-times]="showTypeHelp()"></i>
-            <span>{{ showTypeHelp() ? 'Close Guide' : 'Type Guide' }}</span>
+          <button type="button"
+            (click)="stepTeacherOpenQuestion(1)"
+            [disabled]="teacherFilteredList().length <= 1"
+            class="rr-btn-outline">
+            Next
           </button>
-          <button type="button" (click)="clearFilters()" 
-                  class="h-8 px-3 border border-[#e6e6e6] bg-white hover:bg-[#fff2f1] hover:border-[#ff4539] hover:text-[#ff4539] text-[#666666] text-[11px] font-black uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-            <span>Clear Filters</span>
-          </button>
-        </div>
+        </span>
       </div>
 
-      <!-- Row 1: Keyword Search + Status + Question Type (Pixel-aligned h-10 inputs) -->
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <!-- Keyword Search -->
-        <div class="flex flex-col gap-1.5 lg:col-span-2">
-          <label class="text-[10px] font-black text-[#666666] uppercase tracking-wider leading-none">Keyword Search</label>
-          <div class="relative">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-[#999999] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
-            <input type="text" [ngModel]="filterKeyword()" (ngModelChange)="onKeywordChange($event)" 
-                   placeholder="Search by name, ID, text, feedback..." 
-                   class="w-full h-10 pl-9 pr-3 border border-[#cccccc] bg-[#f8fafb] focus:bg-white focus:border-[#3db5e6] rounded-none text-xs font-bold text-[#13284c] placeholder-[#999999] outline-none transition-colors">
-          </div>
-        </div>
-
-        <!-- Status -->
-        <div class="flex flex-col gap-1.5">
-          <label class="text-[10px] font-black text-[#666666] uppercase tracking-wider leading-none">Status</label>
-          <select [ngModel]="filterStatus()" (ngModelChange)="filterStatus.set($event); currentPage.set(1)"
-                  class="w-full h-10 px-3 border border-[#cccccc] bg-[#f8fafb] focus:bg-white focus:border-[#3db5e6] rounded-none text-xs font-bold text-[#13284c] outline-none transition-colors">
-            <option value="">All Statuses</option>
-            <option value="draft">Draft</option>
-            <option value="pending_review">Review</option>
-            <option value="approved">Ready</option>
-            <option value="rejected">Rejected</option>
-          </select>
-        </div>
-
-        <!-- Question Type -->
-        <div class="flex flex-col gap-1.5">
-          <label class="text-[10px] font-black text-[#666666] uppercase tracking-wider leading-none">Question Type</label>
-          <select [ngModel]="filterType()" (ngModelChange)="filterType.set($event); currentPage.set(1)"
-                  class="w-full h-10 px-3 border border-[#cccccc] bg-[#f8fafb] focus:bg-white focus:border-[#3db5e6] rounded-none text-xs font-bold text-[#13284c] outline-none transition-colors">
-            <option value="">All Types</option>
-            <option *ngFor="let type of availableQtypes()" [value]="type">
-              {{ typeLabels[type]?.label || type }}
-            </option>
-          </select>
-        </div>
-      </div>
-
-      <!-- Question Type Help Panel -->
-      <div *ngIf="showTypeHelp()" 
-           class="mt-4 pt-4 border-t border-[#e6e6e6] animate-in fade-in slide-in-from-top-2 duration-200">
-        <h4 class="text-[10px] font-black text-[#3db5e6] uppercase tracking-widest mb-3">Question Type Reference Guide</h4>
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
-          <div *ngFor="let type of typeLabels | keyvalue" 
-               class="p-3 bg-[#f8fafb] border border-[#e6e6e6] group hover:border-[#3db5e6] hover:bg-[#eef9fe]/50 transition-all">
-            <div class="flex items-start gap-2.5">
-              <span class="text-lg shrink-0">{{ type.value.icon }}</span>
-              <div class="space-y-1">
-                <p class="text-[11px] font-black text-[#13284c] leading-none uppercase tracking-wider">{{ type.value.label }}</p>
-                <p class="text-[10px] text-[#666666] leading-relaxed font-medium">{{ type.value.description }}</p>
-              </div>
+      <div class="rr-review-grid">
+        <!-- Left: Question Preview -->
+        <article aria-label="Question" class="rr-question-card">
+          <div class="rr-question-head">
+            <p class="rr-question-meta">
+              <b style="color: var(--navy)">{{ teacherQuestionTypeLabel(cur.qtype) }}</b>,
+              by {{ cur.metadata?.author_name || supabaseService.currentUserName }},
+              {{ cur.updated_at || cur.created_at | date:'mediumDate' }}
+            </p>
+            <div role="group" aria-label="View" class="rr-view-toggle">
+              <button type="button"
+                (click)="teacherStudentView.set(false); resetTeacherStudentTry()"
+                [attr.aria-pressed]="!teacherStudentView()"
+                [class.is-active]="!teacherStudentView()">
+                With answers
+              </button>
+              <button type="button"
+                (click)="teacherStudentView.set(true); resetTeacherStudentTry()"
+                [attr.aria-pressed]="teacherStudentView()"
+                [class.is-active]="teacherStudentView()">
+                Student view
+              </button>
             </div>
           </div>
-        </div>
+
+          <h2 lang="km" class="rr-question-title"
+            [innerHTML]="teacherStudentView() ? (cur.question_text || cur.name) : teacherHighlightSpellHtml(cur.question_text || cur.name)">
+          </h2>
+
+          <div *ngIf="cur.metadata?.image_url" class="mb-6">
+            <img [src]="cur.metadata?.image_url" alt="Question illustration" class="max-h-72 border border-[#cccccc]" />
+          </div>
+
+          <ul *ngIf="cur.answers && cur.answers.length > 0" class="rr-choices">
+            <li *ngFor="let ans of cur.answers; let idx = index"
+              class="rr-choice-item"
+              [class.cursor-pointer]="teacherStudentView()"
+              [class.is-picked]="teacherStudentView() && teacherStudentPicked().has(idx)"
+              (click)="teacherStudentView() && toggleTeacherStudentChoice(cur, idx)">
+              <span aria-hidden="true"
+                class="rr-choice-box"
+                [class.is-correct]="(!teacherStudentView() && (ans.fraction > 0)) || (teacherStudentView() && teacherStudentChecked() && teacherStudentPicked().has(idx) && ans.fraction > 0)"
+                [class.is-picked]="teacherStudentView() && !teacherStudentChecked() && teacherStudentPicked().has(idx)"
+                [class.is-wrong]="teacherStudentView() && teacherStudentChecked() && teacherStudentPicked().has(idx) && !(ans.fraction > 0)">
+                <svg *ngIf="(!teacherStudentView() && (ans.fraction > 0)) || (teacherStudentView() && teacherStudentPicked().has(idx))"
+                  width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="#12284c" stroke-width="3">
+                  <path d="M3 10L8 15L17 5"></path>
+                </svg>
+              </span>
+
+              <span lang="km"
+                class="rr-choice-text"
+                [class.is-correct]="(!teacherStudentView() && (ans.fraction > 0)) || (teacherStudentView() && teacherStudentPicked().has(idx))"
+                [innerHTML]="teacherStudentView() ? ans.answer_text : teacherHighlightSpellHtml(ans.answer_text)">
+              </span>
+
+              <span *ngIf="!teacherStudentView()" class="rr-choice-say">
+                {{ teacherFormatChoiceStatus(ans, cur.answers) }}
+              </span>
+              <span *ngIf="teacherStudentView() && teacherStudentChecked() && teacherStudentPicked().has(idx)" class="rr-choice-say font-bold">
+                {{ ans.fraction > 0 ? 'Correct' : 'Wrong' }}
+              </span>
+            </li>
+          </ul>
+
+          <!-- Interactive Student View Controls & Result -->
+          <div *ngIf="teacherStudentView() && cur.answers && cur.answers.length > 0" class="rr-student-bar">
+            <button type="button"
+              (click)="teacherStudentChecked.set(true)"
+              [disabled]="teacherStudentPicked().size === 0"
+              class="rr-btn-blue">
+              Check answer
+            </button>
+            <button *ngIf="teacherStudentPicked().size > 0 || teacherStudentChecked()"
+              type="button"
+              (click)="resetTeacherStudentTry()"
+              class="rr-btn-outline">
+              Try again
+            </button>
+            <div *ngIf="teacherStudentChecked()" role="status" class="rr-student-result">
+              <b>Score: {{ getTeacherStudentScore(cur) }}%</b>
+              <span>
+                — {{ getTeacherStudentScore(cur) >= 99.5 ? 'Correct' : getTeacherStudentScore(cur) > 0 ? 'Partially correct' : 'Not correct' }}
+              </span>
+            </div>
+          </div>
+
+          <div *ngIf="cur.general_feedback" style="margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--grey-300); line-height: 1.4">
+            <b>Feedback for students</b>
+            <p style="margin: 4px 0 0" [innerHTML]="cur.general_feedback"></p>
+          </div>
+        </article>
+
+        <!-- Right: Automated Checks & Next Step -->
+        <aside aria-label="Checks and next step" class="rr-aside">
+          <div>
+            <h3 class="rr-aside-h3">
+              {{ teacherOpenProblemCount() === 0
+                ? 'No problems found'
+                : (teacherOpenProblemCount() === 1 ? '1 problem to fix' : teacherOpenProblemCount() + ' problems to fix') }}
+            </h3>
+            <ul class="rr-checks-list">
+              <li *ngFor="let chk of teacherOpenChecks()" class="rr-check-row">
+                <b class="rr-check-tag" [class.is-fix]="!chk.good">{{ chk.tag }}</b>
+                <span style="flex: 1; min-width: 0" [style.font-weight]="chk.good ? 400 : 700">
+                  {{ chk.text }}
+                </span>
+              </li>
+            </ul>
+          </div>
+
+          <!-- Contextual Next Step Actions -->
+          <div class="rr-decision-stack">
+            <!-- DRAFT -->
+            <ng-container *ngIf="teacherTab() === 'draft'">
+              <h3 class="rr-aside-h3" style="margin-bottom: 4px">What do you want to do?</h3>
+              <button type="button"
+                (click)="teacherUpdateQuestionStatus(cur, 'pending_review', 'Question sent for review.')"
+                [disabled]="teacherActionBusy()"
+                class="rr-decision-btn"
+                [class.is-primary]="teacherOpenProblemCount() === 0">
+                {{ teacherOpenProblemCount() > 0 ? 'Send for review anyway' : 'Send for review' }}
+              </button>
+              <a [routerLink]="['/teacher/edit-question', cur.id]"
+                class="rr-decision-btn no-underline flex items-center"
+                [class.is-primary]="teacherOpenProblemCount() > 0">
+                {{ teacherOpenProblemCount() > 0 ? 'Fix this question' : 'Change this question' }}
+              </a>
+              <button type="button"
+                (click)="teacherArchiveQuestion(cur)"
+                [disabled]="teacherActionBusy()"
+                class="rr-decision-btn">
+                Move to archive
+              </button>
+            </ng-container>
+
+            <!-- SENT BACK TO FIX -->
+            <ng-container *ngIf="teacherTab() === 'fix'">
+              <h3 class="rr-aside-h3" style="margin-bottom: 4px">What do you want to do?</h3>
+              <p style="margin: 0 0 8px; line-height: 1.4">
+                {{ teacherOpenProblemCount() > 0
+                  ? 'The reviewer sent this back. Fix the problems marked above.'
+                  : 'The problems are fixed. You can send it again.' }}
+              </p>
+              <button type="button"
+                (click)="teacherUpdateQuestionStatus(cur, 'pending_review', 'Question sent for review again.')"
+                [disabled]="teacherActionBusy()"
+                class="rr-decision-btn"
+                [class.is-primary]="teacherOpenProblemCount() === 0">
+                Send for review again
+              </button>
+              <a [routerLink]="['/teacher/edit-question', cur.id]"
+                class="rr-decision-btn no-underline flex items-center"
+                [class.is-primary]="teacherOpenProblemCount() > 0">
+                {{ teacherOpenProblemCount() > 0 ? 'Fix this question' : 'Change this question' }}
+              </a>
+            </ng-container>
+
+            <!-- IN REVIEW -->
+            <ng-container *ngIf="teacherTab() === 'review'">
+              <h3 class="rr-aside-h3" style="margin-bottom: 4px">Waiting for review</h3>
+              <p style="margin: 0 0 8px; line-height: 1.4">
+                Another teacher or an admin is checking this question.
+              </p>
+              <button type="button"
+                (click)="teacherUpdateQuestionStatus(cur, 'draft', 'Question moved back to your drafts.')"
+                [disabled]="teacherActionBusy()"
+                class="rr-decision-btn">
+                Take it back to my drafts
+              </button>
+            </ng-container>
+
+            <!-- READY -->
+            <ng-container *ngIf="teacherTab() === 'ready'">
+              <h3 class="rr-aside-h3" style="margin-bottom: 4px">Approved and locked</h3>
+              <p style="margin: 0 0 8px; line-height: 1.4">
+                To change it, make a new version. The approved one stays the same until the new one is approved.
+              </p>
+              <button type="button"
+                (click)="openReviewDrawer(cur, 'diff')"
+                class="rr-decision-btn">
+                Make a new version
+              </button>
+            </ng-container>
+
+            <!-- FROM MY ASSISTANT -->
+            <ng-container *ngIf="teacherTab() === 'helper'">
+              <h3 class="rr-aside-h3" style="margin-bottom: 4px">Use this question?</h3>
+              <button type="button"
+                (click)="teacherUpdateQuestionStatus(cur, 'draft', 'Question added to your drafts.')"
+                [disabled]="teacherActionBusy()"
+                class="rr-decision-btn is-primary">
+                Add to my drafts
+              </button>
+              <button type="button"
+                (click)="teacherUpdateQuestionStatus(cur, 'rejected', 'Question sent back to your assistant.')"
+                [disabled]="teacherActionBusy()"
+                class="rr-decision-btn">
+                Send back to my assistant
+              </button>
+            </ng-container>
+
+            <!-- FOR ME TO REVIEW -->
+            <ng-container *ngIf="teacherTab() === 'peer'">
+              <h3 class="rr-aside-h3" style="margin-bottom: 4px">Peer review</h3>
+              <button type="button"
+                (click)="openReviewDrawer(cur, 'quality')"
+                class="rr-decision-btn is-primary">
+                Open QA review
+              </button>
+            </ng-container>
+
+            <!-- ARCHIVE -->
+            <ng-container *ngIf="teacherTab() === 'old'">
+              <h3 class="rr-aside-h3" style="margin-bottom: 4px">Archived</h3>
+              <button type="button"
+                (click)="teacherRestoreQuestion(cur)"
+                [disabled]="teacherActionBusy()"
+                class="rr-decision-btn">
+                Move back to my drafts
+              </button>
+            </ng-container>
+          </div>
+
+          <!-- Footer Metadata & Links -->
+          <div class="rr-aside-footer">
+            <p class="rr-aside-meta">
+              Category: {{ getCategoryNameById(cur.category_id) || 'Uncategorized' }}.
+              <ng-container *ngIf="cur.metadata?.tags?.length">
+                Tags: <span *ngFor="let tag of cur.metadata?.tags; let last = last">#{{ tag }}{{ last ? '' : ' ' }}</span>.
+              </ng-container>
+              Version {{ cur.version || 1 }}.
+            </p>
+            <span class="rr-aside-links">
+              <button type="button" (click)="openReviewDrawer(cur, 'comments')" class="rr-inline-link">
+                Comments ({{ cur.metadata?.comments?.length || 0 }})
+              </button>
+              <button type="button" (click)="openReviewDrawer(cur, 'diff')" class="rr-inline-link">
+                Older versions
+              </button>
+            </span>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <!-- =================================================================== -->
+  <!-- REDESIGNED IMPORT QUESTIONS 3-STEP WORKSPACE                        -->
+  <!-- =================================================================== -->
+  <main *ngIf="showImportModal()" id="import-questions" class="rr-main">
+    <div class="rr-title-row">
+      <h1 class="rr-page-title" style="margin: 0">Import questions</h1>
+      <button type="button" (click)="closeImportView()" class="rr-btn-outline">
+        Back to my questions
+      </button>
+    </div>
+
+    <!-- 3-Step Chevron Stepper -->
+    <div role="group" aria-label="Import steps" class="qf-steps">
+      <button type="button"
+        (click)="importStep.set(1)"
+        [attr.aria-pressed]="importStep() === 1"
+        class="qf-step qf-step--first"
+        [class.is-active]="importStep() === 1">
+        <b class="qf-step-name">1. Choose a file</b>
+        <span class="qf-step-sub">File or pasted text</span>
+      </button>
+
+      <button type="button"
+        (click)="importPreview().length > 0 && importStep.set(2)"
+        [disabled]="importPreview().length === 0"
+        [attr.aria-pressed]="importStep() === 2"
+        class="qf-step qf-step--next"
+        [class.is-active]="importStep() === 2">
+        <b class="qf-step-name">2. Check the questions</b>
+        <span class="qf-step-sub">
+          {{ importPreview().length > 0 ? (importPreview().length + ' ready to check') : 'See what will be imported' }}
+        </span>
+      </button>
+
+      <button type="button"
+        (click)="importPreview().length > 0 && importStep.set(3)"
+        [disabled]="importPreview().length === 0"
+        [attr.aria-pressed]="importStep() === 3"
+        class="qf-step qf-step--next"
+        [class.is-active]="importStep() === 3">
+        <b class="qf-step-name">3. Import</b>
+        <span class="qf-step-sub">They go to your drafts</span>
+      </button>
+    </div>
+
+    <!-- Error Notice -->
+    <div *ngIf="importError()" role="alert" class="qf-lock-banner" style="border-left-color: #ff4438">
+      <b class="qf-badge is-fix">Fix</b>
+      <span>{{ importError() }}</span>
+    </div>
+
+    <div class="qf-layout">
+      <!-- LEFT COLUMN -->
+      <div class="qf-main">
+        <!-- STEP 1: CHOOSE A FILE OR PASTE TEXT -->
+        <section *ngIf="importStep() === 1" aria-label="Step 1, choose a file">
+          <h2 class="qf-section-title">Choose your file</h2>
+          <p class="qf-step-desc">You do not need to choose the format. We find it for you.</p>
+
+          <div class="imp-dropzone"
+            [class.is-dragover]="importDragOver()"
+            (dragover)="onImportDragOver($event)"
+            (dragleave)="onImportDragLeave($event)"
+            (drop)="onImportDrop($event)">
+            <input #importWizardFileInput
+              type="file"
+              accept=".xml,.txt,.gift,.aiken,.docx"
+              (change)="onWizardImportFileSelected($event, importWizardFileInput)"
+              class="hidden" />
+            <button type="button"
+              (click)="importWizardFileInput.click()"
+              [disabled]="importLoading()"
+              class="imp-choose-btn">
+              {{ importLoading() ? 'Reading file...' : 'Choose a file' }}
+            </button>
+            <p class="imp-drop-hint">
+              {{ importFileName() ? ('Selected: ' + importFileName()) : 'or drop it here' }}
+            </p>
+          </div>
+
+          <hr class="imp-divider" />
+
+          <label class="qf-label">
+            No file? Paste the questions here
+            <textarea rows="5"
+              class="qf-textarea"
+              lang="km"
+              [(ngModel)]="importText"
+              placeholder=""></textarea>
+          </label>
+
+          <div style="margin-top: 14px">
+            <button type="button"
+              (click)="autoDetectAndCheckPastedText()"
+              [disabled]="importLoading()"
+              class="qf-btn-outline">
+              Check the pasted text
+            </button>
+          </div>
+        </section>
+
+        <!-- STEP 2: CHECK THE QUESTIONS -->
+        <section *ngIf="importStep() === 2" aria-label="Step 2, check the questions">
+          <h2 class="qf-section-title">Check the questions</h2>
+          <p class="qf-step-desc">
+            Found <b>{{ importPreview().length }}</b> {{ importPreview().length === 1 ? 'question' : 'questions' }}
+            ({{ getImportFormatLabel() }}). Choose a category below before importing.
+          </p>
+
+          <div class="qf-field-grid" style="margin-bottom: 20px">
+            <label class="qf-label">
+              Category
+              <select class="qf-select"
+                [ngModel]="importTargetCategoryId()"
+                (ngModelChange)="importTargetCategoryId.set($event)">
+                <option [ngValue]="null">Choose a category (or use default)</option>
+                <option *ngFor="let c of flatCategories()" [ngValue]="c.id">
+                  {{ '— '.repeat(c.depth) }}{{ c.name }}
+                </option>
+              </select>
+            </label>
+
+            <label class="qf-label">
+              Or create a new category
+              <input type="text"
+                class="qf-input"
+                placeholder="Optional new category name"
+                [ngModel]="importNewCategoryName()"
+                (ngModelChange)="importNewCategoryName.set($event)" />
+            </label>
+          </div>
+
+          <table class="rr-table" style="border: 1px solid var(--grey-300)">
+            <thead>
+              <tr>
+                <th scope="col" style="width: 7%">No.</th>
+                <th scope="col" style="width: 63%">Question</th>
+                <th scope="col" style="width: 16%">Type</th>
+                <th scope="col" style="width: 14%">Answers</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let pq of importPreview(); let i = index">
+                <td class="rr-table-num">{{ i + 1 }}</td>
+                <th scope="row" lang="km" style="font-weight: 700">
+                  {{ teacherStripHtml(pq.question_text || pq.name) }}
+                </th>
+                <td>{{ teacherQuestionTypeLabel(pq.qtype) }}</td>
+                <td>{{ pq.answers.length || 0 }}</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="qf-step-footer">
+            <button type="button" (click)="importStep.set(1)" class="qf-btn-outline">
+              Back
+            </button>
+            <button type="button" (click)="importStep.set(3)" class="qf-btn-blue">
+              Next: import
+            </button>
+          </div>
+        </section>
+
+        <!-- STEP 3: IMPORT TO DRAFTS -->
+        <section *ngIf="importStep() === 3" aria-label="Step 3, import">
+          <h2 class="qf-section-title">Ready to import</h2>
+          <p class="qf-step-desc">
+            <b>{{ importPreview().length }}</b> {{ importPreview().length === 1 ? 'question' : 'questions' }}
+            ({{ getImportFormatLabel() }}) will be added to your drafts so you can review or edit them before sending.
+          </p>
+
+          <div class="flex flex-wrap items-center gap-3 mt-6">
+            <button type="button"
+              (click)="confirmImport()"
+              [disabled]="importLoading() || importPreview().length === 0"
+              class="qf-btn-blue"
+              style="min-height: 54px; padding: 0 28px; font-size: 17px">
+              {{ importLoading() ? 'Importing...' : ('Import ' + importPreview().length + ' ' + (importPreview().length === 1 ? 'question' : 'questions') + ' to drafts') }}
+            </button>
+            <button *ngIf="importedGIFTText()"
+              type="button"
+              (click)="downloadConvertedGIFT()"
+              class="qf-btn-outline"
+              style="min-height: 54px">
+              Download converted GIFT
+            </button>
+          </div>
+
+          <div class="qf-step-footer">
+            <button type="button" (click)="importStep.set(2)" class="qf-btn-outline">
+              Back
+            </button>
+            <span></span>
+          </div>
+        </section>
       </div>
 
-      <!-- Row 2: Date Range + Sort By (Aligned h-10 row) -->
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
-        <!-- Date From -->
-        <div class="flex flex-col gap-1.5">
-          <label class="text-[10px] font-black text-[#666666] uppercase tracking-wider leading-none">Modified After</label>
-          <input type="date" [ngModel]="filterDateFrom()" (ngModelChange)="filterDateFrom.set($event); currentPage.set(1)"
-                 class="w-full h-10 px-3 border border-[#cccccc] bg-[#f8fafb] focus:bg-white focus:border-[#3db5e6] rounded-none text-xs font-bold text-[#13284c] outline-none transition-colors">
-        </div>
+      <!-- RIGHT SIDEBAR: FILES YOU CAN USE -->
+      <aside aria-label="Files you can use" class="qf-sidebar">
+        <div>
+          <h3 class="qf-side-heading">Files you can use</h3>
+          <ul class="imp-format-list">
+            <li class="imp-format-item">
+              <div class="imp-format-head">
+                <b>Moodle XML</b> <span class="imp-format-ext">.xml</span>
+              </div>
+              <p class="imp-format-desc">Exported from Moodle or this system. Keeps everything.</p>
+              <button type="button" (click)="loadImportExample('moodle_xml')" class="qf-link-btn">
+                Try an example
+              </button>
+            </li>
 
-        <!-- Date To -->
-        <div class="flex flex-col gap-1.5">
-          <label class="text-[10px] font-black text-[#666666] uppercase tracking-wider leading-none">Modified Before</label>
-          <input type="date" [ngModel]="filterDateTo()" (ngModelChange)="filterDateTo.set($event); currentPage.set(1)"
-                 class="w-full h-10 px-3 border border-[#cccccc] bg-[#f8fafb] focus:bg-white focus:border-[#3db5e6] rounded-none text-xs font-bold text-[#13284c] outline-none transition-colors">
-        </div>
+            <li class="imp-format-item">
+              <div class="imp-format-head">
+                <b>GIFT</b> <span class="imp-format-ext">.txt</span>
+              </div>
+              <p class="imp-format-desc">Moodle text format, for many question types.</p>
+              <button type="button" (click)="loadImportExample('gift')" class="qf-link-btn">
+                Try an example
+              </button>
+            </li>
 
-        <!-- Sort By -->
-        <div class="flex flex-col gap-1.5">
-          <label class="text-[10px] font-black text-[#666666] uppercase tracking-wider leading-none">Sort By</label>
-          <div class="flex gap-1.5">
-            <select [ngModel]="sortField()" (ngModelChange)="sortField.set($event)"
-                    class="flex-1 h-10 px-3 border border-[#cccccc] bg-[#f8fafb] focus:bg-white focus:border-[#3db5e6] rounded-none text-xs font-bold text-[#13284c] outline-none transition-colors">
-              <option value="updated_at">Latest Modified</option>
-              <option value="created_at">Date Created</option>
-              <option value="name">Question Name</option>
-            </select>
-            <button type="button" (click)="sortOrder.set(sortOrder() === 'asc' ? 'desc' : 'asc')" 
-                    class="h-10 w-10 flex items-center justify-center border border-[#cccccc] bg-[#f8fafb] hover:bg-[#eef9fe] hover:border-[#3db5e6] text-[#13284c] transition-colors shrink-0 cursor-pointer"
-                    [title]="sortOrder() === 'asc' ? 'Ascending' : 'Descending'">
-              <svg *ngIf="sortOrder() === 'desc'" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M3 4h13M3 8h9m-9 4h6m4 0l4-4m0 0l4 4m-4-4v12" />
-              </svg>
-              <svg *ngIf="sortOrder() === 'asc'" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M3 4h13M3 8h9m-9 4h9m5-1l-4 4m0 0l-4-4m4 4V4" />
+            <li class="imp-format-item">
+              <div class="imp-format-head">
+                <b>Aiken</b> <span class="imp-format-ext">.txt</span>
+              </div>
+              <p class="imp-format-desc">Very simple text, for multiple choice with one correct answer.</p>
+              <button type="button" (click)="loadImportExample('aiken')" class="qf-link-btn">
+                Try an example
+              </button>
+            </li>
+
+            <li class="imp-format-item">
+              <div class="imp-format-head">
+                <b>Word</b> <span class="imp-format-ext">.docx</span>
+              </div>
+              <p class="imp-format-desc">A Word document with your questions.</p>
+            </li>
+          </ul>
+        </div>
+      </aside>
+    </div>
+  </main>
+</div>
+
+<!-- PRESERVED EXISTING MODALS & DRAWERS -->
+
+      <!-- Redesigned Manage Categories Modal Dialog (Categories.dc.html) -->
+      <div *ngIf="showCategoryPanel()"
+        class="catd-backdrop"
+        role="presentation"
+        (click)="$event.target === $event.currentTarget && closeCategoryManager()">
+        <div class="catd-dialog" role="dialog" aria-modal="true" aria-labelledby="catd-title">
+          <!-- Fixed Header -->
+          <div class="catd-header">
+            <h2 id="catd-title" class="catd-title">{{ catDlgHeading() }}</h2>
+            <button type="button"
+              (click)="closeCategoryManager()"
+              [disabled]="catDlgBusy()"
+              aria-label="Close"
+              class="catd-close">
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#12284c" stroke-width="2.5" aria-hidden="true">
+                <path d="M2 2L18 18M18 2L2 18"></path>
               </svg>
             </button>
           </div>
-        </div>
-      </div>
 
-      <!-- Row 3: Clean Quick-Filter Toggles Strip -->
-      <div class="mt-4 pt-3.5 border-t border-[#f2f2f2] flex flex-wrap items-center gap-3">
-        <button type="button"
-                (click)="toggleMisspelledFilter(); $event.stopPropagation()"
-                class="h-9 px-3.5 border flex items-center gap-2 cursor-pointer transition-colors select-none"
-                [ngClass]="filterMisspelledOnly() ? 'bg-[#fff2f1] border-[#ff4539] text-[#c22015]' : 'bg-[#f8fafb] border-[#e6e6e6] text-[#13284c] hover:border-[#ff4539]/60'">
-          <span class="w-4 h-4 border flex items-center justify-center text-[10px] font-black shrink-0"
-                [ngClass]="filterMisspelledOnly() ? 'bg-[#ff4539] border-[#ff4539] text-white' : 'bg-white border-[#cccccc]'">
-            {{ filterMisspelledOnly() ? '✓' : '' }}
-          </span>
-          <span class="text-xs font-bold flex items-center gap-1.5 whitespace-nowrap">
-            <span>⚠️ មានកំហុសអក្ខរាវិរុទ្ធ (Misspelled)</span>
-            <span *ngIf="misspelledQuestionsCount() > 0"
-                  class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#ff4539] text-white">
-              {{ misspelledQuestionsCount() }}
-            </span>
-          </span>
-        </button>
-
-        <button type="button"
-                (click)="toggleHiddenFilter(); $event.stopPropagation()"
-                class="h-9 px-3.5 border flex items-center gap-2 cursor-pointer transition-colors select-none"
-                [ngClass]="filterHidden() ? 'bg-[#eef9fe] border-[#3db5e6] text-[#13284c]' : 'bg-[#f8fafb] border-[#e6e6e6] text-[#4d4d4d] hover:border-[#3db5e6]'">
-          <span class="w-4 h-4 border flex items-center justify-center text-[10px] font-black shrink-0"
-                [ngClass]="filterHidden() ? 'bg-[#3db5e6] border-[#3db5e6] text-white' : 'bg-white border-[#cccccc]'">
-            {{ filterHidden() ? '✓' : '' }}
-          </span>
-          <span class="text-xs font-bold whitespace-nowrap">Also show old questions</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- Dashboard Question Stats Summary Row (Interactive CADT IDG KPI Cards) -->
-    <div class="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-3 mb-6 animate-in fade-in duration-300" *ngIf="!loading()">
-      <!-- Total Questions (Click to clear status filter) -->
-      <button type="button"
-              (click)="filterStatus.set(''); currentPage.set(1)"
-              class="text-left bg-[#13284c] p-3.5 border border-[#13284c] border-t-[3px] border-t-[#3db5e6] text-white shadow-sm flex flex-col justify-between h-[84px] relative overflow-hidden group hover:bg-[#0c1b36] transition-all cursor-pointer cadt-chamfer-sm"
-              [ngClass]="{ 'ring-2 ring-[#3db5e6] ring-offset-1': !filterStatus() && currentView() === 'my' }">
-        <div class="flex items-center justify-between gap-1">
-          <span class="text-[10px] font-black text-[#88d4f8] uppercase tracking-wider leading-none truncate">Total</span>
-          <span class="w-1.5 h-1.5 bg-[#3db5e6] shrink-0"></span>
-        </div>
-        <div class="flex items-baseline justify-between">
-          <span class="text-2xl font-black font-mono leading-none text-white">{{ dashboardStats().total }}</span>
-          <span class="text-[9px] font-bold text-white/50 uppercase">All</span>
-        </div>
-      </button>
-
-      <!-- Draft -->
-      <button type="button"
-              (click)="filterStatus.set(filterStatus() === 'draft' ? '' : 'draft'); currentPage.set(1)"
-              class="text-left bg-white p-3.5 border border-[#e6e6e6] border-t-[3px] border-t-[#999999] shadow-sm flex flex-col justify-between h-[84px] group hover:border-[#999999] transition-all cursor-pointer"
-              [ngClass]="{ 'bg-[#f8fafb] ring-2 ring-[#808080]': filterStatus() === 'draft' }">
-        <div class="flex items-center justify-between gap-1">
-          <span class="text-[10px] font-black text-[#666666] uppercase tracking-wider leading-none truncate">Draft</span>
-          <span class="w-2 h-2 bg-[#cccccc] shrink-0"></span>
-        </div>
-        <div class="flex items-baseline justify-between">
-          <span class="text-2xl font-black font-mono leading-none text-[#13284c]">{{ dashboardStats().draft }}</span>
-        </div>
-      </button>
-
-      <!-- Teacher Review -->
-      <button type="button"
-              (click)="filterStatus.set(filterStatus() === 'pending_teacher_review' ? '' : 'pending_teacher_review'); currentPage.set(1)"
-              class="text-left bg-white p-3.5 border border-[#e6e6e6] border-t-[3px] border-t-[#ffc600] shadow-sm flex flex-col justify-between h-[84px] group hover:border-[#ffc600] transition-all cursor-pointer"
-              [ngClass]="{ 'bg-[#fffbeb] ring-2 ring-[#ffc600]': filterStatus() === 'pending_teacher_review' }">
-        <div class="flex items-center justify-between gap-1">
-          <span class="text-[10px] font-black text-[#996b00] uppercase tracking-wider leading-none truncate">Teacher QA</span>
-          <span class="w-2 h-2 bg-[#ffc600] shrink-0" [class.animate-pulse]="dashboardStats().pendingTeacher > 0"></span>
-        </div>
-        <div class="flex items-baseline justify-between">
-          <span class="text-2xl font-black font-mono leading-none text-[#13284c]">{{ dashboardStats().pendingTeacher }}</span>
-        </div>
-      </button>
-
-      <!-- Admin Review -->
-      <button type="button"
-              (click)="filterStatus.set(filterStatus() === 'pending_review' ? '' : 'pending_review'); currentPage.set(1)"
-              class="text-left bg-white p-3.5 border border-[#e6e6e6] border-t-[3px] border-t-[#3db5e6] shadow-sm flex flex-col justify-between h-[84px] group hover:border-[#3db5e6] transition-all cursor-pointer"
-              [ngClass]="{ 'bg-[#eef9fe] ring-2 ring-[#3db5e6]': filterStatus() === 'pending_review' }">
-        <div class="flex items-center justify-between gap-1">
-          <span class="text-[10px] font-black text-[#1c75a6] uppercase tracking-wider leading-none truncate">Admin Review</span>
-          <span class="w-2 h-2 bg-[#3db5e6] shrink-0"></span>
-        </div>
-        <div class="flex items-baseline justify-between">
-          <span class="text-2xl font-black font-mono leading-none text-[#13284c]">{{ dashboardStats().pendingAdmin }}</span>
-        </div>
-      </button>
-
-      <!-- Ready (Approved) -->
-      <button type="button"
-              (click)="filterStatus.set(filterStatus() === 'approved' ? '' : 'approved'); currentPage.set(1)"
-              class="text-left bg-white p-3.5 border border-[#e6e6e6] border-t-[3px] border-t-[#76bd22] shadow-sm flex flex-col justify-between h-[84px] group hover:border-[#76bd22] transition-all cursor-pointer"
-              [ngClass]="{ 'bg-[#f3fae9] ring-2 ring-[#76bd22]': filterStatus() === 'approved' }">
-        <div class="flex items-center justify-between gap-1">
-          <span class="text-[10px] font-black text-[#4b7a16] uppercase tracking-wider leading-none truncate">Ready</span>
-          <span class="w-2 h-2 bg-[#76bd22] shrink-0"></span>
-        </div>
-        <div class="flex items-baseline justify-between">
-          <span class="text-2xl font-black font-mono leading-none text-[#13284c]">{{ dashboardStats().ready }}</span>
-        </div>
-      </button>
-
-      <!-- Rejected -->
-      <button type="button"
-              (click)="filterStatus.set(filterStatus() === 'rejected' ? '' : 'rejected'); currentPage.set(1)"
-              class="text-left bg-white p-3.5 border border-[#e6e6e6] border-t-[3px] border-t-[#ff4539] shadow-sm flex flex-col justify-between h-[84px] group hover:border-[#ff4539] transition-all cursor-pointer"
-              [ngClass]="{ 'bg-[#fff2f1] ring-2 ring-[#ff4539]': filterStatus() === 'rejected' }">
-        <div class="flex items-center justify-between gap-1">
-          <span class="text-[10px] font-black text-[#c22015] uppercase tracking-wider leading-none truncate">Rejected</span>
-          <span class="w-2 h-2 bg-[#ff4539] shrink-0"></span>
-        </div>
-        <div class="flex items-baseline justify-between">
-          <span class="text-2xl font-black font-mono leading-none text-[#13284c]">{{ dashboardStats().rejected }}</span>
-        </div>
-      </button>
-
-      <!-- Assigned Reviews (Teacher only - Click to jump to Assigned tab) -->
-      <button *ngIf="dashboardStats().role === 'teacher'" type="button"
-              (click)="currentView.set('assigned'); currentPage.set(1); filterStatus.set('')"
-              class="text-left bg-white p-3.5 border border-[#e6e6e6] border-t-[3px] border-t-[#f98e2b] shadow-sm flex flex-col justify-between h-[84px] group hover:border-[#f98e2b] transition-all cursor-pointer"
-              [ngClass]="{ 'bg-[#fff6ec] ring-2 ring-[#f98e2b]': currentView() === 'assigned' }">
-        <div class="flex items-center justify-between gap-1">
-          <span class="text-[10px] font-black text-[#ba560f] uppercase tracking-wider leading-none truncate">My Reviews</span>
-          <span class="w-2 h-2 bg-[#f98e2b] shrink-0"></span>
-        </div>
-        <div class="flex items-baseline justify-between">
-          <span class="text-2xl font-black font-mono leading-none text-[#13284c]">{{ dashboardStats().assignedPending }}</span>
-          <span class="text-[9px] font-bold text-[#ba560f] uppercase opacity-0 group-hover:opacity-100 transition-opacity">View →</span>
-        </div>
-      </button>
-
-      <!-- Submissions to Review (Teacher only - Click to jump to Assistant Submissions tab) -->
-      <button *ngIf="dashboardStats().role === 'teacher'" type="button"
-              (click)="currentView.set('assistant_submissions'); currentPage.set(1); filterStatus.set('')"
-              class="text-left bg-white p-3.5 border border-[#e6e6e6] border-t-[3px] border-t-[#b981d1] shadow-sm flex flex-col justify-between h-[84px] group hover:border-[#b981d1] transition-all cursor-pointer"
-              [ngClass]="{ 'bg-[#faf4fc] ring-2 ring-[#b981d1]': currentView() === 'assistant_submissions' }">
-        <div class="flex items-center justify-between gap-1">
-          <span class="text-[10px] font-black text-[#7f4798] uppercase tracking-wider leading-none truncate">Submissions</span>
-          <span class="w-2 h-2 bg-[#b981d1] shrink-0"></span>
-        </div>
-        <div class="flex items-baseline justify-between">
-          <span class="text-2xl font-black font-mono leading-none text-[#13284c]">{{ dashboardStats().assistantPending }}</span>
-          <span class="text-[9px] font-bold text-[#7f4798] uppercase opacity-0 group-hover:opacity-100 transition-opacity">View →</span>
-        </div>
-      </button>
-
-      <!-- Estimated Earnings Card (Conditionally shown if Admin enables visibility) -->
-      <div *ngIf="supabaseService.compensationSettings().showEarningsToTeachers"
-           class="bg-[#f3fae9] p-3.5 border border-[#c7ea9f] border-t-[3px] border-t-[#76bd22] shadow-sm flex flex-col justify-between h-[84px] col-span-2 sm:col-span-4 xl:col-span-8">
-        <div class="flex items-center justify-between">
-          <span class="text-[10px] font-black text-[#4b7a16] uppercase tracking-wider leading-none flex items-center gap-1.5">
-            <span>💰</span> Earnings Ready
-          </span>
-          <span class="text-[10px] font-black text-[#4b7a16] uppercase tracking-wider">
-            {{ earningsStats().readyQuestionsCount }} Ready Questions Authored
-          </span>
-        </div>
-        <div class="flex items-baseline justify-between">
-          <h4 class="text-2xl font-black font-mono text-[#13284c] leading-none">
-            {{ supabaseService.formatCurrency(earningsStats().totalEarnings) }}
-          </h4>
-        </div>
-      </div>
-    </div>
-
-    <!-- Admin Style Question Bank Cards List -->
-    <div class="relative min-h-[400px]">
-      <!-- Subtle loading bar at top of cards -->
-      <div class="absolute top-0 left-0 right-0 z-10 h-1 overflow-hidden" *ngIf="loading()">
-        <div class="h-full animate-progress-bar"></div>
-      </div>
-
-
-      <!-- Select All Across Pages Banner -->
-      <div *ngIf="isPageSelected() && filteredQuestions().length > paginatedQuestions().length && selectedIds().size < filteredQuestions().length && currentView() !== 'assigned'" class="bg-blue-50 border border-blue-200 p-4 mb-4 rounded-3xl flex items-center justify-center text-xs font-bold text-blue-800 animate-in fade-in duration-200">
-        <span class="bg-blue-100 px-2.5 py-1 rounded-full mr-2">Tip</span>
-        All {{ paginatedQuestions().length }} questions on this page are selected.
-        <button (click)="selectAllQuestions()" class="ml-1 text-blue-600 underline hover:text-blue-900 transition-colors cursor-pointer">
-          Select all {{ filteredQuestions().length }} questions
-        </button>
-      </div>
-      <div *ngIf="selectedIds().size === filteredQuestions().length && filteredQuestions().length > paginatedQuestions().length && currentView() !== 'assigned'" class="bg-blue-600 p-4 mb-4 rounded-3xl flex items-center justify-center text-xs font-bold text-white shadow-lg animate-in fade-in duration-200">
-        All {{ filteredQuestions().length }} questions are selected.
-        <button (click)="clearSelection()" class="ml-4 text-blue-100 underline hover:text-white transition-colors cursor-pointer">
-          Clear selection
-        </button>
-      </div>
-
-      <!-- Skeleton Loader (Shimmering Cards) -->
-      <div class="space-y-6 mb-6 animate-pulse" *ngIf="loading()">
-        <div *ngFor="let i of [1, 2]" class="bg-white rounded-3xl p-6 md:p-8 border border-slate-100 shadow-sm relative overflow-hidden">
-          <!-- Shimmering overlay -->
-          <div class="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-slate-100/50 to-transparent animate-shimmer" style="z-index: 1;"></div>
-          
-          <div class="flex flex-col gap-6" style="opacity: 0.7;">
-            <div class="w-full space-y-4">
-              <!-- Header Shimmer -->
-              <div class="flex items-center justify-between border-b border-slate-100 pb-3 flex-wrap gap-4">
-                <div class="flex items-center gap-3">
-                  <div class="w-5 h-5 bg-slate-200 rounded-lg"></div>
-                  <div class="w-24 h-6 bg-slate-200 rounded-full"></div>
-                  <div class="w-16 h-6 bg-slate-200 rounded-full"></div>
-                </div>
-                <div class="w-32 h-9 bg-slate-200 rounded-2xl"></div>
+          <!-- VIEW 1: CATEGORY LIST -->
+          <ng-container *ngIf="catDlgView() === 'list'">
+            <div class="catd-body">
+              <div *ngIf="catDlgMsg()" role="status" class="catd-banner">
+                {{ catDlgMsg() }}
               </div>
-              
-              <!-- Title & Text Shimmer -->
-              <div class="space-y-2 pt-2">
-                <div class="w-3/4 h-8 bg-slate-200 rounded-xl"></div>
-                <div class="w-full h-4 bg-slate-100 rounded-lg"></div>
-                <div class="w-5/6 h-4 bg-slate-100 rounded-lg"></div>
+
+              <div class="catd-intro-row">
+                <p style="flex: 1 1 280px; margin: 0">
+                  Categories keep your questions in order. You can change only your own categories.
+                </p>
+                <button type="button" (click)="openAddCategoryForm()" class="rr-btn-blue">
+                  Add a category
+                </button>
               </div>
-              
-              <!-- Choices Grid Shimmer -->
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-4">
-                <div class="h-12 bg-slate-50 border border-slate-100 rounded-2xl flex items-center px-4 gap-3">
-                  <div class="w-5 h-5 bg-slate-200 rounded-full"></div>
-                  <div class="w-1/2 h-4 bg-slate-200 rounded-lg"></div>
-                </div>
-                <div class="h-12 bg-slate-50 border border-slate-100 rounded-2xl flex items-center px-4 gap-3">
-                  <div class="w-5 h-5 bg-slate-200 rounded-full"></div>
-                  <div class="w-2/3 h-4 bg-slate-200 rounded-lg"></div>
-                </div>
-              </div>
-              
-              <!-- Footer Shimmer -->
-              <div class="flex items-center justify-between border-t border-slate-100 pt-4 mt-6 flex-wrap gap-4">
-                <div class="w-48 h-4 bg-slate-100 rounded-lg"></div>
-                <div class="flex gap-2">
-                  <div class="w-28 h-10 bg-slate-200 rounded-2xl"></div>
-                  <div class="w-28 h-10 bg-slate-200 rounded-2xl"></div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
 
-      <!-- Anchor for smooth scroll on page change (tight top offset since navbar stays hidden on page flip) -->
-      <div id="question-list-top" class="scroll-mt-3"></div>
-
-      <!-- Cards List / Single Question Screen -->
-      <div class="space-y-4 mb-6" *ngIf="!loading()">
-        <div *ngFor="let question of displayedQuestions()" 
-             [id]="'question-card-' + question.id"
-             [class.z-40]="isQuestionActive(question)"
-             [class.bg-[#eef9fe]/30]="selectedIds().has(question.id)"
-             [class.border-[#3db5e6]]="selectedIds().has(question.id)"
-             [class.ring-2]="lastEditedId() === question.id"
-             [class.ring-[#ffc600]]="lastEditedId() === question.id"
-             [ngClass]="{
-               'border-l-[#76bd22]': question.status === 'approved',
-               'border-l-[#3db5e6]': question.status === 'pending_review',
-               'border-l-[#ffc600]': question.status === 'pending_teacher_review',
-               'border-l-[#ff4539]': question.status === 'rejected',
-               'border-l-[#cccccc]': question.status === 'draft'
-             }"
-             class="bg-white p-4 md:p-5 border border-[#e6e6e6] border-l-4 shadow-sm hover:shadow-md transition-all group relative animate-fade-in">
-          
-          <div class="flex flex-col gap-3.5">
-            
-            <!-- Left Side Details Area (Compact Single-Screen Layout) -->
-            <div class="w-full space-y-3 min-w-0">
-              
-              <!-- Card Top Header -->
-              <div class="flex items-center justify-between flex-wrap gap-2.5 bg-[#f8fafb] -mx-4 md:-mx-5 -mt-4 md:-mt-5 px-4 md:px-5 py-2.5 border-b border-[#e6e6e6]">
-                <div class="flex items-center gap-2 flex-wrap">
-                  <!-- Select Checkbox -->
-                  <input type="checkbox" 
-                         [checked]="selectedIds().has(question.id)"
-                         (change)="toggleSelection(question.id)"
-                         class="border-[#cccccc] text-[#3db5e6] focus:ring-[#3db5e6] w-4 h-4 cursor-pointer mr-0.5">
-                  
-                  <!-- Question Number Badge -->
-                  <span class="inline-flex items-center justify-center px-2.5 py-0.5 rounded-full bg-[#13284c] text-white text-[10px] font-black font-mono tracking-wider uppercase shrink-0" title="Question Index Position">
-                    #{{ question.sequenceNumber }}
-                  </span>
-
-                  <!-- Type Badge -->
-                  <span class="px-2.5 py-0.5 rounded-full bg-[#eef9fe] text-[#1c75a6] text-[10px] font-black uppercase tracking-wider border border-[#b9e5fb] flex items-center gap-1">
-                    <span>{{ typeLabels[question.qtype]?.icon || '❓' }}</span>
-                    <span>{{ typeLabels[question.qtype]?.label || question.qtype }}</span>
-                  </span>
-
-                  <!-- Category Badge -->
-                  <span *ngIf="getCategoryNameById(question.category_id)"
-                        class="px-2.5 py-0.5 rounded-full bg-white text-[#13284c] text-[10px] font-bold border border-[#e6e6e6] flex items-center gap-1 max-w-[200px] truncate"
-                        [title]="getCategoryNameById(question.category_id)">
-                    <span class="text-[#ffc600]">📁</span>
-                    <span class="truncate">{{ getCategoryNameById(question.category_id) }}</span>
-                  </span>
-
-                  <!-- Version Selector -->
-                  <div class="flex items-center gap-1">
-                    <span class="text-[9px] font-extrabold text-[#808080] uppercase tracking-wider">Ver:</span>
-                    <select [value]="question.id" 
-                            (change)="switchVersion(question, $any($event.target).value)"
-                            class="bg-white border border-[#cccccc] rounded-full px-2.5 py-0.5 text-[10px] font-black text-[#13284c] outline-none hover:border-[#3db5e6] transition-colors cursor-pointer">
-                      <option *ngFor="let v of question.allVersions" [value]="v.id" [selected]="v.id === question.id">
-                        v{{ v.version }} {{ v.status === 'approved' ? '(Ready)' : '' }}
-                      </option>
-                    </select>
-                  </div>
-
-                  <!-- Author / Created Info (Moved to header) -->
-                  <div class="flex items-center gap-1.5 flex-wrap text-[11px] text-[#808080] font-medium pl-1">
-                    <span>By <strong class="text-[#1c75a6] font-bold">{{ question.metadata?.author_name || 'Me' }}</strong></span>
-                    <span>•</span>
-                    <span>{{ question.created_at | date:'d MMM y, h:mm a' }}</span>
-                    <ng-container *ngIf="question.metadata?.modified_by">
-                      <span class="hidden sm:inline">•</span>
-                      <span class="hidden sm:inline">Mod: <strong class="text-[#4d4d4d] font-bold">{{ question.metadata?.modified_by }}</strong></span>
-                    </ng-container>
-                  </div>
-                </div>
-
-                <!-- Status Badge -->
-                <div class="flex items-center gap-2">
-                  <ng-container *ngIf="currentView() === 'archive'; else activeStatus">
-                    <span class="bg-red-50 text-red-600 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border border-red-100">
-                      Archived (Was: {{ question.status }})
+              <ul class="catd-list">
+                <li *ngFor="let cat of roleScopedFlatCategories()"
+                  class="catd-row"
+                  [style.padding-left.px]="cat.depth * 32">
+                  <div class="catd-row-info">
+                    <span lang="km" class="catd-row-name" [style.font-weight]="cat.depth === 0 ? 700 : 400">
+                      {{ formatCategoryName(cat.name) }}
                     </span>
-                  </ng-container>
-
-                  <ng-template #activeStatus>
-                    <div *ngIf="currentView() === 'assigned' && question.assignment_completed_at" 
-                         class="bg-green-100 text-green-700 px-3 py-1 rounded-full text-[10px] font-black uppercase border border-green-200">
-                      Finished Review
-                    </div>
-                    <div *ngIf="currentView() === 'assigned' && !question.assignment_completed_at" 
-                         class="bg-indigo-50 text-indigo-600 px-3 py-1 rounded-full text-[10px] font-black uppercase border border-indigo-100">
-                      To Review
-                    </div>
-
-                    <!-- Display for Assistant Teacher -->
-                    <ng-container *ngIf="supabaseService.currentUserRole() === 'assistant_teacher'">
-                      <select *ngIf="question.status === 'draft'"
-                              [value]="question.status"
-                              (change)="updateQuestionStatus(question, $any($event.target).value)"
-                              class="bg-white border border-gray-200 rounded px-2.5 py-1 text-xs font-bold text-gray-600 shadow-sm outline-none focus:border-blue-400 transition-colors cursor-pointer">
-                        <option value="draft">Draft</option>
-                        <option value="pending_teacher_review">Submit to Teacher</option>
-                      </select>
-                      <span *ngIf="question.status === 'pending_teacher_review'"
-                            class="bg-amber-50 text-amber-700 px-3 py-1 rounded-full text-[10px] font-black uppercase border border-amber-200/50">
-                        Submitted
-                      </span>
-                      <span *ngIf="question.status === 'approved'"
-                            class="bg-green-50 text-green-700 px-3 py-1 rounded-full text-[10px] font-black uppercase border border-green-200/50">
-                        Ready
-                      </span>
-                      <span *ngIf="question.status === 'rejected'"
-                            class="bg-red-50 text-red-700 px-3 py-1 rounded-full text-[10px] font-black uppercase border border-red-200/50">
-                        Rejected
-                      </span>
-                      <span *ngIf="question.status === 'pending_review'"
-                            class="bg-indigo-50 text-indigo-700 px-3 py-1 rounded-full text-[10px] font-black uppercase border border-indigo-200/50">
-                        Pending Admin Review
-                      </span>
-                      <span *ngIf="question.status === 'assigned'"
-                            class="bg-blue-50 text-blue-700 px-3 py-1 rounded-full text-[10px] font-black uppercase border border-blue-200/50">
-                        Assigned
-                      </span>
-                    </ng-container>
-
-                    <!-- Display for Teacher -->
-                    <ng-container *ngIf="supabaseService.currentUserRole() === 'teacher'">
-                      <select *ngIf="question.status === 'draft' || question.status === 'pending_teacher_review' || (question.status === 'assigned' && isAssignedToMe(question))"
-                              [value]="question.status"
-                              (change)="updateQuestionStatus(question, $any($event.target).value)"
-                              class="bg-white border border-gray-200 rounded px-2.5 py-1 text-xs font-bold text-gray-600 shadow-sm outline-none focus:border-blue-400 transition-colors cursor-pointer">
-                        <option value="draft" [hidden]="question.status !== 'draft' && question.status !== 'pending_teacher_review'">
-                          {{ question.status === 'draft' ? 'Draft' : 'Reject & Return to Assistant' }}
-                        </option>
-                        <option value="pending_teacher_review" [hidden]="question.status !== 'pending_teacher_review'">
-                          Pending Teacher Review
-                        </option>
-                        <option value="pending_review" [hidden]="question.status === 'assigned'">
-                          Approve & Submit to Admin
-                        </option>
-                        <option value="assigned" [hidden]="question.status !== 'assigned'">
-                          Assigned
-                        </option>
-                        <option value="approved" [hidden]="question.status !== 'assigned'">
-                          Approve / Ready
-                        </option>
-                        <option value="rejected" [hidden]="question.status !== 'assigned'">
-                          Reject
-                        </option>
-                      </select>
-                      <span *ngIf="question.status === 'approved'"
-                            class="bg-green-50 text-green-700 px-3 py-1 rounded-full text-[10px] font-black uppercase border border-green-200/50">
-                        Ready
-                      </span>
-                      <span *ngIf="question.status === 'rejected'"
-                            class="bg-red-50 text-red-700 px-3 py-1 rounded-full text-[10px] font-black uppercase border border-red-200/50">
-                        Rejected
-                      </span>
-                      <span *ngIf="question.status === 'pending_review'"
-                            class="bg-indigo-50 text-indigo-700 px-3 py-1 rounded-full text-[10px] font-black uppercase border border-indigo-200/50">
-                        Pending Admin Review
-                      </span>
-                      <span *ngIf="question.status === 'assigned' && !isAssignedToMe(question)"
-                            class="bg-blue-50 text-blue-700 px-3 py-1 rounded-full text-[10px] font-black uppercase border border-blue-200/50">
-                        Assigned
-                      </span>
-                    </ng-container>
-
-                    <!-- Display for Admin or generic -->
-                    <ng-container *ngIf="supabaseService.currentUserRole() !== 'assistant_teacher' && supabaseService.currentUserRole() !== 'teacher'">
-                      <select *ngIf="question.status === 'draft' || question.status === 'pending_review' || question.status === 'assigned'"
-                              [value]="question.status"
-                              (change)="updateQuestionStatus(question, $any($event.target).value)"
-                              class="bg-white border border-gray-200 rounded px-2.5 py-1 text-xs font-bold text-gray-600 shadow-sm outline-none focus:border-blue-400 transition-colors cursor-pointer">
-                        <option value="draft" [hidden]="question.status !== 'draft'">Draft</option>
-                        <option value="assigned" [hidden]="question.status !== 'assigned'">Assigned</option>
-                        <option value="pending_review">Review</option>
-                        <option value="approved">Approve / Ready</option>
-                        <option value="rejected" [hidden]="question.status !== 'pending_review' && question.status !== 'assigned'">Reject</option>
-                      </select>
-                      <span *ngIf="question.status === 'approved'"
-                            class="bg-green-50 text-green-700 px-3 py-1 rounded-full text-[10px] font-black uppercase border border-green-200/50">
-                        Ready
-                      </span>
-                      <span *ngIf="question.status === 'rejected'"
-                            class="bg-red-50 text-red-700 px-3 py-1 rounded-full text-[10px] font-black uppercase border border-red-200/50">
-                        Rejected
-                      </span>
-                      <span *ngIf="question.status === 'pending_teacher_review'"
-                            class="bg-amber-50 text-amber-700 px-3 py-1 rounded-full text-[10px] font-black uppercase border border-amber-200/50">
-                        Pending Teacher Review
-                      </span>
-                    </ng-container>
-                  </ng-template>
-                </div>
-              </div>
-
-              <!-- Question Content Block -->
-              <div class="space-y-3 pt-2">
-                <!-- Large, bold Question Text -->
-                <!-- Editable Question Text -->
-                <div class="relative group/text mt-2">
-                  <!-- Missing / typo words chips bar on top of question before editing -->
-                  <div *ngIf="canEditQuestion(question) && editingTextQuestionId() !== question.id && spellCheckActive() && getQuestionTextErrorCount(question) > 0" 
-                       class="mb-2.5 flex items-center gap-1.5 flex-wrap p-2 bg-rose-50/85 border border-rose-200/90 rounded-xl shadow-2xs animate-in fade-in duration-150">
-                    <span class="text-[11px] font-black text-rose-700 flex items-center gap-1 shrink-0">
-                      <span>⚠️</span> {{ getQuestionTextErrorCount(question) }} ពាក្យសង្ស័យខុស:
-                    </span>
-                    <ng-container *ngFor="let token of getQuestionTextInvalidTokens(question)">
-                      <div class="inline-flex items-center rounded-full border border-rose-300 bg-white text-rose-800 shadow-2xs hover:border-rose-400 transition spell-trigger-chip">
-                        <button type="button"
-                          (click)="startEditingAndOpenSuggestion(question, token, $event)"
-                          class="text-[11px] font-bold px-2.5 py-0.5 hover:bg-rose-50 rounded-l-full transition flex items-center gap-1 cursor-pointer"
-                          [title]="'ចុចដើម្បីជ្រើសរើសពាក្យត្រឹមត្រូវពីវចនានុក្រម'">
-                          <span class="line-through opacity-75">{{ token.text }}</span>
-                          <span *ngIf="token.primarySuggestion" class="text-emerald-700 font-extrabold">➔ {{ token.primarySuggestion }}</span>
-                          <span *ngIf="!token.primarySuggestion" class="text-amber-600 font-mono text-[10px]">?</span>
-                          <span class="text-[9px] text-gray-400">▾</span>
-                        </button>
-                        <button *ngIf="token.primarySuggestion"
-                          type="button"
-                          (click)="quickFixTokenDirectly(question, token, token.primarySuggestion!); $event.stopPropagation()"
-                          class="text-[9px] bg-emerald-100 hover:bg-emerald-200 text-emerald-800 px-1.5 py-1 font-bold rounded-r-full border-l border-rose-200 transition cursor-pointer"
-                          title="កែភ្លាមៗ និងរក្សាទុក">
-                          កែ ✓
-                        </button>
-                      </div>
-                    </ng-container>
-                    <button *ngIf="canEditQuestion(question)"
-                      type="button"
-                      (click)="startEditingText(question); $event.stopPropagation()"
-                      class="text-[10px] text-blue-600 hover:text-blue-800 font-bold ml-auto flex items-center gap-0.5 hover:underline cursor-pointer">
-                      ✏️ កែប្រែសំណួរ
-                    </button>
-                  </div>
-
-                  <div *ngIf="editingTextQuestionId() !== question.id" 
-                       (click)="canEditQuestion(question) && onQuestionTextClick(question, $event); $event.stopPropagation()"
-                       [title]="canEditQuestion(question) ? 'Click text to edit' : getEditLockMessage(question)"
-                       [ngClass]="canEditQuestion(question) ? 'hover:text-[#3db5e6] hover:bg-[#f8fafb] cursor-pointer' : 'cursor-default'"
-                       class="text-xl md:text-2xl font-bold text-slate-800 leading-relaxed p-2 -m-2 transition-all relative">
-                    <div class="w-full leading-relaxed question-text" [innerHTML]="getHighlightedSpellHtml(question.question_text)"></div>
-                  </div>
-                  <div *ngIf="editingTextQuestionId() === question.id" class="flex flex-col gap-2 mt-1 relative z-30 question-edit-box">
-                    <!-- Inline Spell Check Trigger Bar -->
-                    <div class="flex items-center justify-between">
-                      <div class="flex items-center gap-2">
-                        <span class="text-xs font-bold text-gray-500">Edit Question Text</span>
-                        <!-- Undo Spell Correction Button -->
-                        <button *ngIf="spellUndoHistory.length > 0"
-                          type="button"
-                          (click)="undoSpellCorrection()"
-                          class="text-[11px] px-2.5 py-0.5 bg-amber-100 hover:bg-amber-200 text-amber-800 font-bold rounded-full transition flex items-center gap-1 shadow-sm"
-                          title="ត្រឡប់ពាក្យកែតម្រូវចុងក្រោយវិញ">
-                          <span>↩️</span> ត្រឡប់វិញ (Undo)
-                        </button>
-                      </div>
-
-                      <button type="button" (click)="toggleInlineSpellCheck()"
-                        class="text-xs px-3 py-1 font-bold rounded-full transition-all flex items-center gap-1.5 cursor-pointer border shadow-sm"
-                        [ngClass]="{
-                          'bg-blue-600 text-white border-blue-600 ring-2 ring-blue-300': spellCheckActive(),
-                          'bg-white text-gray-700 border-gray-300 hover:border-blue-500 hover:text-blue-600': !spellCheckActive()
-                        }">
-                        <span>🔍 ពិនិត្យអក្ខរាវិរុទ្ធ (Khmer Spell Check)</span>
-                        <span *ngIf="spellCheckActive() && spellCheckErrorsCount() > 0" 
-                          class="bg-rose-500 text-white text-[10px] px-1.5 py-0.5 rounded-full font-black animate-pulse">
-                          {{ spellCheckErrorsCount() }} កំហុស
-                        </span>
-                      </button>
-                    </div>
-
-                    <!-- Quick-fix Chips Bar (Shown right above the text when typos are found) -->
-                    <div *ngIf="spellCheckActive() && spellCheckErrorsCount() > 0" 
-                         class="flex items-center gap-1.5 flex-wrap p-2 bg-rose-50/70 border border-rose-200/80 rounded-xl animate-in fade-in duration-150">
-                      <span class="text-[11px] font-black text-rose-700 flex items-center gap-1 shrink-0">
-                        <span>⚠️</span> {{ spellCheckErrorsCount() }} ពាក្យសង្ស័យខុស:
-                      </span>
-                      <ng-container *ngFor="let token of getInvalidTokens()">
-                        <div class="inline-flex items-center rounded-full border border-rose-300 bg-white text-rose-800 shadow-2xs hover:border-rose-400 transition spell-trigger-chip">
-                          <button type="button"
-                            (click)="onSpellWordAction(token, $event)"
-                            class="text-[11px] font-bold px-2.5 py-0.5 hover:bg-rose-50 rounded-l-full transition flex items-center gap-1 cursor-pointer"
-                            [title]="'ចុចដើម្បីជ្រើសរើសពាក្យត្រឹមត្រូវពីវចនានុក្រម'">
-                            <span class="line-through opacity-75">{{ token.text }}</span>
-                            <span *ngIf="token.primarySuggestion" class="text-emerald-700 font-extrabold">➔ {{ token.primarySuggestion }}</span>
-                            <span *ngIf="!token.primarySuggestion" class="text-amber-600 font-mono text-[10px]">?</span>
-                            <span class="text-[9px] text-gray-400">▾</span>
-                          </button>
-                          <button *ngIf="token.primarySuggestion"
-                            type="button"
-                            (click)="quickFixToken(token, token.primarySuggestion!, question); $event.stopPropagation()"
-                            class="text-[9px] bg-emerald-100 hover:bg-emerald-200 text-emerald-800 px-1.5 py-1 font-bold rounded-r-full border-l border-rose-200 transition cursor-pointer"
-                            title="កែភ្លាមៗ">
-                            កែ ✓
-                          </button>
-                        </div>
-                      </ng-container>
-                    </div>
-
-                    <!-- Single Direct Text Editor Container (Directly on original text, no other box) -->
-                    <div class="relative w-full rounded-2xl border-2 border-blue-400 bg-white shadow-sm overflow-hidden focus-within:ring-4 focus-within:ring-blue-500/10 focus-within:border-blue-500 min-h-[140px]">
-                      <!-- Backdrop Layer: Displays red wavy underlines and highlights behind transparent textarea -->
-                      <div *ngIf="spellCheckActive()"
-                           #backdropRef
-                           class="absolute inset-0 p-4 text-xl md:text-2xl font-bold leading-relaxed whitespace-pre-wrap break-words pointer-events-none select-none overflow-y-auto"
-                           style="color: transparent; box-sizing: border-box; font-family: inherit; margin: 0; border: 2px solid transparent; letter-spacing: normal; word-spacing: normal;"
-                           aria-hidden="true"><ng-container *ngFor="let token of spellCheckReport()?.tokens"><span *ngIf="!token.isValid; else validTdToken" class="text-transparent bg-rose-200/70 underline decoration-wavy decoration-rose-500 decoration-2 select-none" style="text-underline-offset: 3px;">{{ token.text }}</span><ng-template #validTdToken><span>{{ token.text }}</span></ng-template></ng-container></div>
-
-                      <!-- Native Textarea: Handles typing, mouse clicks, and contextmenu for inline spellcheck -->
-                      <textarea #editorTextarea
-                                [ngModel]="editingTextValue"
-                                (ngModelChange)="onEditingTextChange($event)"
-                                (scroll)="syncBackdropScroll($event)"
-                                (click)="onEditorClick($event)"
-                                (contextmenu)="onEditorContextMenu($event)"
-                                (keydown)="onTextKeyDown($event, question)"
-                                
-                                [rows]="getTextareaRows(editingTextValue, 4)"
-                                class="relative z-10 w-full p-4 text-xl md:text-2xl font-bold text-gray-900 bg-transparent leading-relaxed outline-none resize-y inline-edit-textarea"
-                                style="box-sizing: border-box; margin: 0; border: 2px solid transparent;"
-                                placeholder="Edit question text..."></textarea>
-                    </div>
-
-                    <!-- Floating Suggestion Context Menu Popup (Compact & Draggable) -->
-                    <div *ngIf="activeSpellSuggestion() && !activeSpellSuggestion()?.isChoice"
-                      class="spell-suggestion-popup absolute z-[9999] bg-white/95 backdrop-blur-md border border-slate-300 rounded-2xl shadow-2xl p-1.5 w-[350px] animate-in fade-in zoom-in-95 duration-150 select-none"
-                      [style.left.px]="activeSpellSuggestion()?.x"
-                      [style.top.px]="activeSpellSuggestion()?.y"
-                      (click)="$event.stopPropagation()">
-                      
-                      <!-- Drag Header -->
-                      <div (mousedown)="startDragPopup($event)" class="px-3 py-2 border-b border-slate-100 flex items-center justify-between cursor-move bg-slate-50/80 rounded-t-xl">
-                        <div class="flex items-center gap-2">
-                          <span class="text-slate-400 text-xs" title="អូសផ្លាស់ទី">⠿</span>
-                          <div>
-                            <div class="flex items-center gap-1.5">
-                              <span class="text-[8px] font-black uppercase tracking-wider text-slate-400 block leading-tight">ពាក្យខុស (Typo)</span>
-                              <a *ngIf="activeSpellSuggestion()?.token?.text"
-                                 [href]="getKhmerDictUrl(activeSpellSuggestion()!.token.text)"
-                                 target="khmerdict_window"
-                                 (click)="openKhmerDict(activeSpellSuggestion()!.token.text, $event)"
-                                 class="text-[9px] text-blue-500 hover:text-blue-700 hover:underline flex items-center gap-0.5"
-                                 title="ស្វែងរកក្នុងវចនានុក្រម KhmerDict">
-                                <span>📖 វចនានុក្រម ↗</span>
-                              </a>
-                            </div>
-                            <span class="text-sm font-extrabold text-rose-600 leading-tight">{{ activeSpellSuggestion()?.token?.text }}</span>
-                          </div>
-                        </div>
-                        <div class="flex items-center gap-1" (mousedown)="$event.stopPropagation()">
-                          <button type="button" 
-                                  (click)="togglePopupSide($event)" 
-                                  class="text-slate-500 hover:text-blue-600 hover:bg-blue-50 text-[10px] font-bold px-1.5 py-0.5 rounded cursor-pointer transition flex items-center gap-0.5 border border-slate-200" 
-                                  [title]="activeSpellSuggestion()?.side === 'left' ? 'ផ្លាស់ប្តូរទៅខាងស្តាំ (Move to right)' : 'ផ្លាស់ប្តូរទៅខាងឆ្វេង (Move to left)'">
-                            {{ activeSpellSuggestion()?.side === 'left' ? '⇄ ទៅស្ដាំ' : '⇄ ទៅឆ្វេង' }}
-                          </button>
-                          <button type="button" (mousedown)="$event.preventDefault(); $event.stopPropagation()" (click)="closeSpellSuggestion($event)" class="text-slate-400 hover:text-slate-700 text-xs font-bold p-0.5 cursor-pointer" title="បិទ">✕</button>
-                        </div>
-                      </div>
-
-                      <!-- Compact Scrollable Suggestions List with Meaning -->
-                      <div class="p-1.5 space-y-1.5 max-h-72 overflow-y-auto">
-                        <span class="text-[8px] font-black uppercase tracking-wider text-slate-400 px-1.5 py-0.5 block">ពាក្យកែតម្រូវ និងនិយមន័យ (Suggestions & Meaning)</span>
-                        <ng-container *ngIf="activeSpellSuggestion()?.suggestions?.length; else noSuggestions">
-                          <div *ngFor="let sug of activeSpellSuggestion()?.suggestions"
-                            (click)="applySpellSuggestion(activeSpellSuggestion()!.token, sug, question)"
-                            class="w-full text-left p-2 rounded-xl transition-all border border-slate-100 hover:border-emerald-300 hover:bg-emerald-50/60 group cursor-pointer">
-                            <div class="flex items-center justify-between gap-1.5">
-                              <div class="flex items-center gap-1.5">
-                                <span class="text-sm font-extrabold text-slate-800 group-hover:text-emerald-700">{{ sug }}</span>
-                                <a [href]="getKhmerDictUrl(sug)" target="khmerdict_window"
-                                   (click)="openKhmerDict(sug, $event)"
-                                   class="text-slate-400 hover:text-blue-600 hover:bg-blue-50 p-0.5 rounded text-[11px] transition"
-                                   title="មើលក្នុងវចនានុក្រម KhmerDict">
-                                  📖
-                                </a>
-                              </div>
-                              <span class="text-[10px] text-emerald-700 bg-white group-hover:bg-emerald-600 group-hover:text-white font-bold px-2 py-0.5 rounded-md border border-emerald-200 transition shrink-0">
-                                ជ្រើសរើស ✓
-                              </span>
-                            </div>
-                            <p *ngIf="getWordDefinition(sug)" class="text-[11px] text-slate-600 font-normal leading-snug line-clamp-2 mt-1 select-text">
-                              {{ getWordDefinition(sug) }}
-                            </p>
-                          </div>
-                        </ng-container>
-                        <ng-template #noSuggestions>
-                          <div class="px-2 py-1 text-[11px] text-slate-400 italic">គ្មានពាក្យស្រដៀង</div>
-                        </ng-template>
-                      </div>
-
-                      <!-- Compact Footer Actions -->
-                      <div class="border-t border-slate-100 pt-1.5 mt-1 flex items-center gap-1.5">
-                        <button type="button"
-                          (click)="addWordToDictionary(activeSpellSuggestion()!.token)"
-                          class="flex-1 text-center px-2 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100 rounded-lg transition-colors flex items-center justify-center gap-1 cursor-pointer"
-                          title="បន្ថែមទៅវចនានុក្រម">
-                          <span>➕</span> វចនានុក្រម (Add)
-                        </button>
-                        <button type="button"
-                          (click)="ignoreSpellWord(activeSpellSuggestion()!.token)"
-                          class="px-2.5 py-1.5 text-xs font-bold text-slate-500 hover:bg-slate-100 rounded-lg transition-colors flex items-center justify-center gap-1 cursor-pointer"
-                          title="មិនអើពើ">
-                          <span>👁️</span> រំលង (Ignore)
-                        </button>
-                      </div>
-                    </div>
-
-                    <div *ngIf="savingInline()" class="flex items-center justify-end text-[10px] font-bold text-[#3db5e6]">
-                      <span class="flex items-center gap-1.5">
-                        <span class="w-2.5 h-2.5 border-2 border-[#3db5e6] border-t-transparent rounded-full animate-spin"></span>
-                        Saving...
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Name (only when distinct from question stem), Bloom Level & Tags -->
-                <div *ngIf="!isDuplicateTitle(question) || question.metadata?.tags?.length || $any(question).bloom_level"
-                     class="flex items-center gap-2 flex-wrap">
-                  <span *ngIf="!isDuplicateTitle(question)" class="text-xs font-bold text-[#666666] tracking-wide">{{ question.name }}</span>
-                  <span *ngIf="$any(question).bloom_level"
-                        class="px-2.5 py-0.5 rounded-full bg-[#faf4fc] text-[#7f4798] border border-[#e8cff3] text-[10px] font-black uppercase tracking-wider">
-                    Bloom: {{ $any(question).bloom_level }}
-                  </span>
-                  <div *ngIf="question.metadata?.tags?.length" class="flex flex-wrap gap-1.5">
-                    <span *ngFor="let tag of (question.metadata?.tags || [])" 
-                          class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-[#f2f2f2] text-[#4d4d4d] border border-[#e6e6e6]">
-                      #{{ tag }}
+                    <br />
+                    <span class="catd-row-meta">
+                      {{ activeViewCategoryCounts().get(cat.id) || 0 }}
+                      {{ (activeViewCategoryCounts().get(cat.id) || 0) === 1 ? 'question' : 'questions' }}.
+                      {{ cat.is_global ? 'For all teachers' : 'Only for me' }}
                     </span>
                   </div>
-                </div>
 
-                <!-- Background Image Preview (for drag and drop / illustrated questions) -->
-                <div *ngIf="question.metadata?.image_url" class="mt-4 rounded-xl overflow-hidden border border-slate-200 bg-slate-50/50 p-2.5 max-w-md">
-                  <span class="text-[9px] font-black text-slate-400 uppercase tracking-widest block mb-1">Background Image / Illustration</span>
-                  <img [src]="question.metadata?.image_url" class="max-h-[180px] object-contain rounded-lg block mx-auto shadow-sm">
-                </div>
-
-                <!-- Inline Choices Preview -->
-                <div *ngIf="question.answers && question.answers.length > 0" class="border-t border-[#f2f2f2] pt-3 mt-2">
-                  <div class="flex items-center justify-between mb-2">
-                    <div class="text-[10px] font-black text-[#808080] uppercase tracking-widest">Choices Preview</div>
-                    <span *ngIf="spellCheckActive() && getQuestionChoicesErrorCount(question) > 0"
-                          class="text-[11px] px-3 py-0.5 rounded-full font-bold flex items-center gap-1.5 border bg-[#fff2f1] text-[#c22015] border-[#ffc7c3] select-none">
-                      <span>⚠️ ពិនិត្យអក្ខរាវិរុទ្ធ (Spell Check)</span>
-                      <span class="text-[9px] px-2 py-0.5 rounded-full font-black bg-[#ff4539] text-white">
-                        {{ getQuestionChoicesErrorCount(question) }} កំហុស
-                      </span>
-                    </span>
-                  </div>
-                  <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                    <div *ngFor="let ans of question.answers"
-                         (click)="canEditQuestion(question) && editingChoiceId() !== ans.id && onChoiceTextClick(ans, $event, question); $event.stopPropagation()"
-                         [class]="ans.fraction > 0 ? 'bg-[#f3fae9] text-[#325115] border-[#c7ea9f] font-bold' : 'bg-[#f8fafb] text-[#4d4d4d] border-[#e6e6e6]'"
-                         [ngClass]="{
-                           'ring-2 ring-[#ff4539] !border-[#ff4539]': spellCheckActive() && getChoiceErrorCount(ans) > 0,
-                           'cursor-pointer hover:border-[#3db5e6]': canEditQuestion(question) && editingChoiceId() !== ans.id
-                         }"
-                         [class.z-30]="editingChoiceId() === ans.id"
-                         class="flex items-start gap-2.5 p-2.5 border text-sm transition-all relative group/choice">
-                      <!-- Toggle Correct Button -->
-                      <button type="button"
-                              (click)="canEditQuestion(question) && toggleChoiceCorrect(ans, question); $event.stopPropagation()"
-                              [disabled]="!canEditQuestion(question)"
-                              [title]="canEditQuestion(question) ? (ans.fraction > 0 ? 'Correct answer (click to unmark)' : 'Click to mark as correct answer') : getEditLockMessage(question)"
-                              class="mt-0.5 inline-flex items-center justify-center w-6 h-6 rounded-full shrink-0 transition-all"
-                              [ngClass]="[
-                                ans.fraction > 0 ? 'bg-[#76bd22] text-white ring-2 ring-[#c7ea9f] shadow-sm' : 'bg-white border border-slate-300 text-slate-300',
-                                canEditQuestion(question) ? 'transform hover:scale-110 active:scale-95 cursor-pointer hover:border-[#76bd22]' : 'opacity-80 cursor-default'
-                              ]">
-                        <svg class="w-3.5 h-3.5 stroke-[3]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-                        </svg>
-                      </button>
-                      <div class="flex-1 min-w-0">
-                        <!-- Missing / typo words chips bar on top of choice before editing -->
-                        <div *ngIf="canEditQuestion(question) && editingChoiceId() !== ans.id && spellCheckActive() && getChoiceErrorCount(ans) > 0"
-                             class="mb-2 flex items-center gap-1.5 flex-wrap p-1.5 bg-rose-50/90 border border-rose-200 rounded-lg shadow-2xs animate-in fade-in duration-150">
-                          <span class="text-[10px] font-black text-rose-700 flex items-center gap-1 shrink-0">
-                            <span>⚠️</span> {{ getChoiceErrorCount(ans) }} ពាក្យសង្ស័យខុស:
-                          </span>
-                          <ng-container *ngFor="let token of getChoiceInvalidTokensForAnswer(ans)">
-                            <div class="inline-flex items-center rounded-full border border-rose-300 bg-white text-rose-800 shadow-2xs hover:border-rose-400 transition spell-trigger-chip">
-                              <button type="button"
-                                (click)="startEditingChoiceAndOpenSuggestion(ans, token, $event)"
-                                class="text-[10px] font-bold px-2 py-0.5 hover:bg-rose-50 rounded-l-full transition flex items-center gap-1 cursor-pointer"
-                                [title]="'ចុចដើម្បីជ្រើសរើសពាក្យត្រឹមត្រូវពីវចនានុក្រម'">
-                                <span class="line-through opacity-75">{{ token.text }}</span>
-                                <span *ngIf="token.primarySuggestion" class="text-emerald-700 font-extrabold">➔ {{ token.primarySuggestion }}</span>
-                                <span *ngIf="!token.primarySuggestion" class="text-amber-600 font-mono text-[9px]">?</span>
-                                <span class="text-[8px] text-gray-400">▾</span>
-                              </button>
-                              <button *ngIf="token.primarySuggestion"
-                                type="button"
-                                (click)="quickFixChoiceToken(token, token.primarySuggestion!, ans, question); $event.stopPropagation()"
-                                class="text-[8px] bg-emerald-100 hover:bg-emerald-200 text-emerald-800 px-1.5 py-1 font-bold rounded-r-full border-l border-rose-200 transition cursor-pointer"
-                                title="កែភ្លាមៗ និងរក្សាទុក">
-                                កែ ✓
-                              </button>
-                            </div>
-                          </ng-container>
-                          <button type="button"
-                            (click)="startEditingChoice(ans); $event.stopPropagation()"
-                            class="text-[9px] text-blue-600 hover:text-blue-800 font-bold ml-auto flex items-center gap-0.5 hover:underline cursor-pointer">
-                            ✏️ កែប្រែ
-                          </button>
-                        </div>
-
-                        <!-- Choice text display -->
-                        <div *ngIf="editingChoiceId() !== ans.id"
-                             (click)="canEditQuestion(question) && onChoiceTextClick(ans, $event, question); $event.stopPropagation()"
-                             [title]="canEditQuestion(question) ? 'Click choice to edit' : getEditLockMessage(question)"
-                             [ngClass]="canEditQuestion(question) ? 'cursor-pointer' : 'cursor-default'"
-                             class="break-words leading-relaxed">
-                          <span class="dashboard-choice-text" [innerHTML]="getHighlightedSpellHtml(ans.answer_text)"></span>
-                        </div>
-                        
-                        <!-- Choice text edit input -->
-                        <div *ngIf="editingChoiceId() === ans.id" class="flex flex-col gap-1.5 mt-0.5 relative z-30 choice-edit-box">
-                          <!-- Quick-fix Chips for Choice -->
-                          <div *ngIf="spellCheckActive() && choiceSpellErrorsCount() > 0" 
-                               class="flex items-center gap-1.5 flex-wrap p-1.5 bg-rose-50/70 border border-rose-200/80 rounded-lg">
-                            <span class="text-[10px] font-black text-rose-700 flex items-center gap-1 shrink-0">
-                              <span>⚠️</span> {{ choiceSpellErrorsCount() }} កំហុស:
-                            </span>
-                            <ng-container *ngFor="let token of getChoiceInvalidTokens()">
-                              <div class="inline-flex items-center rounded-full border border-rose-300 bg-white text-rose-800 shadow-2xs hover:border-rose-400 transition spell-trigger-chip">
-                                <button type="button"
-                                  (click)="onChoiceWordAction(token, $event)"
-                                  class="text-[10px] font-bold px-2 py-0.5 hover:bg-rose-50 rounded-l-full transition flex items-center gap-1 cursor-pointer"
-                                  [title]="'ចុចដើម្បីជ្រើសរើសពាក្យត្រឹមត្រូវពីវចនានុក្រម'">
-                                  <span class="line-through opacity-75">{{ token.text }}</span>
-                                  <span *ngIf="token.primarySuggestion" class="text-emerald-700 font-extrabold">➔ {{ token.primarySuggestion }}</span>
-                                  <span *ngIf="!token.primarySuggestion" class="text-amber-600 font-mono text-[9px]">?</span>
-                                  <span class="text-[8px] text-gray-400">▾</span>
-                                </button>
-                                <button *ngIf="token.primarySuggestion"
-                                  type="button"
-                                  (click)="quickFixChoiceToken(token, token.primarySuggestion!, ans, question); $event.stopPropagation()"
-                                  class="text-[8px] bg-emerald-100 hover:bg-emerald-200 text-emerald-800 px-1.5 py-1 font-bold rounded-r-full border-l border-rose-200 transition cursor-pointer"
-                                  title="កែភ្លាមៗ">
-                                  កែ ✓
-                                </button>
-                              </div>
-                            </ng-container>
-                          </div>
-
-                          <!-- Unified Direct Choice Input Container -->
-                          <div class="relative w-full rounded-lg border border-slate-300 bg-white shadow-sm overflow-hidden focus-within:ring-2 focus-within:ring-blue-500 focus-within:border-blue-500 min-h-[60px]">
-                            <!-- Backdrop Layer -->
-                            <div *ngIf="spellCheckActive()"
-                                 class="absolute inset-0 p-3 text-base font-bold leading-relaxed whitespace-pre-wrap break-words pointer-events-none select-none overflow-y-auto"
-                                 style="color: transparent; box-sizing: border-box; font-family: inherit; margin: 0; border: 1px solid transparent;"
-                                 aria-hidden="true">
-                              <ng-container *ngFor="let token of choiceSpellReport()?.tokens">
-                                <span *ngIf="token.isValid">{{ token.text }}</span>
-                                <span *ngIf="!token.isValid"
-                                      class="text-transparent bg-rose-100/80 border-b-2 border-dashed border-rose-500 underline decoration-wavy decoration-rose-500 decoration-2 rounded px-0.5">
-                                  {{ token.text }}
-                                </span>
-                              </ng-container>
-                            </div>
-
-                            <!-- Native Textarea -->
-                            <textarea [ngModel]="editingChoiceText"
-                                      (ngModelChange)="onEditingChoiceTextChange($event)"
-                                      (click)="onChoiceEditorClick($event)"
-                                      (contextmenu)="onChoiceEditorContextMenu($event)"
-                                      [rows]="getTextareaRows(editingChoiceText, 2)"
-                                      class="relative z-10 w-full text-base font-bold text-slate-900 bg-transparent px-3 py-2 leading-relaxed outline-none resize-y inline-edit-choice-textarea"
-                                      style="box-sizing: border-box; margin: 0; border: 1px solid transparent;"
-                                      (keydown)="onChoiceKeyDown($event, ans, question)"
-                                      ></textarea>
-                          </div>
-
-                          <!-- Floating Suggestion Context Menu Popup for Choice (Compact & Draggable) -->
-                          <div *ngIf="activeSpellSuggestion() && activeSpellSuggestion()?.isChoice"
-                            class="spell-suggestion-popup absolute z-[9999] bg-white/95 backdrop-blur-md border border-slate-300 rounded-2xl shadow-2xl p-1.5 w-[350px] animate-in fade-in zoom-in-95 duration-150 select-none"
-                            [style.left.px]="activeSpellSuggestion()?.x"
-                            [style.top.px]="activeSpellSuggestion()?.y"
-                            (click)="$event.stopPropagation()">
-                            
-                            <!-- Drag Header -->
-                            <div (mousedown)="startDragPopup($event)" class="px-3 py-2 border-b border-slate-100 flex items-center justify-between cursor-move bg-slate-50/80 rounded-t-xl">
-                              <div class="flex items-center gap-1.5">
-                                <span class="text-slate-400 text-xs" title="អូសផ្លាស់ទី">⠿</span>
-                                <div>
-                                  <div class="flex items-center gap-1.5">
-                                    <span class="text-[8px] font-black uppercase tracking-wider text-slate-400 block leading-tight">ពាក្យខុស (Typo)</span>
-                                    <a *ngIf="activeSpellSuggestion()?.token?.text"
-                                       [href]="getKhmerDictUrl(activeSpellSuggestion()!.token.text)"
-                                       target="khmerdict_window"
-                                       (click)="openKhmerDict(activeSpellSuggestion()!.token.text, $event)"
-                                       class="text-[9px] text-blue-500 hover:text-blue-700 hover:underline flex items-center gap-0.5"
-                                       title="ស្វែងរកក្នុងវចនានុក្រម KhmerDict">
-                                      <span>📖 វចនានុក្រម ↗</span>
-                                    </a>
-                                  </div>
-                                  <span class="text-sm font-extrabold text-rose-600 leading-tight">{{ activeSpellSuggestion()?.token?.text }}</span>
-                                </div>
-                              </div>
-                              <div class="flex items-center gap-1">
-                                <button type="button" 
-                                        (click)="togglePopupSide()" 
-                                        class="text-slate-500 hover:text-blue-600 hover:bg-blue-50 text-[10px] font-bold px-1.5 py-0.5 rounded cursor-pointer transition flex items-center gap-0.5 border border-slate-200" 
-                                        title="ផ្លាស់ប្តូរទៅម្ខាងទៀត (Move to other side)">
-                                  ⇄ ម្ខាងទៀត
-                                </button>
-                                <button type="button" (mousedown)="$event.preventDefault(); $event.stopPropagation()" (click)="closeSpellSuggestion($event)" class="text-slate-400 hover:text-slate-700 text-xs font-bold p-0.5 cursor-pointer" title="បិទ">✕</button>
-                              </div>
-                            </div>
-
-                            <!-- Compact Scrollable Suggestions List with Meaning -->
-                            <div class="p-1.5 space-y-1.5 max-h-72 overflow-y-auto">
-                              <span class="text-[8px] font-black uppercase tracking-wider text-slate-400 px-1.5 py-0.5 block">ពាក្យកែតម្រូវ និងនិយមន័យ (Suggestions & Meaning)</span>
-                              <ng-container *ngIf="activeSpellSuggestion()?.suggestions?.length; else noChoiceSuggestions">
-                                <div *ngFor="let sug of activeSpellSuggestion()?.suggestions"
-                                  (click)="applySpellSuggestion(activeSpellSuggestion()!.token, sug, question, ans)"
-                                  class="w-full text-left p-2 rounded-xl transition-all border border-slate-100 hover:border-emerald-300 hover:bg-emerald-50/60 group cursor-pointer">
-                                  <div class="flex items-center justify-between gap-1.5">
-                                    <div class="flex items-center gap-1.5">
-                                      <span class="text-sm font-extrabold text-slate-800 group-hover:text-emerald-700">{{ sug }}</span>
-                                      <a [href]="getKhmerDictUrl(sug)" target="khmerdict_window"
-                                         (click)="openKhmerDict(sug, $event)"
-                                         class="text-slate-400 hover:text-blue-600 hover:bg-blue-50 p-0.5 rounded text-[11px] transition"
-                                         title="មើលក្នុងវចនានុក្រម KhmerDict">
-                                        📖
-                                      </a>
-                                    </div>
-                                    <span class="text-[10px] text-emerald-700 bg-white group-hover:bg-emerald-600 group-hover:text-white font-bold px-2 py-0.5 rounded-md border border-emerald-200 transition shrink-0">
-                                      ជ្រើសរើស ✓
-                                    </span>
-                                  </div>
-                                  <p *ngIf="getWordDefinition(sug)" class="text-[11px] text-slate-600 font-normal leading-snug line-clamp-2 mt-1 select-text">
-                                    {{ getWordDefinition(sug) }}
-                                  </p>
-                                </div>
-                              </ng-container>
-                              <ng-template #noChoiceSuggestions>
-                                <div class="px-2 py-1 text-[11px] text-slate-400 italic">គ្មានពាក្យស្រដៀង</div>
-                              </ng-template>
-                            </div>
-
-                            <!-- Compact Footer Actions -->
-                            <div class="border-t border-slate-100 pt-1.5 mt-1 flex items-center gap-1.5">
-                              <button type="button"
-                                (click)="addWordToDictionary(activeSpellSuggestion()!.token)"
-                                class="flex-1 text-center px-2 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100 rounded-lg transition-colors flex items-center justify-center gap-1 cursor-pointer"
-                                title="បន្ថែមទៅវចនានុក្រម">
-                                <span>➕</span> វចនានុក្រម (Add)
-                              </button>
-                              <button type="button"
-                                (click)="ignoreSpellWord(activeSpellSuggestion()!.token)"
-                                class="px-2.5 py-1.5 text-xs font-bold text-slate-500 hover:bg-slate-100 rounded-lg transition-colors flex items-center justify-center gap-1 cursor-pointer"
-                                title="មិនអើពើ">
-                                <span>👁️</span> រំលង (Ignore)
-                              </button>
-                            </div>
-                          </div>
-
-                          <div *ngIf="savingInline()" class="flex items-center justify-end text-[10px] font-bold text-[#3db5e6]">
-                            <span>Saving...</span>
-                          </div>
-                        </div>
-                        
-                        <div *ngIf="ans.fraction > 0" class="text-[10px] text-emerald-600/80 font-bold mt-0.5">
-                          Correct option ({{ ans.fraction }}% weighting)
-                        </div>
-                        <div *ngIf="ans.fraction < 0" class="text-[10px] text-red-500/80 font-bold mt-0.5">
-                          Penalty option ({{ ans.fraction }}% weighting)
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Compact General Feedback Strip (when available) -->
-                <div *ngIf="question.general_feedback?.trim()"
-                     class="mt-3 p-3 bg-[#eef9fe] border-l-4 border-[#3db5e6] text-xs text-[#13284c]">
-                  <span class="text-[10px] font-black uppercase tracking-wider text-[#1c75a6] block mb-0.5">General Feedback</span>
-                  <div class="leading-relaxed" [innerHTML]="question.general_feedback"></div>
-                </div>
-              </div>
-
-            </div>
-
-          </div>
-
-          <!-- Bottom Card Footer (QA Review & Comments on Left, Submit & Actions on Right) -->
-          <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-4 border-t border-[#f2f2f2] mt-5">
-            <!-- Left: QA Review & Comments Buttons -->
-            <div class="flex items-center gap-2 flex-wrap">
-              <button type="button" (click)="openReviewDrawer(question, 'quality')"
-                      class="inline-flex items-center gap-1.5 h-9 px-3.5 bg-[#eef9fe] border border-[#b9e5fb] text-[#13284c] hover:bg-[#3db5e6] hover:text-white hover:border-[#3db5e6] transition-colors font-black text-xs uppercase tracking-wider cursor-pointer"
-                      title="Open Quality Gate, Rubric, Threaded Comments & Version Diff">
-                <span>🛡️ QA Review</span>
-              </button>
-
-              <button type="button" (click)="openComments(question)"
-                      class="inline-flex items-center gap-1.5 h-9 px-3.5 bg-white border border-[#cccccc] text-[#4d4d4d] hover:border-[#3db5e6] hover:text-[#13284c] transition-colors font-bold text-xs cursor-pointer">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-[#808080]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
-                </svg>
-                <span>Comments</span>
-                <span class="px-2 py-0.5 rounded-full bg-[#f2f2f2] text-[#13284c] text-[10px] font-black tabular-nums">{{ (question.metadata?.comments || []).length }}</span>
-              </button>
-            </div>
-
-            <div class="flex items-center gap-2 justify-end flex-nowrap">
-              <!-- If we are in Archive View, show RESTORE and PURGE actions -->
-              <ng-container *ngIf="currentView() === 'archive'; else activeActions">
-                <button (click)="restoreQuestion(question.id, question.name)"
-                        class="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-2xl bg-emerald-600 text-white font-black text-sm uppercase tracking-wider shadow-lg shadow-emerald-100 hover:bg-emerald-700 hover:-translate-y-0.5 transition-all">
-                  <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 1121.21 6.57" />
-                  </svg>
-                  Restore
-                </button>
-                <button (click)="purgeQuestion(question)"
-                        class="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-2xl bg-white border border-red-200 text-red-600 font-black text-sm uppercase tracking-wider hover:bg-red-50 hover:-translate-y-0.5 transition-all">
-                  <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                  </svg>
-                  Purge
-                </button>
-              </ng-container>
-
-              <!-- Normal Active Actions -->
-              <ng-template #activeActions>
-                <!-- PRIMARY CTA: SUBMIT TO ADMIN REVIEW (or Teacher Review for TAs) -->
-                <button *ngIf="canSubmitToReview(question)"
-                        type="button"
-                        (click)="updateQuestionStatus(question, getSubmitTargetStatus(question))"
-                        class="inline-flex items-center justify-center gap-1.5 h-9 px-4 bg-[#3db5e6] hover:bg-[#2696cc] text-white font-black text-xs uppercase tracking-wider transition-colors shadow-sm cursor-pointer">
-                  <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
-                  </svg>
-                  <span>{{ getSubmitButtonLabel(question) }}</span>
-                </button>
-
-                <!-- WITHDRAW (For author when question is locked in Admin Review or Teacher Review) -->
-                <button *ngIf="canWithdrawQuestion(question)"
-                        type="button"
-                        (click)="withdrawFromReview(question)"
-                        class="inline-flex items-center justify-center gap-1.5 h-9 px-4 bg-white border border-[#f98e2b] text-[#ba560f] font-black text-xs uppercase tracking-wider hover:bg-[#fff6ec] transition-colors cursor-pointer">
-                  <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-                  </svg>
-                  <span>Withdraw</span>
-                </button>
-
-                <!-- LOCKED INDICATOR (For Approved) -->
-                <span *ngIf="question.status === 'approved'" 
-                      class="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 text-[#808080] bg-[#f8fafb] border border-[#e6e6e6] cursor-not-allowed italic text-xs font-black uppercase tracking-wider">
-                  <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                  </svg>
-                  <span>Locked</span>
-                </span>
-
-                <!-- MERGED ACTIONS DROPDOWN (Edit / View, Duplicate, Delete) -->
-                <div class="relative question-action-menu">
-                  <button type="button"
-                          (click)="toggleQuestionActionMenu(question.id, $event)"
-                          [ngClass]="openActionMenuQuestionId() === question.id ? 'border-[#3db5e6] bg-[#eef9fe]' : 'border-[#cccccc] bg-white hover:border-[#3db5e6] hover:bg-[#f8fafb]'"
-                          class="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 border text-[#13284c] font-black text-xs uppercase tracking-wider transition-colors cursor-pointer">
-                    <span>Actions</span>
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 text-[#666666] transition-transform"
-                         [ngClass]="{ 'rotate-180': openActionMenuQuestionId() === question.id }"
-                         fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M19 9l-7 7-7-7" />
-                    </svg>
-                  </button>
-
-                  <!-- Dropdown Menu (Opens upward so it never clips under sticky pagination) -->
-                  <div *ngIf="openActionMenuQuestionId() === question.id"
-                       class="absolute right-0 bottom-full mb-1.5 w-44 bg-white border border-[#cccccc] shadow-xl z-40 py-1 animate-in fade-in duration-100">
-                    <!-- Edit / View -->
-                    <a [routerLink]="['/teacher/edit-question', question.id]"
-                       (click)="openActionMenuQuestionId.set(null)"
-                       class="w-full px-3.5 py-2 text-left text-xs font-bold text-[#13284c] hover:bg-[#eef9fe] hover:text-[#1c75a6] flex items-center gap-2.5 transition-colors">
-                      <svg *ngIf="canEditQuestion(question)" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-[#3db5e6] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                      </svg>
-                      <svg *ngIf="!canEditQuestion(question)" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-[#13284c] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                      </svg>
-                      <span>{{ canEditQuestion(question) ? 'Edit Question' : 'View Question' }}</span>
-                    </a>
-
-                    <!-- Duplicate -->
+                  <span *ngIf="canManageCategory(cat)" class="catd-row-actions">
                     <button type="button"
-                            (click)="openActionMenuQuestionId.set(null); duplicateQuestion(question)"
-                            class="w-full px-3.5 py-2 text-left text-xs font-bold text-[#13284c] hover:bg-[#eef9fe] hover:text-[#1c75a6] flex items-center gap-2.5 transition-colors cursor-pointer">
-                      <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-[#3db5e6] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2" />
-                      </svg>
-                      <span>Duplicate</span>
+                      [attr.aria-label]="'Change ' + formatCategoryName(cat.name)"
+                      (click)="openEditCategoryForm(cat)"
+                      class="catd-row-btn">
+                      Change
                     </button>
-
-                    <!-- Delete (Only for Draft / Rejected) -->
-                    <ng-container *ngIf="question.status === 'draft' || question.status === 'rejected'">
-                      <div class="my-1 border-t border-[#f2f2f2]"></div>
-                      <button type="button"
-                              (click)="openActionMenuQuestionId.set(null); deleteQuestion(question.id, question.name)"
-                              class="w-full px-3.5 py-2 text-left text-xs font-bold text-[#c22015] hover:bg-[#fff2f1] flex items-center gap-2.5 transition-colors cursor-pointer">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-[#ff4539] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                        </svg>
-                        <span>Delete</span>
-                      </button>
-                    </ng-container>
-                  </div>
-                </div>
-              </ng-template>
+                    <button type="button"
+                      [attr.aria-label]="'Delete ' + formatCategoryName(cat.name)"
+                      (click)="openDeleteCategoryView(cat)"
+                      class="catd-row-btn">
+                      Delete
+                    </button>
+                  </span>
+                </li>
+              </ul>
             </div>
-          </div>
 
-          <!-- Nested History (if expanded) -->
-          <div *ngIf="question.showHistory" class="bg-slate-50/50 rounded-3xl p-5 border-l-4 border-blue-400 mt-4 animate-in slide-in-from-top-2 duration-300">
-            <div class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-3">Previous Versions</div>
-            <div class="space-y-2">
-              <div *ngFor="let h of question.history" class="flex items-center gap-10 py-2 border-b border-slate-100 last:border-0">
-                <span class="text-xs font-bold text-slate-600 w-8">v{{ h.version }}</span>
-                <span class="text-[10px] px-2.5 py-0.5 rounded border font-bold"
-                  [ngClass]="{
-                    'bg-green-50 text-green-700 border-green-200': h.status === 'approved',
-                    'bg-yellow-50 text-yellow-700 border-yellow-200': h.status === 'pending_review',
-                    'bg-slate-50 text-slate-500 border-slate-200': h.status === 'draft'
-                  }">
-                  {{ h.status === 'approved' ? 'Ready' : h.status.split('_')[0] }}
-                </span>
-                <span class="text-xs text-slate-400">{{ h.created_at | date:'medium' }}</span>
-                <a [routerLink]="['/teacher/edit-question', h.id]" class="text-[11px] font-bold text-blue-600 hover:underline ml-auto">Restore/View</a>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Empty State -->
-        <div *ngIf="filteredQuestions().length === 0 && !loading()" class="bg-white rounded-3xl p-20 text-center border border-slate-100 shadow-sm animate-in fade-in duration-300">
-          <div class="flex flex-col items-center">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-14 w-14 text-slate-200 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-            </svg>
-            <h3 class="text-lg font-bold text-slate-800">No questions found</h3>
-            <p class="text-slate-400 font-medium text-sm mt-1">Try adjusting your filters or create a new question.</p>
-            <div class="flex items-center gap-3 mt-4">
-              <button *ngIf="hasActiveFilters()" (click)="clearFilters()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition">
-                Clear Filters
+            <div class="catd-footer">
+              <p class="catd-footer-text">
+                {{ roleScopedFlatCategories().length }}
+                {{ roleScopedFlatCategories().length === 1 ? 'category' : 'categories' }}
+              </p>
+              <button type="button" (click)="closeCategoryManager()" class="rr-btn-outline">
+                Done
               </button>
-              <a routerLink="/teacher/new-question" class="text-blue-600 font-bold hover:underline" *ngIf="currentView() === 'my'">Create your first question</a>
             </div>
-          </div>
+          </ng-container>
+
+          <!-- VIEW 2: ADD / CHANGE CATEGORY FORM -->
+          <ng-container *ngIf="catDlgView() === 'form'">
+            <div class="catd-body catd-body--form">
+              <div>
+                <label class="catd-label">
+                  Name
+                  <input type="text"
+                    class="catd-input catd-input--lg"
+                    lang="km"
+                    placeholder="Example: Digital Governance"
+                    [ngModel]="catDlgName()"
+                    (ngModelChange)="catDlgName.set($event)"
+                    (keyup.enter)="saveCategoryDialogForm()" />
+                </label>
+
+                <div *ngIf="catDlgHasDuplicateName()" role="alert" class="catd-dup-alert">
+                  <b class="msd-fix-badge">Fix</b>
+                  <span>This name is already used in the same place. Use another name.</span>
+                </div>
+              </div>
+
+              <label *ngIf="catDlgCanMove()" class="catd-label">
+                Put it inside
+                <select class="catd-select"
+                  [ngModel]="catDlgParentId()"
+                  (ngModelChange)="catDlgParentId.set($event)">
+                  <option value="">Nothing. It is a main category</option>
+                  <option *ngFor="let m of catDlgTopLevelOptions()" [value]="m.id">
+                    {{ formatCategoryName(m.name) }}
+                  </option>
+                </select>
+              </label>
+
+              <fieldset *ngIf="canSetGlobalCategory()" class="catd-radio-group">
+                <legend class="catd-radio-legend">Who can use it?</legend>
+                <label class="catd-radio-option">
+                  <input type="radio"
+                    name="catd_who"
+                    [checked]="!catDlgIsGlobal()"
+                    (change)="catDlgIsGlobal.set(false)" />
+                  <span>
+                    <b>Only me</b><br />
+                    Other teachers do not see it.
+                  </span>
+                </label>
+                <label class="catd-radio-option">
+                  <input type="radio"
+                    name="catd_who"
+                    [checked]="catDlgIsGlobal()"
+                    (change)="catDlgIsGlobal.set(true)" />
+                  <span>
+                    <b>All teachers</b><br />
+                    Every teacher can see it and put questions in it.
+                  </span>
+                </label>
+              </fieldset>
+
+              <label class="catd-label">
+                Description, if you want
+                <textarea rows="2"
+                  class="catd-textarea"
+                  lang="km"
+                  [ngModel]="catDlgDesc()"
+                  (ngModelChange)="catDlgDesc.set($event)"></textarea>
+              </label>
+            </div>
+
+            <div class="catd-footer">
+              <p role="status" class="catd-footer-text">{{ catDlgFormHelp() }}</p>
+              <button type="button"
+                (click)="catDlgView.set('list')"
+                [disabled]="catDlgBusy()"
+                class="rr-btn-outline">
+                Cancel
+              </button>
+              <button type="button"
+                (click)="saveCategoryDialogForm()"
+                [disabled]="!catDlgCanSave()"
+                class="msd-btn-main"
+                [class.is-ready]="catDlgCanSave()">
+                {{ catDlgBusy() ? 'Saving...' : (catDlgEditId() ? 'Save' : 'Add category') }}
+              </button>
+            </div>
+          </ng-container>
+
+          <!-- VIEW 3: DELETE CATEGORY -->
+          <ng-container *ngIf="catDlgView() === 'del'">
+            <div class="catd-body catd-body--form">
+              <p style="margin: 0; font-size: 18px; line-height: 1.4">{{ catDlgDeleteText() }}</p>
+
+              <label *ngIf="catDlgDeletingChildCount() === 0 && catDlgDeletingQuestionCount() > 0" class="catd-label">
+                Move the questions to
+                <select class="catd-select"
+                  [ngModel]="catDlgDeleteTargetId()"
+                  (ngModelChange)="catDlgDeleteTargetId.set($event)">
+                  <option value="">Choose a category</option>
+                  <option *ngFor="let p of catDlgMoveDestinations()" [value]="p.id">
+                    {{ p.label }}
+                  </option>
+                </select>
+              </label>
+            </div>
+
+            <div class="catd-footer">
+              <p role="status" class="catd-footer-text">{{ catDlgDeleteHelp() }}</p>
+              <button type="button"
+                (click)="catDlgView.set('list')"
+                [disabled]="catDlgBusy()"
+                class="rr-btn-outline">
+                Cancel
+              </button>
+              <button *ngIf="catDlgDeletingChildCount() === 0"
+                type="button"
+                (click)="confirmDeleteCategoryDialog()"
+                [disabled]="!catDlgCanConfirmDelete()"
+                class="msd-btn-main"
+                [class.is-ready]="catDlgCanConfirmDelete()">
+                {{ catDlgBusy() ? 'Deleting...' : (catDlgDeletingQuestionCount() > 0 ? 'Move and delete' : 'Delete') }}
+              </button>
+            </div>
+          </ng-container>
         </div>
       </div>
-
-      <!-- Sticky Bottom Question Pagination Bar (Flush at viewport bottom for maximum question space) -->
-      <div class="sticky bottom-0 z-30 pb-0 pt-2"
-           *ngIf="!loading() && filteredQuestions().length > 0">
-        <app-question-pagination
-          [sticky]="true"
-          [totalItems]="filteredQuestions().length"
-          [currentPage]="safeCurrentPage()"
-          [pageSize]="pageSize()"
-          [pageSizeOptions]="itemsPerPageOptions"
-          (pageChange)="onPageChange($event, true)"
-          (pageSizeChange)="onPageSizeChange($event)">
-        </app-question-pagination>
-      </div>
-    </div>
-  </div>
-
 <!-- Slide-over Comments Modal -->
 <p-drawer [visible]="showComments()" (visibleChange)="showComments.set($event)" position="right" [showCloseIcon]="false" styleClass="w-full md:w-[28rem]">
   <ng-template pTemplate="header">

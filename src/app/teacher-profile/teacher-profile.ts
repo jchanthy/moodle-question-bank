@@ -1,15 +1,12 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule, Router } from '@angular/router';
 import { SupabaseService } from '../services/supabase.service';
+import { NotificationService } from '../services/notification.service';
 import { ButtonModule } from 'primeng/button';
-import { InputTextModule } from 'primeng/inputtext';
-import { TextareaModule } from 'primeng/textarea';
 import { ToastModule } from 'primeng/toast';
 import { MessageService } from 'primeng/api';
-import { ToggleSwitchModule } from 'primeng/toggleswitch';
-import { MultiSelectModule } from 'primeng/multiselect';
 import { DialogModule } from 'primeng/dialog';
 import { SliderModule } from 'primeng/slider';
 
@@ -17,15 +14,11 @@ import { SliderModule } from 'primeng/slider';
   selector: 'app-teacher-profile',
   standalone: true,
   imports: [
-    CommonModule, 
-    FormsModule, 
-    RouterModule, 
-    ButtonModule, 
-    InputTextModule, 
-    TextareaModule, 
+    CommonModule,
+    FormsModule,
+    RouterModule,
+    ButtonModule,
     ToastModule,
-    ToggleSwitchModule,
-    MultiSelectModule,
     DialogModule,
     SliderModule
   ],
@@ -34,8 +27,11 @@ import { SliderModule } from 'primeng/slider';
   styleUrl: './teacher-profile.css'
 })
 export class TeacherProfileComponent implements OnInit {
+  notificationService = inject(NotificationService);
   loading = signal(true);
   saving = signal(false);
+  showHeaderMenu = signal(false);
+  private savedSnapshot = '';
 
   // Profile Data
   profile = {
@@ -60,6 +56,47 @@ export class TeacherProfileComponent implements OnInit {
     private messageService: MessageService,
     private router: Router
   ) {}
+
+  private takeSnapshot(): string {
+    return JSON.stringify({
+      full_name: (this.profile.full_name || '').trim(),
+      bio: (this.profile.bio || '').trim(),
+      department: (this.profile.department || '').trim(),
+      specialization: [...(this.profile.specialization || [])].sort(),
+      phone: (this.profile.phone || '').trim(),
+      is_public: !!this.profile.is_public,
+      avatar_url: this.profile.avatar_url || '',
+      avatar_scale: Number(this.profile.avatar_scale) || 1,
+      avatar_pos_x: Number(this.profile.avatar_pos_x ?? 50),
+      avatar_pos_y: Number(this.profile.avatar_pos_y ?? 50),
+    });
+  }
+
+  hasUnsavedChanges(): boolean {
+    return this.savedSnapshot !== '' && this.takeSnapshot() !== this.savedSnapshot;
+  }
+
+  isSubjectSelected(id: string): boolean {
+    return (this.profile.specialization || []).includes(id);
+  }
+
+  toggleSubject(id: string) {
+    const cur = [...(this.profile.specialization || [])];
+    const idx = cur.indexOf(id);
+    if (idx >= 0) cur.splice(idx, 1);
+    else cur.push(id);
+    this.profile.specialization = cur;
+  }
+
+  get profileInitial(): string {
+    const n = (this.profile.full_name || this.supabase.currentUserName || '?').trim();
+    return n ? n.substring(0, 1).toUpperCase() : '?';
+  }
+
+  get isAdminUser(): boolean {
+    const r = this.supabase.currentUserRole();
+    return r === 'admin' || r === 'super_admin';
+  }
 
   async ngOnInit() {
     this.loading.set(true);
@@ -128,6 +165,7 @@ export class TeacherProfileComponent implements OnInit {
           avatar_pos_y: Number(data.avatar_pos_y ?? 50)
         };
       }
+      this.savedSnapshot = this.takeSnapshot();
     } catch (error: any) {
       this.showToast('Error loading profile', error.message, 'error');
     }
@@ -168,6 +206,7 @@ export class TeacherProfileComponent implements OnInit {
 
       if (authError) throw authError;
 
+      this.savedSnapshot = this.takeSnapshot();
       this.showToast('Success', 'Profile updated successfully!', 'success');
     } catch (error: any) {
       this.showToast('Save failed', error.message, 'error');

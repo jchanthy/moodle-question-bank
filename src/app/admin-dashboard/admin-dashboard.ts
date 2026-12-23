@@ -24,7 +24,6 @@ import { KhmerSpellCheckService, SpellCheckToken, SpellCheckReport, SophatTerm }
 import { QuestionQualityService } from '../services/question-quality.service';
 import { QuestionCollaborationService } from '../services/question-collaboration.service';
 import { QuestionReviewDrawerComponent, ReviewDrawerTab } from '../components/question-review-drawer/question-review-drawer';
-import { QuestionPaginationComponent } from '../components/question-pagination/question-pagination';
 import { MoodleSyncDialogComponent } from '../components/moodle-sync-dialog/moodle-sync-dialog';
 import { MoodleSyncService } from '../services/moodle-sync.service';
 
@@ -100,7 +99,7 @@ interface Category {
   imports: [
     CommonModule, RouterModule, FormsModule,
     AutoCompleteModule, ToastModule, PaginatorModule, ButtonModule,
-    DialogModule, SelectModule, MatIcon, QuestionReviewDrawerComponent, QuestionPaginationComponent, MoodleSyncDialogComponent
+    DialogModule, SelectModule, MatIcon, QuestionReviewDrawerComponent, MoodleSyncDialogComponent
   ],
   providers: [MessageService],
   templateUrl: './admin-dashboard.html',
@@ -211,9 +210,11 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   
   @ViewChild('notificationContainer') notificationContainer?: ElementRef;
   @ViewChild('qaToolsContainer') qaToolsContainer?: ElementRef;
+  @ViewChild('headerMenuContainer') headerMenuContainer?: ElementRef;
   
   showNotifications = signal(false);
   showQaToolsMenu = signal(false);
+  showHeaderMenu = signal(false);
   showAllNotifications = signal(false);
   allNotificationsFilter = signal<'all' | 'unread'>('all');
   dropdownFilter = signal<'all' | 'unread'>('unread');
@@ -250,6 +251,12 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
       const clickedInsideQa = this.qaToolsContainer.nativeElement.contains(event.target);
       if (!clickedInsideQa) {
         this.showQaToolsMenu.set(false);
+      }
+    }
+    if (this.headerMenuContainer) {
+      const clickedInsideMenu = this.headerMenuContainer.nativeElement.contains(event.target);
+      if (!clickedInsideMenu) {
+        this.showHeaderMenu.set(false);
       }
     }
     if (this.activeSpellSuggestion()) {
@@ -374,9 +381,6 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
         this.lastTextareaCaretPos = el.selectionStart ?? null;
       }
     }
-    setTimeout(() => {
-      this.handleTextSelection(event, false);
-    }, 30);
   }
 
   @HostListener('document:dblclick', ['$event'])
@@ -385,13 +389,6 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
       clearTimeout(this.clickEditTimer);
       this.clickEditTimer = null;
     }
-    const target = event.target as HTMLElement;
-    if (target?.closest('.dict-lookup-popup') || target?.closest('.spell-suggestion-popup')) {
-      return;
-    }
-    setTimeout(() => {
-      this.handleTextSelection(event, true);
-    }, 20);
   }
 
   onQuestionTextClick(q: Question, event: MouseEvent) {
@@ -952,10 +949,688 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     const t = this.filterQtype();
     return t ? this.questionTypeCounts().find(tc => tc.type === t) || null : null;
   });
-  // Tabs
-  activeTab = signal<'pending' | 'approved' | 'rejected' | 'draft' | 'testing'>(
+  // Tabs (extended with 'moodle' for Step 3: In Moodle)
+  activeTab = signal<'pending' | 'approved' | 'moodle' | 'rejected' | 'draft' | 'testing'>(
     (sessionStorage.getItem('admin_active_tab') as any) || 'pending'
   );
+
+  // --- REDESIGNED REVIEW & RELEASE WORKFLOW STATE ---
+  reviewStudentView = signal(false);
+  adminStudentPicked = signal<Set<number>>(new Set());
+  adminStudentChecked = signal(false);
+
+  resetAdminStudentTry() {
+    this.adminStudentPicked.set(new Set());
+    this.adminStudentChecked.set(false);
+  }
+
+  isAdminMultiAnswer(q: Question): boolean {
+    return (q.answers || []).filter((a: any) => Number(a?.fraction || 0) > 0).length > 1;
+  }
+
+  toggleAdminStudentChoice(q: Question, idx: number) {
+    if (!this.reviewStudentView()) return;
+    this.adminStudentChecked.set(false);
+    const next = new Set(this.adminStudentPicked());
+    if (this.isAdminMultiAnswer(q)) {
+      if (next.has(idx)) next.delete(idx);
+      else next.add(idx);
+    } else {
+      next.clear();
+      next.add(idx);
+    }
+    this.adminStudentPicked.set(next);
+  }
+
+  getAdminStudentScore(q: Question): number {
+    const answers = q.answers || [];
+    let total = 0;
+    for (const idx of this.adminStudentPicked()) {
+      total += this.normalizeFractionPercent(answers[idx]?.fraction, answers);
+    }
+    return Math.max(0, Math.min(100, Math.round(total * 100) / 100));
+  }
+  reviewProblemsOnly = signal(false);
+  reviewCurrentId = signal<string | null>(null);
+  reviewSendingBack = signal(false);
+  reviewBackReasons = signal<Record<string, boolean>>({});
+  readonly reviewBackReasonNames = ['Unclear wording', 'Wrong answer key', 'Spelling', 'Scores', 'Other'];
+  reviewBackNote = signal('');
+  reviewActionBusy = signal(false);
+  reviewActionBanner = signal<{
+    message: string;
+    undoQuestionId: string | null;
+    previousStatus: Question['status'] | null;
+    previousMetadata?: any;
+  } | null>(null);
+
+  releaseSkippedIds = signal<Set<string>>(new Set());
+  releaseSelectedExam = signal<string>('');
+  releaseExamOptions = signal<{ value: string; label: string; courseId?: number }[]>([]);
+  releaseLoadingExams = signal(false);
+  releaseBusy = signal(false);
+  showPretestRoomsPanel = signal(false);
+
+  /** Latest version per question family (unfiltered by status) */
+  latestQuestions = computed(() => {
+    const familyMap = new Map<string, Question>();
+    for (const q of this.allQuestions()) {
+      const familyId = q.parent_id || q.id;
+      const existing = familyMap.get(familyId);
+      if (!existing || q.version > existing.version) {
+        familyMap.set(familyId, q);
+      }
+    }
+    return Array.from(familyMap.values());
+  });
+
+  isReleasedToMoodle(q: Question): boolean {
+    return q.status === 'approved' && !!(q.metadata?.['moodle_released_exam'] || q.metadata?.['moodle_synced_at']);
+  }
+
+  /** Step 1: Pending review queue with teacher, category, and "only with problems" filters */
+  reviewQueue = computed(() => {
+    let list = this.latestQuestions().filter(q => q.status === 'pending_review');
+    if (this.filterTeacher()) {
+      const teacher = this.filterTeacher();
+      list = list.filter(q => this.matchesTeacherFilter(q, teacher));
+    }
+    if (this.filterCategory()) {
+      const branchIds = this.getCategoryBranchIds(this.filterCategory());
+      list = list.filter(q => !!q.category_id && branchIds.has(q.category_id));
+    }
+    if (this.reviewProblemsOnly()) {
+      list = list.filter(q => this.getReviewChecks(q).some(c => !c.good));
+    }
+    return list;
+  });
+
+  /** Active question in Step 1 */
+  currentReviewQuestion = computed<Question | null>(() => {
+    const list = this.reviewQueue();
+    if (list.length === 0) return null;
+    const curId = this.reviewCurrentId();
+    if (curId) {
+      const found = list.find(q => q.id === curId);
+      if (found) return found;
+    }
+    return list[0];
+  });
+
+  currentReviewIndex = computed(() => {
+    const list = this.reviewQueue();
+    const cur = this.currentReviewQuestion();
+    if (!cur) return 0;
+    const idx = list.findIndex(q => q.id === cur.id);
+    return idx >= 0 ? idx : 0;
+  });
+
+  currentReviewChecks = computed(() => {
+    const q = this.currentReviewQuestion();
+    return q ? this.getReviewChecks(q) : [];
+  });
+
+  currentReviewProblemCount = computed(() =>
+    this.currentReviewChecks().filter(c => !c.good).length
+  );
+
+  /** Step 2: Approved questions ready to release to Moodle */
+  readyToReleaseQuestions = computed(() =>
+    this.latestQuestions().filter(q => q.status === 'approved' && !this.isReleasedToMoodle(q))
+  );
+
+  chosenReleaseQuestions = computed(() => {
+    const skipped = this.releaseSkippedIds();
+    return this.readyToReleaseQuestions().filter(q => !skipped.has(q.id));
+  });
+
+  canReleaseToMoodle = computed(() =>
+    this.chosenReleaseQuestions().length > 0 && !!this.releaseSelectedExam() && !this.releaseBusy()
+  );
+
+  /** Step 3: Released to Moodle */
+  inMoodleQuestions = computed(() =>
+    this.latestQuestions().filter(q => this.isReleasedToMoodle(q))
+  );
+
+  /** Side list views */
+  sentBackQuestions = computed(() =>
+    this.latestQuestions().filter(q => q.status === 'rejected')
+  );
+
+  testPoolQuestions = computed(() =>
+    this.latestQuestions().filter(q => q.status === 'testing')
+  );
+
+  teacherDraftQuestions = computed(() =>
+    this.latestQuestions().filter(q => q.status === 'draft')
+  );
+
+  /** Normalize answer fraction to percentage (handles both 0..1 and 0..100 scales) */
+  normalizeFractionPercent(raw: any, allAnswers?: any[]): number {
+    const n = Number(raw || 0);
+    if (!Number.isFinite(n) || n === 0) return 0;
+    const maxAbs = Math.max(
+      Math.abs(n),
+      ...(allAnswers || []).map(a => Math.abs(Number(a?.fraction || 0)))
+    );
+    return maxAbs <= 1.001 ? n * 100 : n;
+  }
+
+  formatChoiceStatus(ans: any, allAnswers?: any[]): string {
+    const pct = this.normalizeFractionPercent(ans?.fraction, allAnswers);
+    if (pct > 0) {
+      const formatted = Number.isInteger(pct) ? String(pct) : String(Number(pct.toFixed(5)));
+      return `Correct, ${formatted}%`;
+    }
+    if (pct < 0) {
+      const abs = Math.abs(pct);
+      const formatted = Number.isInteger(abs) ? String(abs) : String(Number(abs.toFixed(2)));
+      return `Wrong, \u2212${formatted}%`;
+    }
+    return 'Wrong';
+  }
+
+  getReviewChecks(q: Question): { good: boolean; tag: string; text: string; reason: string }[] {
+    const spellErrors = this.getQuestionSpellErrors(q);
+    const answers = q.answers || [];
+    const positiveAnswers = answers.filter(a => Number(a?.fraction || 0) > 0);
+    const sumPct = positiveAnswers.reduce(
+      (acc, a) => acc + this.normalizeFractionPercent(a?.fraction, answers),
+      0
+    );
+    const needsScoreCheck = q.qtype === 'multichoice' || q.qtype === 'truefalse';
+    const scoreFull = !needsScoreCheck || answers.length === 0 || sumPct >= 99.5;
+
+    const manyCorrect = positiveAnswers.length > 1;
+    const plainTitle = this.stripHtmlTags(q.question_text || q.name || '').toLowerCase();
+    const mentionsMultiple =
+      !manyCorrect ||
+      plainTitle.includes('ចម្លើយលើសពីមួយ') ||
+      plainTitle.includes('លើសពីមួយ') ||
+      plainTitle.includes('ច្រើនជាងមួយ') ||
+      plainTitle.includes('ចម្លើយទាំងឡាយ') ||
+      plainTitle.includes('ចម្លើយទាំងអស់') ||
+      plainTitle.includes('ទាំងអស់ដែលត្រឹមត្រូវ') ||
+      plainTitle.includes('more than one') ||
+      plainTitle.includes('multiple') ||
+      plainTitle.includes('select all') ||
+      plainTitle.includes('choose all');
+
+    const hasCat = !!q.category_id;
+    const hasTags = (q.metadata?.tags?.length || 0) > 0;
+    const catAndTagsOk = hasCat && hasTags;
+
+    const raw = [
+      {
+        good: spellErrors === 0,
+        text: spellErrors === 0
+          ? 'No spelling errors found'
+          : `${spellErrors} spelling ${spellErrors === 1 ? 'error' : 'errors'}, marked in the question`,
+        reason: 'Spelling'
+      },
+      {
+        good: scoreFull,
+        text: scoreFull
+          ? 'Correct answers add up to 100%'
+          : `Correct answers add up to ${Math.round(sumPct)}%. Moodle needs at least 100%`,
+        reason: 'Scores'
+      },
+      {
+        good: mentionsMultiple,
+        text: manyCorrect
+          ? (mentionsMultiple
+              ? 'Tells students to choose more than one answer'
+              : `Has ${positiveAnswers.length} correct answers, but does not tell students`)
+          : 'Has one correct answer',
+        reason: 'Unclear wording'
+      },
+      {
+        good: catAndTagsOk,
+        text: catAndTagsOk
+          ? 'Has a category and tags'
+          : (!hasCat && !hasTags ? 'Missing category and tags' : !hasCat ? 'Missing a category' : 'Missing tags'),
+        reason: 'Other'
+      }
+    ];
+
+    return raw.map(item => ({
+      ...item,
+      tag: item.good ? 'OK' : 'Fix'
+    }));
+  }
+
+  stripHtmlTags(html: string | undefined | null): string {
+    return (html || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+
+  getRedesignSpellHtml(html: string | undefined): string {
+    this.spellCheckVersion();
+    if (!html) return '';
+    if (!this.spellCheckActive() || !this.spellCheckService.isLoaded()) {
+      return html;
+    }
+    const parts = html.split(/(<[^>]*>)/g);
+    return parts.map(part => {
+      if (part.startsWith('<') && part.endsWith('>')) return part;
+      if (!part.trim()) return part;
+      const report = this.spellCheckService.checkText(part);
+      if (report.errorCount === 0) return part;
+      return report.tokens.map(token => {
+        if (!token.isValid && token.isKhmer && token.text.trim().length > 0) {
+          return `<span class="rr-spell-bad" title="Possible spelling error">${token.text}</span>`;
+        }
+        return token.text;
+      }).join('');
+    }).join('');
+  }
+
+  getQuestionTypeDisplay(qtype: string): string {
+    const map: Record<string, string> = {
+      multichoice: 'Multiple choice',
+      truefalse: 'True/False',
+      shortanswer: 'Short answer',
+      essay: 'Essay',
+      matching: 'Matching',
+      numerical: 'Numerical',
+      cloze: 'Cloze',
+      ddwtos: 'Drag and drop',
+      gapselect: 'Select missing words'
+    };
+    return map[qtype] || this.typeLabels[qtype]?.label || qtype;
+  }
+
+  getQuestionAuthorDisplay(q: Question): string {
+    const name = q.metadata?.author_name || 'Teacher';
+    const email = q.metadata?.author_email;
+    return email ? `${name} (${email})` : name;
+  }
+
+  getQuestionReviewerSummary(q: Question): string {
+    const teachers = this.getAssignedTeachers(q.id);
+    if (!teachers.length) return 'No reviewer assigned.';
+    return `Reviewer: ${teachers.map(t => t.name).join(', ')}.`;
+  }
+
+  getQuestionRejectionInfo(q: Question): string {
+    if (q.metadata?.['rejection_reason']) return String(q.metadata['rejection_reason']);
+    const comments = q.metadata?.comments || [];
+    if (comments.length > 0) return comments[comments.length - 1].text;
+    return 'Revision requested';
+  }
+
+  // Table Pagination State (shared across Release, In Moodle, Sent back, Test pool, Teacher drafts)
+  readonly listPageSizeOptions = [5, 10, 20, 50, 100];
+  listPage = signal<number>(1);
+  listPageSize = signal<number>(
+    (() => {
+      try {
+        const saved = typeof localStorage !== 'undefined' ? Number(localStorage.getItem('admin_list_page_size')) : NaN;
+        return [5, 10, 20, 50, 100].includes(saved) ? saved : 10;
+      } catch {
+        return 10;
+      }
+    })()
+  );
+
+  activeTableQuestions = computed<Question[]>(() => {
+    switch (this.activeTab()) {
+      case 'approved':
+        return this.readyToReleaseQuestions();
+      case 'moodle':
+        return this.inMoodleQuestions();
+      case 'rejected':
+        return this.sentBackQuestions();
+      case 'testing':
+        return this.testPoolQuestions();
+      case 'draft':
+        return this.teacherDraftQuestions();
+      default:
+        return [];
+    }
+  });
+
+  listTotalPages = computed(() =>
+    Math.max(1, Math.ceil(this.activeTableQuestions().length / this.listPageSize()))
+  );
+
+  safeListPage = computed(() =>
+    Math.min(Math.max(1, this.listPage()), this.listTotalPages())
+  );
+
+  listStartIndex = computed(() =>
+    (this.safeListPage() - 1) * this.listPageSize()
+  );
+
+  listEndIndex = computed(() =>
+    Math.min(this.listStartIndex() + this.listPageSize(), this.activeTableQuestions().length)
+  );
+
+  paginatedTableQuestions = computed<Question[]>(() => {
+    const start = this.listStartIndex();
+    return this.activeTableQuestions().slice(start, start + this.listPageSize());
+  });
+
+  listPageNumbers = computed<(number | '...')[]>(() => {
+    const total = this.listTotalPages();
+    const cur = this.safeListPage();
+    if (total <= 7) {
+      return Array.from({ length: total }, (_, i) => i + 1);
+    }
+    const pages: (number | '...')[] = [1];
+    if (cur > 3) pages.push('...');
+    const start = Math.max(2, cur - 1);
+    const end = Math.min(total - 1, cur + 1);
+    for (let p = start; p <= end; p++) pages.push(p);
+    if (cur < total - 2) pages.push('...');
+    pages.push(total);
+    return pages;
+  });
+
+  onListPageSizeChange(rawSize: number | string) {
+    const size = Number(rawSize);
+    if (!this.listPageSizeOptions.includes(size)) return;
+    this.listPageSize.set(size);
+    this.listPage.set(1);
+    try {
+      localStorage.setItem('admin_list_page_size', String(size));
+    } catch {}
+  }
+
+  goToListPage(page: number | '...') {
+    if (typeof page !== 'number') return;
+    const clamped = Math.min(Math.max(1, page), this.listTotalPages());
+    this.listPage.set(clamped);
+    const el = document.getElementById('rr-table-top');
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  switchReviewStep(tab: 'pending' | 'approved' | 'moodle' | 'rejected' | 'draft' | 'testing') {
+    this.activeTab.set(tab);
+    this.listPage.set(1);
+    this.reviewSendingBack.set(false);
+    this.reviewActionBanner.set(null);
+    if (tab === 'approved') {
+      this.loadReleaseExamsIfNeeded();
+    }
+  }
+
+  stepReviewQuestion(delta: number) {
+    const list = this.reviewQueue();
+    if (list.length === 0) return;
+    const idx = this.currentReviewIndex();
+    const nextIdx = (idx + delta + list.length) % list.length;
+    this.reviewCurrentId.set(list[nextIdx].id);
+    this.reviewSendingBack.set(false);
+    this.resetAdminStudentTry();
+  }
+
+  startReviewSendBack() {
+    const checks = this.currentReviewChecks();
+    const prechecked: Record<string, boolean> = {};
+    for (const c of checks) {
+      if (!c.good) prechecked[c.reason] = true;
+    }
+    this.reviewBackReasons.set(prechecked);
+    this.reviewBackNote.set('');
+    this.reviewSendingBack.set(true);
+  }
+
+  toggleReviewBackReason(reason: string) {
+    const next = { ...this.reviewBackReasons() };
+    next[reason] = !next[reason];
+    this.reviewBackReasons.set(next);
+  }
+
+  async performReviewDecision(targetStatus: 'approved' | 'rejected' | 'testing') {
+    const q = this.currentReviewQuestion();
+    if (!q || this.reviewActionBusy()) return;
+
+    this.reviewActionBusy.set(true);
+    const prevStatus = q.status;
+    const prevMetadata = q.metadata ? { ...q.metadata } : {};
+    const displayNum = this.currentReviewIndex() + 1;
+    const list = this.reviewQueue();
+    const nextCandidate = list[displayNum] || list[displayNum - 2] || null;
+
+    try {
+      const nowIso = new Date().toISOString();
+      const updatedMetadata: any = { ...prevMetadata };
+      let bannerText = '';
+
+      if (targetStatus === 'approved') {
+        updatedMetadata.approved_at = nowIso;
+        bannerText = `Question ${displayNum} approved. It is ready to release.`;
+      } else if (targetStatus === 'testing') {
+        updatedMetadata.pretest_origin = 'review';
+        updatedMetadata.moved_to_testing_at = nowIso;
+        bannerText = `Question ${displayNum} moved to the test pool.`;
+      } else if (targetStatus === 'rejected') {
+        const picked = this.reviewBackReasonNames.filter(r => this.reviewBackReasons()[r]);
+        const note = this.reviewBackNote().trim();
+        const reasonSummary = [picked.join(', '), note].filter(Boolean).join('. ') || 'Revision requested';
+        updatedMetadata.rejection_reason = reasonSummary;
+        updatedMetadata.rejected_at = nowIso;
+        updatedMetadata.comments = [
+          ...(prevMetadata.comments || []),
+          {
+            user: this.supabaseService.currentUserName || 'Admin',
+            text: reasonSummary,
+            date: nowIso
+          }
+        ];
+        bannerText = `Question ${displayNum} sent back to the teacher.`;
+      }
+
+      const { error } = await this.supabaseService.db
+        .from('questions')
+        .update({ status: targetStatus, metadata: updatedMetadata })
+        .eq('id', q.id);
+
+      if (error) throw error;
+
+      await this.collabService.logAuditEvent({
+        familyId: q.parent_id || q.id,
+        questionId: q.id,
+        action: `status_${targetStatus}`,
+        fromStatus: prevStatus,
+        toStatus: targetStatus
+      });
+
+      this.notificationService.markReviewNotificationsAsRead(q.id);
+
+      const authorId = q.metadata?.author_id || q.created_by;
+      const adminName = this.supabaseService.currentUserName || 'Admin';
+      if (authorId) {
+        if (targetStatus === 'testing') {
+          this.notificationService.createNotification(
+            authorId,
+            'question_testing',
+            'Question in Test Pool',
+            `${adminName} moved your question "${q.name}" to the test pool.`,
+            { question_id: q.id, status: targetStatus, reviewed_by: adminName }
+          );
+        } else {
+          this.notificationService.createNotification(
+            authorId,
+            targetStatus === 'approved' ? 'question_approved' : 'question_rejected',
+            targetStatus === 'approved' ? 'Question Approved' : 'Question Sent Back',
+            targetStatus === 'approved'
+              ? `${adminName} approved your question "${q.name}".`
+              : `${adminName} sent back "${q.name}": ${updatedMetadata.rejection_reason}`,
+            { question_id: q.id, status: targetStatus, reviewed_by: adminName }
+          );
+        }
+      }
+
+      // Update local state immediately for snappy UX
+      this.allQuestions.update(items =>
+        items.map(item =>
+          item.id === q.id ? { ...item, status: targetStatus, metadata: updatedMetadata } : item
+        )
+      );
+      this.reviewCurrentId.set(nextCandidate ? nextCandidate.id : null);
+      this.reviewSendingBack.set(false);
+      this.reviewActionBanner.set({
+        message: bannerText,
+        undoQuestionId: q.id,
+        previousStatus: prevStatus,
+        previousMetadata: prevMetadata
+      });
+    } catch (err: any) {
+      this.messageService.add({
+        severity: 'error',
+        summary: 'Action failed',
+        detail: err?.message || 'Could not update question status.'
+      });
+    } finally {
+      this.reviewActionBusy.set(false);
+    }
+  }
+
+  async undoLastReviewAction() {
+    const banner = this.reviewActionBanner();
+    if (!banner?.undoQuestionId || !banner.previousStatus || this.reviewActionBusy()) return;
+
+    this.reviewActionBusy.set(true);
+    try {
+      const { error } = await this.supabaseService.db
+        .from('questions')
+        .update({
+          status: banner.previousStatus,
+          metadata: banner.previousMetadata || {}
+        })
+        .eq('id', banner.undoQuestionId);
+
+      if (error) throw error;
+
+      this.allQuestions.update(items =>
+        items.map(item =>
+          item.id === banner.undoQuestionId
+            ? { ...item, status: banner.previousStatus!, metadata: banner.previousMetadata || {} }
+            : item
+        )
+      );
+      this.reviewCurrentId.set(banner.undoQuestionId);
+      this.reviewActionBanner.set(null);
+    } catch (err: any) {
+      this.messageService.add({
+        severity: 'error',
+        summary: 'Undo failed',
+        detail: err?.message || 'Could not undo last action.'
+      });
+    } finally {
+      this.reviewActionBusy.set(false);
+    }
+  }
+
+  isReadyQuestionTicked(id: string): boolean {
+    return !this.releaseSkippedIds().has(id);
+  }
+
+  toggleReadyQuestionTick(id: string) {
+    const next = new Set(this.releaseSkippedIds());
+    if (next.has(id)) {
+      next.delete(id);
+    } else {
+      next.add(id);
+    }
+    this.releaseSkippedIds.set(next);
+  }
+
+  async loadReleaseExamsIfNeeded() {
+    if (this.releaseExamOptions().length > 0 || this.releaseLoadingExams()) return;
+    this.releaseLoadingExams.set(true);
+    try {
+      const courses = await this.moodleSyncService.listCourses('');
+      if (courses && courses.length > 0) {
+        this.releaseExamOptions.set(
+          courses.map(c => ({
+            value: c.fullname || c.shortname,
+            label: c.fullname || c.shortname,
+            courseId: c.id
+          }))
+        );
+      } else {
+        this.releaseExamOptions.set([
+          { value: 'IDG Final Exam', label: 'IDG Final Exam' },
+          { value: 'IDG Midterm Exam', label: 'IDG Midterm Exam' }
+        ]);
+      }
+    } catch {
+      this.releaseExamOptions.set([
+        { value: 'IDG Final Exam', label: 'IDG Final Exam' },
+        { value: 'IDG Midterm Exam', label: 'IDG Midterm Exam' }
+      ]);
+    } finally {
+      this.releaseLoadingExams.set(false);
+    }
+  }
+
+  getReleaseHelpText(): string {
+    const ready = this.readyToReleaseQuestions();
+    const chosen = this.chosenReleaseQuestions();
+    const exam = this.releaseSelectedExam();
+    if (!ready.length) {
+      return 'Approve questions in step 1 first. They will wait here until you release them.';
+    }
+    if (!exam) {
+      return 'Choose the exam, then release the ticked questions.';
+    }
+    if (!chosen.length) {
+      return 'Tick at least one question.';
+    }
+    return `The ticked questions will be added to ${exam}.`;
+  }
+
+  async releaseChosenToMoodle() {
+    if (!this.canReleaseToMoodle()) return;
+    const chosen = this.chosenReleaseQuestions();
+    const exam = this.releaseSelectedExam();
+    this.releaseBusy.set(true);
+
+    try {
+      const nowIso = new Date().toISOString();
+      const updatedMap = new Map<string, any>();
+
+      for (const q of chosen) {
+        const nextMeta = {
+          ...(q.metadata || {}),
+          moodle_released_exam: exam,
+          moodle_released_at: nowIso
+        };
+        const { error } = await this.supabaseService.db
+          .from('questions')
+          .update({ metadata: nextMeta })
+          .eq('id', q.id);
+        if (error) throw error;
+        updatedMap.set(q.id, nextMeta);
+      }
+
+      this.allQuestions.update(items =>
+        items.map(item =>
+          updatedMap.has(item.id) ? { ...item, metadata: updatedMap.get(item.id) } : item
+        )
+      );
+
+      const count = chosen.length;
+      const word = `${count} ${count === 1 ? 'question' : 'questions'}`;
+      this.activeTab.set('moodle');
+      this.reviewActionBanner.set({
+        message: `${word} released to ${exam}.`,
+        undoQuestionId: null,
+        previousStatus: null
+      });
+    } catch (err: any) {
+      this.messageService.add({
+        severity: 'error',
+        summary: 'Release failed',
+        detail: err?.message || 'Could not release questions to Moodle.'
+      });
+    } finally {
+      this.releaseBusy.set(false);
+    }
+  }
   selectedQuestionIds = signal<Set<string>>(
     new Set<string>(JSON.parse(sessionStorage.getItem('admin_selected_question_ids') || '[]'))
   );

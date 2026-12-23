@@ -1,954 +1,944 @@
-import { Component, EventEmitter, Input, OnChanges, Output, inject, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  EventEmitter,
+  HostListener,
+  Input,
+  OnChanges,
+  Output,
+  SimpleChanges,
+  ViewChild,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { DialogModule } from 'primeng/dialog';
-import { SelectModule } from 'primeng/select';
 import {
   MoodleCategoryItem,
   MoodleCourseItem,
   MoodleQbankItem,
+  MoodleSyncError,
   MoodleSyncService,
 } from '../../services/moodle-sync.service';
-import { ImportExportService } from '../../services/import-export.service';
+import { ImportExportService, ParsedQuestion } from '../../services/import-export.service';
 import { SupabaseService } from '../../services/supabase.service';
+
+interface IncomingMoodleQuestion {
+  key: string;
+  moodleId: string;
+  title: string;
+  qtype: string;
+  alreadyHere: boolean;
+  parsed: ParsedQuestion;
+}
+
+interface SyncFinishSummary {
+  direction: 'get' | 'send';
+  succeededCount: number;
+  failed: { name: string; reason: string }[];
+}
 
 @Component({
   selector: 'app-moodle-sync-dialog',
   standalone: true,
-  imports: [CommonModule, FormsModule, DialogModule, SelectModule],
+  imports: [CommonModule, FormsModule],
   template: `
-    <p-dialog
-      [visible]="visible"
-      (visibleChange)="onVisibleChange($event)"
-      [modal]="true"
-      [draggable]="false"
-      [resizable]="false"
-      [style]="{ width: '35rem', maxWidth: '95vw' }"
-      [contentStyle]="{ padding: '0.5rem 1.5rem 1.25rem', overflowY: 'auto', maxHeight: '76vh' }"
-      header="Question bank sync">
-      <div class="space-y-4">
-        <!-- Active LTI Course Context Banner -->
-        <div *ngIf="moodleSync.ltiContext() as ctx"
-             class="px-3.5 py-2 bg-[#eef9fe] border border-[#b9e5fb] flex items-center gap-2 text-xs text-[#13284c] font-semibold">
-          <span class="w-2 h-2 rounded-full bg-[#76bd22] shrink-0"></span>
-          <span>Connected via LTI 1.3: {{ ctx.courseTitle || ('Course #' + ctx.courseId) }}</span>
-        </div>
+    <div *ngIf="visible"
+      class="msd-backdrop"
+      role="presentation"
+      (click)="onBackdropClick($event)">
+      <div #dialogPanel
+        class="msd-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="msd-title"
+        (keydown)="onDialogKeyDown($event)">
 
-        <!-- Segmented Mode Switcher (Pull left, Push right) -->
-        <div class="grid grid-cols-2 p-1 bg-[#e8edf3] gap-1">
+        <!-- 1. FIXED HEADER -->
+        <div class="msd-header">
+          <h2 id="msd-title" class="msd-title">Sync with Moodle</h2>
           <button type="button"
-                  (click)="mode.set('pull')"
-                  [ngClass]="mode() === 'pull' ? 'bg-[#13284c] text-white font-bold shadow-xs' : 'text-[#13284c] hover:bg-white/60 font-semibold'"
-                  class="py-2.5 px-3 text-xs transition cursor-pointer">
-            Pull from Moodle
-          </button>
-          <button type="button"
-                  (click)="mode.set('push')"
-                  [ngClass]="mode() === 'push' ? 'bg-[#13284c] text-white font-bold shadow-xs' : 'text-[#13284c] hover:bg-white/60 font-semibold'"
-                  class="py-2.5 px-3 text-xs transition cursor-pointer">
-            Push to Moodle ({{ readyQuestions.length }} ready)
+            (click)="close()"
+            [disabled]="syncing()"
+            class="msd-close-btn">
+            Close
           </button>
         </div>
 
-        <!-- UNIFIED FLOW CARD: PULL MODE (From Moodle -> Into your drafts) -->
-        <div *ngIf="mode() === 'pull'" class="border border-[#d8e0ea] overflow-visible">
-          <!-- Top: From Moodle -->
-          <div class="bg-[#f4f7fb] p-4 pb-6 space-y-3">
-            <h4 class="text-sm font-bold text-[#13284c]">From Moodle</h4>
+        <!-- SCROLLABLE MIDDLE BODY -->
+        <div class="msd-body">
 
-            <!-- Course -->
-            <div class="space-y-1">
-              <div class="flex items-center justify-between gap-2">
-                <label class="text-xs font-bold text-[#13284c]">Course</label>
-                <button type="button"
-                        (click)="showUrlFallback.set(!showUrlFallback())"
-                        class="text-xs font-semibold text-[#1c75a6] hover:text-[#13284c] underline cursor-pointer">
-                  {{ showUrlFallback() ? 'Choose by course name' : 'Paste a Moodle URL' }}
-                </button>
-              </div>
+          <!-- FINISHED / PARTIAL RESULT SCREEN -->
+          <section *ngIf="finishSummary() as fin" aria-live="polite" class="msd-section">
+            <h3 class="msd-section-title" *ngIf="fin.failed.length === 0">
+              {{ fin.direction === 'get'
+                ? (fin.succeededCount + ' ' + (fin.succeededCount === 1 ? 'question copied' : 'questions copied') + ' to your drafts')
+                : (fin.succeededCount + ' ' + (fin.succeededCount === 1 ? 'question sent' : 'questions sent') + ' to Moodle') }}
+            </h3>
 
-              <div *ngIf="!showUrlFallback()" class="flex gap-2 items-center">
-                <p-select
-                  [options]="moodleCourseOptions()"
-                  [ngModel]="courseId()"
-                  (ngModelChange)="onSelectCourse($event)"
-                  optionLabel="label"
-                  optionValue="id"
-                  [filter]="true"
-                  filterBy="label"
-                  [loading]="loadingCourses()"
-                  placeholder="Choose a course"
-                  appendTo="body"
-                  styleClass="w-full"
-                  class="flex-1 min-w-0">
-                </p-select>
-                <button type="button"
-                        (click)="loadCourses()"
-                        [disabled]="loadingCourses()"
-                        title="Refresh Moodle courses"
-                        class="h-10 w-10 flex items-center justify-center bg-white hover:bg-[#eef9fe] border border-[#cbd5e1] text-[#13284c] text-xs transition cursor-pointer shrink-0">
-                  <i class="pi pi-refresh" [class.pi-spin]="loadingCourses()"></i>
-                </button>
-              </div>
+            <ng-container *ngIf="fin.failed.length > 0">
+              <h3 class="msd-section-title">
+                {{ fin.succeededCount }} of {{ fin.succeededCount + fin.failed.length }}
+                {{ (fin.succeededCount + fin.failed.length) === 1 ? 'question' : 'questions' }} worked
+              </h3>
+              <p class="msd-help">
+                {{ fin.direction === 'get'
+                  ? 'The questions below could not be copied to your drafts:'
+                  : 'The questions below could not be sent to Moodle:' }}
+              </p>
+              <ul class="msd-fail-list">
+                <li *ngFor="let item of fin.failed" class="msd-fail-item">
+                  <span class="msd-fix-badge">Fix</span>
+                  <div>
+                    <div class="msd-fail-name" lang="km">{{ item.name }}</div>
+                    <div class="msd-fail-reason">{{ item.reason }}</div>
+                  </div>
+                </li>
+              </ul>
+            </ng-container>
 
-              <div *ngIf="showUrlFallback()" class="flex gap-2">
-                <input type="text"
-                       [ngModel]="moodleTargetInput()"
-                       (ngModelChange)="moodleTargetInput.set($event)"
-                       (keydown.enter)="loadQbanks()"
-                       placeholder="Paste Moodle URL (?cmid=36&amp;cat=19...) or Course ID"
-                       class="flex-1 h-10 px-3 border border-[#cbd5e1] bg-white focus:border-[#3db5e6] text-xs font-medium text-[#13284c] outline-none" />
-                <button type="button"
-                        (click)="loadQbanks()"
-                        [disabled]="loadingQbanks() || !moodleTargetInput().trim()"
-                        class="h-10 px-4 bg-[#13284c] hover:bg-[#3db5e6] disabled:opacity-40 text-white text-xs font-bold transition cursor-pointer whitespace-nowrap">
-                  {{ loadingQbanks() ? 'Loading...' : 'Load' }}
-                </button>
-              </div>
+            <div class="msd-finish-actions">
+              <button type="button" (click)="close()" class="msd-btn-primary">
+                Go to my questions
+              </button>
+              <button type="button" (click)="syncMore()" class="msd-btn-outline">
+                Sync more
+              </button>
+            </div>
+          </section>
+
+          <!-- MAIN FORM -->
+          <ng-container *ngIf="!finishSummary()">
+
+            <!-- 2. TWO CHOICES -->
+            <div role="radiogroup" aria-label="Sync direction" class="msd-mode-grid">
+              <button type="button"
+                role="radio"
+                [attr.aria-checked]="mode() === 'get'"
+                (click)="setMode('get')"
+                [disabled]="syncing()"
+                class="msd-mode-card"
+                [class.is-selected]="mode() === 'get'">
+                <span class="msd-mode-title">Get from Moodle</span>
+                <span class="msd-mode-sub">Copy questions to my drafts</span>
+              </button>
+
+              <button type="button"
+                role="radio"
+                [attr.aria-checked]="mode() === 'send'"
+                (click)="setMode('send')"
+                [disabled]="syncing()"
+                class="msd-mode-card"
+                [class.is-selected]="mode() === 'send'">
+                <span class="msd-mode-title">Send to Moodle</span>
+                <span class="msd-mode-sub">
+                  {{ readyQuestions.length }} approved {{ readyQuestions.length === 1 ? 'question is' : 'questions are' }} ready
+                </span>
+              </button>
             </div>
 
-            <!-- Question bank -->
-            <div class="space-y-1" *ngIf="qbanks().length > 0">
-              <label class="block text-xs font-bold text-[#13284c]">
-                Question bank <span class="font-normal text-[#64748b]">(optional)</span>
-              </label>
-              <p-select
-                [options]="qbanks()"
-                [ngModel]="selectedCmid() || null"
-                (ngModelChange)="onSelectQbank($event)"
-                optionLabel="name"
-                optionValue="cmid"
-                [filter]="qbanks().length > 5"
-                filterBy="name"
-                placeholder="Choose a question bank"
-                appendTo="body"
-                styleClass="w-full"
-                class="block w-full">
-              </p-select>
-            </div>
-
-            <!-- Moodle category -->
-            <div class="space-y-1" *ngIf="moodleCategories().length > 0">
-              <label class="block text-xs font-bold text-[#13284c]">Moodle category</label>
-              <p-select
-                [options]="moodleCategoryOptions()"
-                [ngModel]="selectedMoodleCategoryId() || null"
-                (ngModelChange)="onSelectMoodleCategory($event)"
-                optionLabel="label"
-                optionValue="id"
-                [filter]="true"
-                filterBy="label"
-                placeholder="Choose a category"
-                appendTo="body"
-                styleClass="w-full"
-                class="block w-full">
-              </p-select>
-            </div>
-          </div>
-
-          <!-- Center Flow Arrow Divider -->
-          <div class="relative border-t border-[#d8e0ea]">
-            <div class="absolute left-1/2 -translate-x-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-[#13284c] text-white flex items-center justify-center shadow-sm">
-              <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M19 14l-7 7m0 0l-7-7m7 7V3" />
-              </svg>
-            </div>
-          </div>
-
-          <!-- Bottom: Into your drafts -->
-          <div class="bg-white p-4 pt-6 space-y-2.5">
-            <h4 class="text-sm font-bold text-[#13284c]">Into your drafts</h4>
-            <div class="space-y-1" *ngIf="localCategories.length > 0">
-              <label class="block text-xs font-bold text-[#13284c]">Local category</label>
-              <p-select
-                [options]="localCategories"
-                [ngModel]="targetLocalCategoryId()"
-                (ngModelChange)="targetLocalCategoryId.set($event)"
-                optionLabel="name"
-                optionValue="id"
-                [filter]="true"
-                filterBy="name"
-                placeholder="Choose a local category"
-                appendTo="body"
-                styleClass="w-full"
-                class="block w-full">
-              </p-select>
-            </div>
-          </div>
-        </div>
-
-        <!-- UNIFIED FLOW CARD: PUSH MODE (From your question bank -> Into Moodle) -->
-        <div *ngIf="mode() === 'push'" class="border border-[#d8e0ea] overflow-visible">
-          <!-- Top: From your question bank -->
-          <div class="bg-white p-4 pb-6 space-y-2.5">
-            <h4 class="text-sm font-bold text-[#13284c]">From your question bank</h4>
-            <div class="space-y-1">
-              <label class="block text-xs font-bold text-[#13284c]">Local category</label>
-              <p-select
-                [options]="pushLocalCategorySelectOptions()"
-                [ngModel]="pushLocalCategoryId()"
-                (ngModelChange)="onSelectPushLocalCategory($event)"
-                optionLabel="label"
-                optionValue="id"
-                [filter]="true"
-                filterBy="label"
-                placeholder="Choose a local category"
-                appendTo="body"
-                styleClass="w-full"
-                class="block w-full">
-              </p-select>
-            </div>
-            <p class="text-xs text-[#4b5563]" *ngIf="pushLocalCategoryId() && scopedPushQuestions().length > 0">
-              {{ scopedPushQuestions().length }} {{ scopedPushQuestions().length === 1 ? 'question is' : 'questions are' }} marked ready and will be pushed.
-              <span *ngIf="linkedOriginCount() > 0" class="text-[#1c75a6] font-semibold">
-                ({{ linkedOriginCount() }} linked to Moodle — updates as v2 if matched)
-              </span>
-            </p>
-            <p class="text-xs text-[#64748b]" *ngIf="!pushLocalCategoryId() && readyQuestions.length > 0">
-              {{ readyQuestions.length }} {{ readyQuestions.length === 1 ? 'question is' : 'questions are' }} marked ready across your bank. Choose a category to push.
-            </p>
-            <p class="text-xs text-[#64748b]" *ngIf="readyQuestions.length === 0">
-              No questions are marked ready yet. Approve questions first before pushing to Moodle.
-            </p>
-          </div>
-
-          <!-- Center Flow Arrow Divider -->
-          <div class="relative border-t border-[#d8e0ea]">
-            <div class="absolute left-1/2 -translate-x-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-[#13284c] text-white flex items-center justify-center shadow-sm">
-              <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M19 14l-7 7m0 0l-7-7m7 7V3" />
-              </svg>
-            </div>
-          </div>
-
-          <!-- Bottom: Into Moodle -->
-          <div class="bg-[#f4f7fb] p-4 pt-6 space-y-3">
-            <h4 class="text-sm font-bold text-[#13284c]">Into Moodle</h4>
-
-            <!-- Course -->
-            <div class="space-y-1">
-              <div class="flex items-center justify-between gap-2">
-                <label class="text-xs font-bold text-[#13284c]">Course</label>
-                <button type="button"
-                        (click)="showUrlFallback.set(!showUrlFallback())"
-                        class="text-xs font-semibold text-[#1c75a6] hover:text-[#13284c] underline cursor-pointer">
-                  {{ showUrlFallback() ? 'Choose by course name' : 'Paste a Moodle URL' }}
-                </button>
-              </div>
-
-              <div *ngIf="!showUrlFallback()" class="flex gap-2 items-center">
-                <p-select
-                  [options]="moodleCourseOptions()"
-                  [ngModel]="courseId()"
-                  (ngModelChange)="onSelectCourse($event)"
-                  optionLabel="label"
-                  optionValue="id"
-                  [filter]="true"
-                  filterBy="label"
-                  [loading]="loadingCourses()"
-                  placeholder="Choose a course"
-                  appendTo="body"
-                  styleClass="w-full"
-                  class="flex-1 min-w-0">
-                </p-select>
-                <button type="button"
-                        (click)="loadCourses()"
-                        [disabled]="loadingCourses()"
-                        title="Refresh Moodle courses"
-                        class="h-10 w-10 flex items-center justify-center bg-white hover:bg-[#eef9fe] border border-[#cbd5e1] text-[#13284c] text-xs transition cursor-pointer shrink-0">
-                  <i class="pi pi-refresh" [class.pi-spin]="loadingCourses()"></i>
-                </button>
-              </div>
-
-              <div *ngIf="showUrlFallback()" class="flex gap-2">
-                <input type="text"
-                       [ngModel]="moodleTargetInput()"
-                       (ngModelChange)="moodleTargetInput.set($event)"
-                       (keydown.enter)="loadQbanks()"
-                       placeholder="Paste Moodle URL (?cmid=36&amp;cat=19...) or Course ID"
-                       class="flex-1 h-10 px-3 border border-[#cbd5e1] bg-white focus:border-[#3db5e6] text-xs font-medium text-[#13284c] outline-none" />
-                <button type="button"
-                        (click)="loadQbanks()"
-                        [disabled]="loadingQbanks() || !moodleTargetInput().trim()"
-                        class="h-10 px-4 bg-[#13284c] hover:bg-[#3db5e6] disabled:opacity-40 text-white text-xs font-bold transition cursor-pointer whitespace-nowrap">
-                  {{ loadingQbanks() ? 'Loading...' : 'Load' }}
-                </button>
-              </div>
-            </div>
-
-            <!-- Question bank -->
-            <div class="space-y-1" *ngIf="qbanks().length > 0">
-              <label class="block text-xs font-bold text-[#13284c]">
-                Question bank <span class="font-normal text-[#64748b]">(optional)</span>
-              </label>
-              <p-select
-                [options]="qbanks()"
-                [ngModel]="selectedCmid() || null"
-                (ngModelChange)="onSelectQbank($event)"
-                optionLabel="name"
-                optionValue="cmid"
-                [filter]="qbanks().length > 5"
-                filterBy="name"
-                placeholder="Choose a question bank"
-                appendTo="body"
-                styleClass="w-full"
-                class="block w-full">
-              </p-select>
-            </div>
-
-            <!-- Moodle category -->
-            <div class="space-y-1" *ngIf="moodleCategories().length > 0">
-              <label class="block text-xs font-bold text-[#13284c]">Moodle category</label>
-              <p-select
-                [options]="moodleCategoryOptions()"
-                [ngModel]="selectedMoodleCategoryId() || null"
-                (ngModelChange)="onSelectMoodleCategory($event)"
-                optionLabel="label"
-                optionValue="id"
-                [filter]="true"
-                filterBy="label"
-                placeholder="Choose a category"
-                appendTo="body"
-                styleClass="w-full"
-                class="block w-full">
-              </p-select>
-            </div>
-
-            <!-- Origin Category Mismatch Safety Guard -->
-            <div *ngIf="mismatchWarning() as warn"
-                 class="p-3 bg-[#fffbeb] border border-[#f59e0b] space-y-2 text-xs">
-              <div class="flex items-start gap-2 text-[#92400e] font-semibold leading-relaxed">
-                <span class="shrink-0">⚠️</span>
-                <div>
-                  <p class="font-bold text-[#b45309] mb-0.5">Different Moodle category selected</p>
-                  <p>
-                    <strong>{{ warn.mismatchedCount }}</strong> of {{ warn.totalCount }} question(s) came from
-                    <strong>"{{ warn.originCategoryLabel }}"</strong><span *ngIf="warn.originBankName"> ({{ warn.originBankName }})</span>.
-                    Pushing here will create copies instead of updating v2 in place.
-                  </p>
-                </div>
-              </div>
-              <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-[#f59e0b]/30">
-                <button type="button"
-                        (click)="switchToOriginMoodleTarget(warn.originCmid, warn.originCategoryId)"
-                        class="h-8 px-3 bg-[#13284c] hover:bg-[#3db5e6] text-white text-[11px] font-bold transition cursor-pointer">
-                  Switch to "{{ warn.originCategoryLabel }}"
-                </button>
-                <label class="flex items-center gap-1.5 text-[11px] font-semibold text-[#92400e] cursor-pointer select-none">
-                  <input type="checkbox"
-                         [ngModel]="confirmMismatchPush()"
-                         (ngModelChange)="confirmMismatchPush.set($event)"
-                         class="w-3.5 h-3.5 accent-[#b45309] cursor-pointer" />
-                  <span>Push here anyway</span>
+            <!-- 3. MOODLE COURSE -->
+            <section class="msd-section">
+              <div class="msd-label-row">
+                <label [attr.for]="useLinkMode() ? 'msd-course-link' : 'msd-course-select'" class="msd-section-title">
+                  Moodle course
                 </label>
+                <button type="button"
+                  (click)="toggleLinkMode()"
+                  [disabled]="syncing()"
+                  class="msd-link-btn">
+                  {{ useLinkMode() ? 'Choose by course name' : 'Use a Moodle link or course ID' }}
+                </button>
               </div>
+
+              <!-- Course Dropdown -->
+              <div *ngIf="!useLinkMode()" class="msd-field-row">
+                <select id="msd-course-select"
+                  class="msd-select"
+                  [ngModel]="selectedCourseId()"
+                  (ngModelChange)="onSelectCourse($event)"
+                  [disabled]="loadingCourses() || loadingCourseData() || syncing()">
+                  <option [ngValue]="0">
+                    {{ loadingCourses() ? 'Reading the course from Moodle…' : 'Choose a course' }}
+                  </option>
+                  <option *ngFor="let c of courses()" [ngValue]="c.id">
+                    {{ c.fullname }}
+                  </option>
+                </select>
+              </div>
+
+              <!-- Link / Course ID Input + Find -->
+              <div *ngIf="useLinkMode()" class="msd-field-row">
+                <input id="msd-course-link"
+                  type="text"
+                  class="msd-input"
+                  [ngModel]="courseLinkInput()"
+                  (ngModelChange)="courseLinkInput.set($event)"
+                  (keydown.enter)="findCourseByLink()"
+                  [disabled]="loadingCourseData() || syncing()"
+                  placeholder="Paste a Moodle course link or type the course ID" />
+                <button type="button"
+                  (click)="findCourseByLink()"
+                  [disabled]="loadingCourseData() || syncing() || !courseLinkInput().trim()"
+                  class="msd-btn-outline">
+                  Find
+                </button>
+              </div>
+
+              <!-- Wrong Link Message -->
+              <div *ngIf="wrongLinkMessage()" role="alert" class="msd-alert">
+                <span class="msd-fix-badge">Fix</span>
+                <span>{{ wrongLinkMessage() }}</span>
+              </div>
+            </section>
+
+            <!-- LOADING STATE -->
+            <div *ngIf="loadingCourseData()" role="status" class="msd-status-box">
+              Reading the course from Moodle…
             </div>
-          </div>
+
+            <!-- CONNECTION / SERVER ERROR STATE -->
+            <div *ngIf="connectionError() as err" role="alert" class="msd-error-box">
+              <p class="msd-error-text">
+                {{ err.noChangesMade
+                  ? 'We could not connect to Moodle. No questions were changed. Wait a moment, then try again.'
+                  : 'We could not connect to Moodle. Wait a moment, then try again.' }}
+              </p>
+              <div class="msd-error-actions">
+                <button type="button" (click)="retryLastAction()" class="msd-btn-outline">
+                  Try again
+                </button>
+                <button type="button"
+                  (click)="showItDetails.set(!showItDetails())"
+                  [attr.aria-expanded]="showItDetails()"
+                  class="msd-link-btn">
+                  Details for IT support
+                </button>
+              </div>
+              <pre *ngIf="showItDetails()" class="msd-it-details">{{ err.details }}</pre>
+            </div>
+
+            <!-- 4. SHOWN ONLY AFTER COURSE HAS LOADED -->
+            <ng-container *ngIf="courseLoaded() && !loadingCourseData()">
+
+              <!-- Multiple Question Banks in Course (only if > 1) -->
+              <section *ngIf="qbanks().length > 1" class="msd-section">
+                <label for="msd-qbank-select" class="msd-field-label">Moodle question bank</label>
+                <select id="msd-qbank-select"
+                  class="msd-select"
+                  [ngModel]="selectedCmid()"
+                  (ngModelChange)="onSelectQbank($event)"
+                  [disabled]="syncing()">
+                  <option *ngFor="let qb of qbanks()" [ngValue]="qb.cmid">{{ qb.name }}</option>
+                </select>
+              </section>
+
+              <!-- GET MODE: CATEGORY + QUESTIONS -->
+              <ng-container *ngIf="mode() === 'get'">
+                <section class="msd-section">
+                  <div class="msd-cat-grid" [class.is-single]="moodleCategories().length <= 1">
+                    <div *ngIf="moodleCategories().length > 1" class="msd-field-group">
+                      <label for="msd-source-cat" class="msd-field-label">From Moodle category</label>
+                      <select id="msd-source-cat"
+                        class="msd-select"
+                        [ngModel]="selectedMoodleCategoryId()"
+                        (ngModelChange)="onSelectSourceMoodleCategory($event)"
+                        [disabled]="syncing()">
+                        <option *ngFor="let cat of moodleCategories()" [ngValue]="cat.id">
+                          {{ cat.name }} ({{ cat.questioncount }})
+                        </option>
+                      </select>
+                    </div>
+
+                    <div class="msd-field-group">
+                      <label for="msd-local-cat" class="msd-field-label">Save them in this category</label>
+                      <select id="msd-local-cat"
+                        class="msd-select"
+                        [ngModel]="targetLocalCategoryId()"
+                        (ngModelChange)="targetLocalCategoryId.set($event)"
+                        [disabled]="syncing()">
+                        <option [ngValue]="null">Choose a category</option>
+                        <option *ngFor="let c of localCategories" [ngValue]="c.id">{{ c.name }}</option>
+                      </select>
+                    </div>
+                  </div>
+                </section>
+
+                <!-- Questions to Get -->
+                <section class="msd-section">
+                  <div class="msd-label-row">
+                    <h3 class="msd-section-title">Which questions do you want?</h3>
+                    <button *ngIf="selectableIncomingCount() > 0"
+                      type="button"
+                      (click)="toggleChooseAllIncoming()"
+                      [disabled]="syncing()"
+                      class="msd-link-btn">
+                      {{ isAllIncomingSelected() ? 'Clear all' : 'Choose all' }}
+                    </button>
+                  </div>
+
+                  <p *ngIf="incomingQuestions().length === 0" class="msd-empty-text">
+                    This course has no questions yet.
+                  </p>
+
+                  <ul *ngIf="incomingQuestions().length > 0" class="msd-q-list">
+                    <li *ngFor="let q of incomingQuestions()" class="msd-q-row" [class.is-dup]="q.alreadyHere">
+                      <label class="msd-q-label">
+                        <input type="checkbox"
+                          [checked]="selectedIncomingKeys().has(q.key)"
+                          (change)="toggleIncomingKey(q.key)"
+                          [disabled]="syncing()" />
+                        <span class="msd-q-text" lang="km">{{ q.title }}</span>
+                      </label>
+                      <span *ngIf="q.alreadyHere" class="msd-dup-tag">Already here</span>
+                    </li>
+                  </ul>
+                </section>
+              </ng-container>
+
+              <!-- SEND MODE: MOODLE CATEGORY + APPROVED QUESTIONS -->
+              <ng-container *ngIf="mode() === 'send'">
+                <section class="msd-section">
+                  <label for="msd-moodle-cat" class="msd-section-title msd-block-label">
+                    Put them in this Moodle category
+                  </label>
+                  <select id="msd-moodle-cat"
+                    class="msd-select"
+                    [ngModel]="selectedMoodleCategoryId()"
+                    (ngModelChange)="selectedMoodleCategoryId.set(+$event)"
+                    [disabled]="syncing()">
+                    <option [ngValue]="0">Choose a Moodle category</option>
+                    <option *ngFor="let cat of moodleCategories()" [ngValue]="cat.id">
+                      {{ cat.name }} ({{ cat.questioncount }})
+                    </option>
+                  </select>
+                </section>
+
+                <section class="msd-section">
+                  <div class="msd-label-row">
+                    <h3 class="msd-section-title">Which questions do you want to send?</h3>
+                    <button *ngIf="readyQuestions.length > 0"
+                      type="button"
+                      (click)="toggleChooseAllSend()"
+                      [disabled]="syncing()"
+                      class="msd-link-btn">
+                      {{ isAllSendSelected() ? 'Clear all' : 'Choose all' }}
+                    </button>
+                  </div>
+
+                  <p *ngIf="readyQuestions.length === 0" class="msd-empty-text">
+                    No approved questions are ready to send yet.
+                  </p>
+
+                  <ul *ngIf="readyQuestions.length > 0" class="msd-q-list">
+                    <li *ngFor="let q of readyQuestions" class="msd-q-row">
+                      <label class="msd-q-label">
+                        <input type="checkbox"
+                          [checked]="selectedSendIds().has(q.id)"
+                          (change)="toggleSendId(q.id)"
+                          [disabled]="syncing()" />
+                        <span class="msd-q-text" lang="km">{{ stripHtml(q.question_text || q.name) }}</span>
+                      </label>
+                    </li>
+                  </ul>
+                </section>
+              </ng-container>
+
+            </ng-container>
+          </ng-container>
         </div>
 
-        <!-- Status / Error Message -->
-        <div *ngIf="errorMessage()" class="p-3 bg-[#fff2f1] border border-[#ff4539]/40 text-xs font-semibold text-[#c22015]">
-          {{ errorMessage() }}
-        </div>
-        <div *ngIf="successMessage()" class="p-3 bg-[#f3fae9] border border-[#76bd22]/50 text-xs font-semibold text-[#325115]">
-          {{ successMessage() }}
+        <!-- 5. FIXED BOTTOM BAR -->
+        <div *ngIf="!finishSummary()" class="msd-footer">
+          <p class="msd-footer-help">{{ bottomHelpText() }}</p>
+          <div class="msd-footer-actions">
+            <button type="button"
+              (click)="close()"
+              [disabled]="syncing()"
+              class="msd-btn-outline">
+              Cancel
+            </button>
+            <button type="button"
+              (click)="runSync()"
+              [disabled]="!canSubmit()"
+              class="msd-btn-main"
+              [class.is-ready]="canSubmit()">
+              {{ mainButtonLabel() }}
+            </button>
+          </div>
         </div>
       </div>
-
-      <!-- Fixed Dialog Footer with Dynamic Status Hint -->
-      <ng-template pTemplate="footer">
-        <div class="flex items-center justify-between gap-3 w-full pt-3 border-t border-[#e2e8f0]">
-          <p class="text-xs text-[#4b5563] text-left leading-snug">
-            {{ footerHelperText() }}
-          </p>
-
-          <div class="flex items-center gap-2 shrink-0">
-            <button type="button"
-                    (click)="onVisibleChange(false)"
-                    class="h-10 px-4 border border-[#cbd5e1] bg-white hover:bg-[#f8fafc] text-xs font-bold text-[#13284c] transition cursor-pointer">
-              Close
-            </button>
-
-            <button *ngIf="mode() === 'push'"
-                    type="button"
-                    (click)="executePush()"
-                    [disabled]="!canExecutePush()"
-                    [ngClass]="canExecutePush()
-                      ? 'bg-[#84c240] hover:bg-[#72ab33] text-[#13284c] cursor-pointer'
-                      : 'bg-[#e2e8f0] text-[#64748b] cursor-not-allowed'"
-                    class="h-10 px-5 text-xs font-bold transition whitespace-nowrap">
-              {{ syncing() ? 'Pushing...' : (isAlreadyPushed() ? '✓ Pushed' : 'Push to Moodle') }}
-            </button>
-
-            <button *ngIf="mode() === 'pull'"
-                    type="button"
-                    (click)="executePull()"
-                    [disabled]="!canExecutePull()"
-                    [ngClass]="canExecutePull()
-                      ? 'bg-[#84c240] hover:bg-[#72ab33] text-[#13284c] cursor-pointer'
-                      : 'bg-[#e2e8f0] text-[#64748b] cursor-not-allowed'"
-                    class="h-10 px-5 text-xs font-bold transition whitespace-nowrap">
-              {{ syncing() ? 'Pulling...' : (isAlreadyPulled() ? '✓ Pulled' : 'Pull into drafts') }}
-            </button>
-          </div>
-        </div>
-      </ng-template>
-    </p-dialog>
+    </div>
   `,
 })
 export class MoodleSyncDialogComponent implements OnChanges {
   @Input() visible = false;
   @Input() readyQuestions: any[] = [];
-  @Input() localCategories: Array<{ id: string; name: string }> = [];
+  @Input() localCategories: { id: string; name: string }[] = [];
   @Input() defaultLocalCategoryId: string | null = null;
-  @Input() defaultMode: 'push' | 'pull' | 'auto' = 'auto';
+  @Input() defaultMode: 'push' | 'pull' = 'pull';
   @Output() visibleChange = new EventEmitter<boolean>();
   @Output() syncCompleted = new EventEmitter<{ direction: 'push' | 'pull'; count: number }>();
 
-  private wasVisible = false;
+  @ViewChild('dialogPanel') dialogPanel?: ElementRef<HTMLElement>;
 
   moodleSync = inject(MoodleSyncService);
   private importExport = inject(ImportExportService);
   private supabase = inject(SupabaseService);
 
-  mode = signal<'push' | 'pull'>('push');
-  showUrlFallback = signal<boolean>(false);
-  moodleCourses = signal<MoodleCourseItem[]>([]);
+  // Form state
+  mode = signal<'get' | 'send'>('get');
+  useLinkMode = signal(false);
+  courses = signal<MoodleCourseItem[]>([]);
   loadingCourses = signal(false);
-  moodleTargetInput = signal<string>('');
-  courseId = signal<number | null>(null);
+  selectedCourseId = signal<number>(0);
+  courseLinkInput = signal('');
+  wrongLinkMessage = signal<string | null>(null);
+
+  courseLoaded = signal(false);
+  loadingCourseData = signal(false);
   qbanks = signal<MoodleQbankItem[]>([]);
   selectedCmid = signal<number>(0);
   moodleCategories = signal<MoodleCategoryItem[]>([]);
   selectedMoodleCategoryId = signal<number>(0);
   targetLocalCategoryId = signal<string | null>(null);
-  pushLocalCategoryId = signal<string | null>(null);
-  confirmMismatchPush = signal<boolean>(false);
 
-  loadingQbanks = signal(false);
+  incomingQuestions = signal<IncomingMoodleQuestion[]>([]);
+  selectedIncomingKeys = signal<Set<string>>(new Set());
+  selectedSendIds = signal<Set<string>>(new Set());
+
   syncing = signal(false);
-  errorMessage = signal<string | null>(null);
-  successMessage = signal<string | null>(null);
-  lastCompletedSignature = signal<string | null>(null);
+  connectionError = signal<{ details: string; noChangesMade: boolean } | null>(null);
+  showItDetails = signal(false);
+  finishSummary = signal<SyncFinishSummary | null>(null);
 
-  moodleCourseOptions(): Array<{ id: number; label: string }> {
-    return this.moodleCourses().map(c => ({
-      id: c.id,
-      label: c.shortname && c.shortname !== c.fullname ? `${c.fullname} (${c.shortname})` : c.fullname,
-    }));
+  private lastRetryFn: (() => Promise<void>) | null = null;
+  private existingMoodleIds = new Set<string>();
+
+  selectableIncomingCount = computed(() =>
+    this.incomingQuestions().filter((q) => !q.alreadyHere).length
+  );
+
+  isAllIncomingSelected = computed(() => {
+    const nonDups = this.incomingQuestions().filter((q) => !q.alreadyHere);
+    if (nonDups.length === 0) return false;
+    const picked = this.selectedIncomingKeys();
+    return nonDups.every((q) => picked.has(q.key));
+  });
+
+  isAllSendSelected = computed(() => {
+    if (this.readyQuestions.length === 0) return false;
+    const picked = this.selectedSendIds();
+    return this.readyQuestions.every((q) => picked.has(q.id));
+  });
+
+  selectedCount = computed(() =>
+    this.mode() === 'get' ? this.selectedIncomingKeys().size : this.selectedSendIds().size
+  );
+
+  canSubmit = computed(() => {
+    if (this.syncing() || this.loadingCourseData() || !this.courseLoaded()) return false;
+    if (this.selectedCount() === 0) return false;
+    if (this.mode() === 'get') {
+      return !!this.targetLocalCategoryId() && !!this.selectedCmid() && !!this.selectedMoodleCategoryId();
+    }
+    return !!this.selectedCmid() && !!this.selectedMoodleCategoryId();
+  });
+
+  bottomHelpText = computed(() => {
+    if (this.syncing()) {
+      return this.mode() === 'get' ? 'Copying questions to your drafts…' : 'Sending questions to Moodle…';
+    }
+    if (!this.courseLoaded()) {
+      return 'Choose a Moodle course first.';
+    }
+    if (this.mode() === 'get') {
+      if (!this.targetLocalCategoryId()) return 'Choose a category to save them in.';
+      if (this.incomingQuestions().length === 0) return 'This course has no questions yet.';
+      if (this.selectedIncomingKeys().size === 0) return 'Tick at least one question to get.';
+      const n = this.selectedIncomingKeys().size;
+      return `Ready to copy ${n} ${n === 1 ? 'question' : 'questions'} to your drafts.`;
+    } else {
+      if (!this.selectedMoodleCategoryId()) return 'Choose a Moodle category.';
+      if (this.readyQuestions.length === 0) return 'No approved questions are ready.';
+      if (this.selectedSendIds().size === 0) return 'Tick at least one question to send.';
+      const n = this.selectedSendIds().size;
+      return `Ready to send ${n} approved ${n === 1 ? 'question' : 'questions'} to Moodle.`;
+    }
+  });
+
+  mainButtonLabel = computed(() => {
+    const n = this.selectedCount();
+    const verb = this.mode() === 'get' ? 'Get' : 'Send';
+    if (this.syncing()) {
+      return this.mode() === 'get' ? 'Getting…' : 'Sending…';
+    }
+    if (n === 0) {
+      return `${verb} questions`;
+    }
+    return `${verb} ${n} ${n === 1 ? 'question' : 'questions'}`;
+  });
+
+  ngOnChanges(changes: SimpleChanges) {
+    if (changes['visible']?.currentValue === true) {
+      this.openInit();
+    }
   }
 
-  moodleCategoryOptions(): Array<{ id: number; label: string }> {
-    return this.moodleCategories().map(cat => ({
-      id: cat.id,
-      label: `${cat.name} (${cat.questioncount} questions)`,
-    }));
+  private async openInit() {
+    this.mode.set('get'); // "Get from Moodle" is always chosen first per spec
+    this.finishSummary.set(null);
+    this.connectionError.set(null);
+    this.wrongLinkMessage.set(null);
+    this.showItDetails.set(false);
+    this.useLinkMode.set(false);
+    this.courseLoaded.set(false);
+    this.selectedCourseId.set(0);
+    this.courseLinkInput.set('');
+    this.qbanks.set([]);
+    this.selectedCmid.set(0);
+    this.moodleCategories.set([]);
+    this.selectedMoodleCategoryId.set(0);
+    this.incomingQuestions.set([]);
+    this.selectedIncomingKeys.set(new Set());
+    this.selectedSendIds.set(new Set(this.readyQuestions.map((q) => q.id)));
+    this.targetLocalCategoryId.set(
+      this.defaultLocalCategoryId || this.localCategories[0]?.id || null
+    );
+
+    setTimeout(() => {
+      const firstFocusable = this.dialogPanel?.nativeElement.querySelector<HTMLElement>(
+        'button:not([disabled]), select:not([disabled]), input:not([disabled])'
+      );
+      firstFocusable?.focus();
+    }, 0);
+
+    await Promise.all([this.loadExistingMoodleIds(), this.loadCourses()]);
   }
 
-  pushLocalCategorySelectOptions(): Array<{ id: string; label: string }> {
-    return this.pushLocalCategoryOptions().map(o => ({
-      id: o.id,
-      label: `${o.name} (${o.count} Ready)`,
-    }));
+  @HostListener('document:keydown.escape')
+  onEscapeKey() {
+    if (this.visible && !this.syncing()) {
+      this.close();
+    }
+  }
+
+  onDialogKeyDown(event: KeyboardEvent) {
+    if (event.key !== 'Tab' || !this.dialogPanel) return;
+    const focusables = Array.from(
+      this.dialogPanel.nativeElement.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      )
+    );
+    if (focusables.length === 0) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
+  onBackdropClick(event: MouseEvent) {
+    if (event.target === event.currentTarget && !this.syncing()) {
+      this.close();
+    }
+  }
+
+  close() {
+    if (this.syncing()) return;
+    this.visibleChange.emit(false);
+  }
+
+  syncMore() {
+    this.finishSummary.set(null);
+    this.connectionError.set(null);
+    this.loadExistingMoodleIds().then(() => {
+      if (this.courseLoaded() && this.mode() === 'get' && this.selectedCmid() && this.selectedMoodleCategoryId()) {
+        this.loadIncomingQuestionsFromCategory(this.selectedCourseId(), this.selectedCmid(), this.selectedMoodleCategoryId());
+      }
+    });
+  }
+
+  setMode(next: 'get' | 'send') {
+    this.mode.set(next);
+    this.connectionError.set(null);
+    if (next === 'send' && this.selectedSendIds().size === 0 && this.readyQuestions.length > 0) {
+      this.selectedSendIds.set(new Set(this.readyQuestions.map((q) => q.id)));
+    }
+  }
+
+  toggleLinkMode() {
+    this.useLinkMode.set(!this.useLinkMode());
+    this.wrongLinkMessage.set(null);
+    this.connectionError.set(null);
+  }
+
+  stripHtml(html: string | undefined | null): string {
+    return (html || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+
+  private async loadExistingMoodleIds() {
+    this.existingMoodleIds.clear();
+    try {
+      const { data } = await this.supabase.db
+        .from('questions')
+        .select('id_number, metadata')
+        .is('deleted_at', null);
+      for (const row of data || []) {
+        const meta = (row as any)?.metadata || {};
+        const candidates = [row.id_number, meta.moodle_question_id, meta.moodle_id_number];
+        for (const c of candidates) {
+          if (c && String(c).trim()) {
+            this.existingMoodleIds.add(String(c).trim());
+          }
+        }
+      }
+    } catch {}
   }
 
   async loadCourses() {
     this.loadingCourses.set(true);
-    this.errorMessage.set(null);
+    this.connectionError.set(null);
+    this.lastRetryFn = () => this.loadCourses();
     try {
-      const list = await this.moodleSync.listCourses();
-      this.moodleCourses.set(list);
+      const list = await this.moodleSync.listCourses('');
+      this.courses.set(list);
     } catch (err: any) {
-      // If the Moodle plugin hasn't been upgraded to v1.0.4 yet, gracefully fall back to URL/ID input
-      this.showUrlFallback.set(true);
-      this.errorMessage.set(err?.message || 'Could not load Moodle courses. Upgrade local_qbank_sync to v1.0.4 or paste a Moodle URL.');
+      this.handleConnectionError(err, true);
     } finally {
       this.loadingCourses.set(false);
     }
   }
 
-  async onSelectCourse(cid: number | null) {
-    const id = Number(cid) || 0;
-    this.courseId.set(id || null);
-    this.moodleTargetInput.set(id ? String(id) : '');
-    this.confirmMismatchPush.set(false);
-    if (id > 0) {
-      await this.loadQbanks();
-    } else {
-      this.qbanks.set([]);
-      this.moodleCategories.set([]);
-      this.selectedCmid.set(0);
-      this.selectedMoodleCategoryId.set(0);
-    }
-  }
+  async onSelectCourse(courseId: number) {
+    const id = Number(courseId) || 0;
+    this.selectedCourseId.set(id);
+    this.wrongLinkMessage.set(null);
+    this.connectionError.set(null);
+    this.courseLoaded.set(false);
+    this.incomingQuestions.set([]);
+    this.selectedIncomingKeys.set(new Set());
+    if (!id) return;
 
-  ngOnChanges() {
-    if (this.visible && !this.wasVisible) {
-      this.errorMessage.set(null);
-      this.successMessage.set(null);
-      // Auto-select Push when opened from Ready tab (with Ready questions), otherwise Pull
-      if (this.defaultMode === 'push' && this.readyQuestions.length > 0) {
-        this.mode.set('push');
-      } else if (this.defaultMode === 'pull' || this.readyQuestions.length === 0) {
-        this.mode.set('pull');
-      } else {
-        this.mode.set('push');
-      }
-      // Always require explicit category selection so questions are never sent/saved to the wrong category
-      this.selectedMoodleCategoryId.set(0);
-      this.targetLocalCategoryId.set(null);
-      this.pushLocalCategoryId.set(null);
-      this.confirmMismatchPush.set(false);
-      this.lastCompletedSignature.set(null);
-      if (this.moodleCourses().length === 0) {
-        this.loadCourses();
-      }
-      if (this.selectedCmid() > 0) {
-        this.refreshMoodleCategories(this.selectedCmid());
-      }
-      const ctx = this.moodleSync.ltiContext();
-      if (ctx?.courseId && !this.courseId()) {
-        this.courseId.set(ctx.courseId);
-        this.moodleTargetInput.set(String(ctx.courseId));
-        this.loadQbanks();
-      }
-    }
-    this.wasVisible = this.visible;
-  }
-
-  pushLocalCategoryOptions(): Array<{ id: string; name: string; count: number }> {
-    const counts = new Map<string, number>();
-    let uncategorized = 0;
-    for (const q of this.readyQuestions) {
-      if (q.category_id) {
-        counts.set(q.category_id, (counts.get(q.category_id) || 0) + 1);
-      } else {
-        uncategorized++;
-      }
-    }
-    const opts = this.localCategories
-      .map(c => ({ id: c.id, name: c.name, count: counts.get(c.id) || 0 }))
-      .filter(o => o.count > 0);
-    if (uncategorized > 0) {
-      opts.push({ id: '__uncategorized__', name: 'Uncategorized', count: uncategorized });
-    }
-    return opts;
-  }
-
-  scopedPushQuestions(): any[] {
-    const catId = this.pushLocalCategoryId();
-    if (!catId) return [];
-    if (catId === '__uncategorized__') {
-      return this.readyQuestions.filter(q => !q.category_id);
-    }
-    return this.readyQuestions.filter(q => q.category_id === catId);
-  }
-
-  linkedOriginCount(): number {
-    return this.scopedPushQuestions().filter(
-      q =>
-        Number(q.metadata?.moodle_import_category_id) > 0 ||
-        !!(q.id_number || q.metadata?.moodle_id_number || '').trim()
-    ).length;
-  }
-
-  mismatchWarning(): {
-    mismatchedCount: number;
-    totalCount: number;
-    originCmid: number;
-    originCategoryId: number;
-    originCategoryLabel: string;
-    originBankName: string;
-  } | null {
-    const selCmid = this.selectedCmid();
-    const selCat = this.selectedMoodleCategoryId();
-    if (!selCmid || !selCat) return null;
-
-    const scoped = this.scopedPushQuestions();
-    if (scoped.length === 0) return null;
-
-    const mismatched = scoped.filter(q => {
-      const origCat = Number(q.metadata?.moodle_import_category_id || 0);
-      const origCmid = Number(q.metadata?.moodle_import_cmid || 0);
-      if (!origCat && !origCmid) return false;
-      return (origCat > 0 && origCat !== selCat) || (origCmid > 0 && origCmid !== selCmid);
-    });
-
-    if (mismatched.length === 0) return null;
-    const first = mismatched[0];
-    const originCategoryId = Number(first.metadata?.moodle_import_category_id || 0);
-    const originCmid = Number(first.metadata?.moodle_import_cmid || selCmid);
-    const matchedLoadedCat = this.moodleCategories().find(c => c.id === originCategoryId);
-    const originCategoryLabel =
-      first.metadata?.moodle_import_category_name ||
-      matchedLoadedCat?.name ||
-      `Category #${originCategoryId}`;
-    const originBankName =
-      first.metadata?.moodle_import_bank_name ||
-      this.qbanks().find(b => b.cmid === originCmid)?.name ||
-      '';
-    return {
-      mismatchedCount: mismatched.length,
-      totalCount: scoped.length,
-      originCmid,
-      originCategoryId,
-      originCategoryLabel,
-      originBankName,
-    };
-  }
-
-  onSelectPushLocalCategory(val: string | null) {
-    this.pushLocalCategoryId.set(val);
-    this.confirmMismatchPush.set(false);
-  }
-
-  onSelectMoodleCategory(val: number) {
-    this.selectedMoodleCategoryId.set(Number(val) || 0);
-    this.confirmMismatchPush.set(false);
-  }
-
-  async switchToOriginMoodleTarget(originCmid: number, originCategoryId: number) {
-    this.confirmMismatchPush.set(false);
-    this.errorMessage.set(null);
-    if (originCmid > 0 && originCmid !== this.selectedCmid()) {
-      this.loadingQbanks.set(true);
-      try {
-        const cats = await this.moodleSync.listCategories(originCmid);
-        this.qbanks.set([
-          { cmid: originCmid, instanceid: 0, contextid: 0, name: `Question Bank (cmid: ${originCmid})` },
-        ]);
-        this.selectedCmid.set(originCmid);
-        this.moodleCategories.set(cats);
-      } catch (err: any) {
-        this.errorMessage.set(err?.message || 'Could not load original Moodle Question Bank.');
-        return;
-      } finally {
-        this.loadingQbanks.set(false);
-      }
-    }
-    if (originCategoryId > 0 && this.moodleCategories().some(c => c.id === originCategoryId)) {
-      this.selectedMoodleCategoryId.set(originCategoryId);
-    }
-  }
-
-  onVisibleChange(val: boolean) {
-    this.visibleChange.emit(val);
-  }
-
-  private currentPushSignature(): string {
-    const ids = this.scopedPushQuestions().map(q => q.id).sort().join(',');
-    return `push:${this.pushLocalCategoryId() || ''}:${this.selectedCmid()}:${this.selectedMoodleCategoryId()}:${ids}`;
-  }
-
-  private currentPullSignature(): string {
-    return `pull:${this.selectedCmid()}:${this.selectedMoodleCategoryId()}:${this.targetLocalCategoryId() || ''}`;
-  }
-
-  isAlreadyPushed(): boolean {
-    return this.lastCompletedSignature() === this.currentPushSignature();
-  }
-
-  isAlreadyPulled(): boolean {
-    return this.lastCompletedSignature() === this.currentPullSignature();
-  }
-
-  canExecutePush(): boolean {
-    return (
-      !this.syncing() &&
-      !this.isAlreadyPushed() &&
-      !!this.selectedCmid() &&
-      !!this.selectedMoodleCategoryId() &&
-      !!this.pushLocalCategoryId() &&
-      this.scopedPushQuestions().length > 0 &&
-      (!this.mismatchWarning() || this.confirmMismatchPush())
-    );
-  }
-
-  canExecutePull(): boolean {
-    return (
-      !this.syncing() &&
-      !this.isAlreadyPulled() &&
-      !!this.selectedCmid() &&
-      !!this.selectedMoodleCategoryId() &&
-      (this.localCategories.length === 0 || !!this.targetLocalCategoryId())
-    );
-  }
-
-  footerHelperText(): string {
-    if (this.mode() === 'pull') {
-      if (this.isAlreadyPulled()) return 'Already pulled into this local category.';
-      if (!this.selectedCmid()) return 'Still needed: a Moodle course.';
-      if (!this.selectedMoodleCategoryId()) return 'Still needed: a Moodle category.';
-      if (this.localCategories.length > 0 && !this.targetLocalCategoryId()) {
-        return 'Still needed: a local category.';
-      }
-      return 'Questions will arrive as drafts for you to review.';
-    }
-
-    // Push mode
-    if (this.isAlreadyPushed()) return 'Already pushed to this Moodle category.';
-    if (this.readyQuestions.length === 0) return 'No ready questions to push.';
-    if (!this.pushLocalCategoryId()) return 'Still needed: a local category.';
-    if (!this.selectedCmid()) return 'Still needed: a Moodle course.';
-    if (!this.selectedMoodleCategoryId()) return 'Still needed: a Moodle category.';
-    if (this.mismatchWarning() && !this.confirmMismatchPush()) {
-      return 'Confirm category mismatch or switch to original.';
-    }
-    const count = this.scopedPushQuestions().length;
-    return `${count} ${count === 1 ? 'question' : 'questions'} will be added to Moodle.`;
-  }
-
-  private parseMoodleTarget(raw: string): { courseId?: number; cmid?: number; catId?: number } {
-    const trimmed = raw.trim();
-    if (/^\d+$/.test(trimmed)) {
-      return { courseId: Number(trimmed) };
-    }
+    this.lastRetryFn = () => this.onSelectCourse(id);
+    this.loadingCourseData.set(true);
     try {
-      const normalized = /^https?:\/\//i.test(trimmed) ? trimmed : `http://placeholder/${trimmed.replace(/^\/+/, '')}`;
-      const url = new URL(normalized);
-      const cmidParam = Number(url.searchParams.get('cmid'));
-      const courseIdParam = Number(url.searchParams.get('courseid') || (url.pathname.includes('/course/') ? url.searchParams.get('id') : 0));
-      const catRaw = url.searchParams.get('cat') || '';
-      const catId = Number(catRaw.split(',')[0]);
-      return {
-        courseId: courseIdParam > 0 ? courseIdParam : undefined,
-        cmid: cmidParam > 0 ? cmidParam : undefined,
-        catId: catId > 0 ? catId : undefined,
-      };
-    } catch {
-      return {};
-    }
-  }
-
-  async loadQbanks() {
-    const parsed = this.parseMoodleTarget(this.moodleTargetInput());
-    if (!parsed.courseId && !parsed.cmid) {
-      this.errorMessage.set('Enter a valid Moodle Course ID (e.g. 2) or paste a Moodle Course / Question Bank URL.');
-      return;
-    }
-
-    this.loadingQbanks.set(true);
-    this.errorMessage.set(null);
-    this.successMessage.set(null);
-    this.qbanks.set([]);
-    this.moodleCategories.set([]);
-    this.selectedCmid.set(0);
-    this.selectedMoodleCategoryId.set(0);
-
-    try {
-      // Direct mod_qbank URL support: e.g. /question/edit.php?cmid=36&cat=19,1848
-      if (parsed.cmid) {
-        this.courseId.set(parsed.courseId || 0);
-        this.qbanks.set([
-          { cmid: parsed.cmid, instanceid: 0, contextid: 0, name: `Question Bank (cmid: ${parsed.cmid})` },
-        ]);
-        this.selectedCmid.set(parsed.cmid);
-        const cats = await this.moodleSync.listCategories(parsed.cmid);
-        this.moodleCategories.set(cats);
+      const qbanks = await this.moodleSync.listQbanks(id);
+      this.qbanks.set(qbanks);
+      if (qbanks.length === 0) {
+        this.selectedCmid.set(0);
+        this.moodleCategories.set([]);
         this.selectedMoodleCategoryId.set(0);
+        this.courseLoaded.set(true);
         return;
       }
 
-      const cid = parsed.courseId!;
-      this.courseId.set(cid);
-      try {
-        const list = await this.moodleSync.listQbanks(cid);
-        this.qbanks.set(list);
-        if (list.length === 0) {
-          this.errorMessage.set('No mod_qbank Question Bank activities found in this Moodle 5.0+ course.');
-        } else if (list.length === 1) {
-          await this.onSelectQbank(list[0].cmid);
-        }
-      } catch (courseErr: any) {
-        // Fallback: if the user typed a Question Bank cmid (like 36) instead of a Course ID, try loading it as cmid
-        const msg = String(courseErr?.message || '');
-        if (msg.includes('invalidrecord') || msg.includes('course')) {
-          const cats = await this.moodleSync.listCategories(cid);
-          this.courseId.set(0);
-          this.qbanks.set([
-            { cmid: cid, instanceid: 0, contextid: 0, name: `Question Bank (cmid: ${cid})` },
-          ]);
-          this.selectedCmid.set(cid);
-          this.moodleCategories.set(cats);
-          return;
-        }
-        throw courseErr;
-      }
+      const firstCmid = qbanks[0].cmid;
+      this.selectedCmid.set(firstCmid);
+      await this.loadCategoriesAndQuestions(id, firstCmid);
+      this.courseLoaded.set(true);
     } catch (err: any) {
-      this.errorMessage.set(err?.message || 'Could not load Moodle Question Banks.');
+      this.handleConnectionError(err, true);
     } finally {
-      this.loadingQbanks.set(false);
+      this.loadingCourseData.set(false);
     }
   }
 
-  async refreshMoodleCategories(cmid: number) {
-    if (!cmid) return;
+  async findCourseByLink() {
+    const raw = this.courseLinkInput().trim();
+    if (!raw) return;
+    this.wrongLinkMessage.set(null);
+    this.connectionError.set(null);
+    this.courseLoaded.set(false);
+    this.incomingQuestions.set([]);
+    this.selectedIncomingKeys.set(new Set());
+
+    this.lastRetryFn = () => this.findCourseByLink();
+    this.loadingCourseData.set(true);
     try {
-      const cats = await this.moodleSync.listCategories(cmid);
-      this.moodleCategories.set(cats);
-    } catch {}
+      const res = await this.moodleSync.resolveCourseTarget(raw);
+      this.selectedCourseId.set(res.courseid);
+      this.qbanks.set(res.qbanks);
+      this.selectedCmid.set(res.cmid);
+      this.moodleCategories.set(res.categories);
+
+      const bestCat =
+        res.categoryid ||
+        res.categories.find((c) => c.questioncount > 0)?.id ||
+        res.categories[0]?.id ||
+        0;
+      this.selectedMoodleCategoryId.set(bestCat);
+
+      if (res.cmid && bestCat) {
+        await this.loadIncomingQuestionsFromCategory(res.courseid, res.cmid, bestCat);
+      }
+      this.courseLoaded.set(true);
+    } catch (err: any) {
+      if (err instanceof MoodleSyncError && err.code === 'INVALID_COURSE_URL') {
+        this.wrongLinkMessage.set(
+          'This is not a Moodle course link. Open the course in Moodle, copy the address and paste it here. Or type only the course ID number.'
+        );
+      } else {
+        this.handleConnectionError(err, true);
+      }
+    } finally {
+      this.loadingCourseData.set(false);
+    }
   }
 
   async onSelectQbank(cmid: number) {
     const id = Number(cmid) || 0;
     this.selectedCmid.set(id);
-    this.moodleCategories.set([]);
-    this.selectedMoodleCategoryId.set(0);
     if (!id) return;
-
-    this.errorMessage.set(null);
+    this.loadingCourseData.set(true);
+    this.connectionError.set(null);
+    this.lastRetryFn = () => this.onSelectQbank(id);
     try {
-      const cats = await this.moodleSync.listCategories(id);
-      this.moodleCategories.set(cats);
+      await this.loadCategoriesAndQuestions(this.selectedCourseId(), id);
     } catch (err: any) {
-      this.errorMessage.set(err?.message || 'Could not load Moodle categories.');
-    }
-  }
-
-  async executePush() {
-    const cmid = this.selectedCmid();
-    const categoryid = this.selectedMoodleCategoryId();
-    const courseid = Number(this.courseId()) || 0;
-    const questionsToPush = this.scopedPushQuestions();
-    if (!cmid || !categoryid || !this.pushLocalCategoryId() || questionsToPush.length === 0) return;
-    if (this.mismatchWarning() && !this.confirmMismatchPush()) return;
-
-    this.syncing.set(true);
-    this.errorMessage.set(null);
-    this.successMessage.set(null);
-
-    try {
-      const answersMap = new Map<string, any[]>();
-      for (const q of questionsToPush) {
-        answersMap.set(q.id, q.answers || []);
-      }
-
-      const xml = this.importExport.exportMoodleXML(
-        questionsToPush,
-        answersMap,
-        this.localCategories as any[]
-      );
-
-      const res = await this.moodleSync.pushXmlToMoodle({
-        courseid,
-        cmid,
-        categoryid,
-        xml,
-        questionIds: questionsToPush.map(q => q.id),
-        localCategoryId: this.pushLocalCategoryId() === '__uncategorized__' ? null : this.pushLocalCategoryId(),
-      });
-
-      const updated = Number(res.updatedcount || 0);
-      const created = Number(res.createdcount ?? res.importedcount ?? 0);
-      const breakdown = updated > 0
-        ? ` (${updated} updated in place as new version, ${created} new)`
-        : '';
-      this.successMessage.set(
-        `Pushed ${res.importedcount} question(s)${breakdown} into Moodle category "${res.categoryname}".`
-      );
-      this.lastCompletedSignature.set(this.currentPushSignature());
-      this.syncCompleted.emit({ direction: 'push', count: res.importedcount });
-      // Refresh Moodle category question counts so the dropdown reflects newly added questions immediately
-      this.refreshMoodleCategories(cmid);
-    } catch (err: any) {
-      this.errorMessage.set(err?.message || 'Failed to push questions to Moodle.');
+      this.handleConnectionError(err, true);
     } finally {
-      this.syncing.set(false);
+      this.loadingCourseData.set(false);
     }
   }
 
-  async executePull() {
-    const cmid = this.selectedCmid();
-    const categoryid = this.selectedMoodleCategoryId();
-    const courseid = Number(this.courseId()) || 0;
-    if (!cmid || !categoryid) return;
-    if (this.localCategories.length > 0 && !this.targetLocalCategoryId()) {
-      this.errorMessage.set('Please select a local category before importing.');
-      return;
+  async onSelectSourceMoodleCategory(catId: number) {
+    const id = Number(catId) || 0;
+    this.selectedMoodleCategoryId.set(id);
+    if (!id || !this.selectedCmid()) return;
+    this.loadingCourseData.set(true);
+    this.connectionError.set(null);
+    this.lastRetryFn = () => this.onSelectSourceMoodleCategory(id);
+    try {
+      await this.loadIncomingQuestionsFromCategory(this.selectedCourseId(), this.selectedCmid(), id);
+    } catch (err: any) {
+      this.handleConnectionError(err, true);
+    } finally {
+      this.loadingCourseData.set(false);
     }
+  }
 
-    const user = this.supabase.currentUser();
-    if (!user) {
-      this.errorMessage.set('You must be signed in to import questions.');
-      return;
+  private async loadCategoriesAndQuestions(courseid: number, cmid: number) {
+    const cats = await this.moodleSync.listCategories(cmid);
+    this.moodleCategories.set(cats);
+    const bestCat = cats.find((c) => c.questioncount > 0)?.id || cats[0]?.id || 0;
+    this.selectedMoodleCategoryId.set(bestCat);
+    if (bestCat) {
+      await this.loadIncomingQuestionsFromCategory(courseid, cmid, bestCat);
+    } else {
+      this.incomingQuestions.set([]);
+      this.selectedIncomingKeys.set(new Set());
     }
+  }
+
+  private async loadIncomingQuestionsFromCategory(courseid: number, cmid: number, categoryid: number) {
+    const res = await this.moodleSync.pullXmlFromMoodle({
+      courseid,
+      cmid,
+      categoryid,
+      logSync: false,
+    });
+    const parsed = this.importExport.parseMoodleXML(res.xml || '');
+    const items: IncomingMoodleQuestion[] = parsed.map((pq, idx) => {
+      const moodleId = String(pq.id_number || '').trim();
+      const alreadyHere = !!moodleId && this.existingMoodleIds.has(moodleId);
+      const title = this.stripHtml(pq.question_text || pq.name) || `Question ${idx + 1}`;
+      return {
+        key: moodleId || `idx_${idx}_${title.slice(0, 24)}`,
+        moodleId,
+        title,
+        qtype: pq.qtype || 'multichoice',
+        alreadyHere,
+        parsed: pq,
+      };
+    });
+    this.incomingQuestions.set(items);
+    // By default, tick only questions that are NOT already here
+    this.selectedIncomingKeys.set(new Set(items.filter((i) => !i.alreadyHere).map((i) => i.key)));
+  }
+
+  toggleIncomingKey(key: string) {
+    const next = new Set(this.selectedIncomingKeys());
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    this.selectedIncomingKeys.set(next);
+  }
+
+  toggleChooseAllIncoming() {
+    if (this.isAllIncomingSelected()) {
+      this.selectedIncomingKeys.set(new Set());
+    } else {
+      const nonDups = this.incomingQuestions().filter((q) => !q.alreadyHere).map((q) => q.key);
+      this.selectedIncomingKeys.set(new Set(nonDups));
+    }
+  }
+
+  toggleSendId(id: string) {
+    const next = new Set(this.selectedSendIds());
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    this.selectedSendIds.set(next);
+  }
+
+  toggleChooseAllSend() {
+    if (this.isAllSendSelected()) {
+      this.selectedSendIds.set(new Set());
+    } else {
+      this.selectedSendIds.set(new Set(this.readyQuestions.map((q) => q.id)));
+    }
+  }
+
+  private handleConnectionError(err: any, noChangesMade: boolean) {
+    const details =
+      err instanceof MoodleSyncError
+        ? `[${err.code}] ${err.details}`
+        : String(err?.message || err || 'Unknown error');
+    this.connectionError.set({ details, noChangesMade });
+  }
+
+  async retryLastAction() {
+    if (this.lastRetryFn) {
+      await this.lastRetryFn();
+    }
+  }
+
+  async runSync() {
+    if (!this.canSubmit() || this.syncing()) return;
+    if (this.mode() === 'get') {
+      await this.executeGet();
+    } else {
+      await this.executeSend();
+    }
+  }
+
+  private async executeGet() {
+    const user = this.supabase.currentUser();
+    if (!user) return;
+
+    const pickedKeys = this.selectedIncomingKeys();
+    const chosen = this.incomingQuestions().filter((q) => pickedKeys.has(q.key));
+    if (chosen.length === 0) return;
 
     this.syncing.set(true);
-    this.errorMessage.set(null);
-    this.successMessage.set(null);
+    this.connectionError.set(null);
+
+    let succeeded = 0;
+    const failed: { name: string; reason: string }[] = [];
+    const courseid = this.selectedCourseId();
+    const cmid = this.selectedCmid();
+    const categoryid = this.selectedMoodleCategoryId();
+    const catName = this.moodleCategories().find((c) => c.id === categoryid)?.name || '';
 
     try {
-      const res = await this.moodleSync.pullXmlFromMoodle({ courseid, cmid, categoryid });
-      const parsed = this.importExport.parseMoodleXML(res.xml || '');
-      if (!parsed.length) {
-        this.errorMessage.set('No supported questions were returned from that Moodle category.');
-        return;
-      }
-
-      let inserted = 0;
-      let firstInsertError: string | null = null;
-      for (const pq of parsed) {
+      for (const item of chosen) {
+        const pq = item.parsed;
         const { data: newQ, error: qErr } = await this.supabase.db
           .from('questions')
           .insert({
-            name: pq.name || 'Imported from Moodle',
+            name: pq.name || item.title.slice(0, 80),
             question_text: pq.question_text,
             qtype: pq.qtype || 'multichoice',
             status: 'draft',
-            category_id: this.targetLocalCategoryId() || null,
+            category_id: this.targetLocalCategoryId(),
             created_by: user.id,
+            id_number: item.moodleId || null,
             metadata: {
               ...(pq.metadata || {}),
               author_id: user.id,
               author_name: this.supabase.currentUserName,
               author_email: user.email,
-              moodle_id_number: pq.id_number || null,
+              moodle_question_id: item.moodleId || null,
+              moodle_id_number: item.moodleId || null,
               moodle_import_course_id: courseid,
               moodle_import_cmid: cmid,
-              moodle_import_bank_name: this.qbanks().find(b => b.cmid === cmid)?.name || '',
               moodle_import_category_id: categoryid,
-              moodle_import_category_name: res.categoryname || this.moodleCategories().find(c => c.id === categoryid)?.name || '',
+              moodle_import_category_name: catName,
             },
           })
           .select('id')
           .single();
 
         if (qErr || !newQ) {
-          if (!firstInsertError) {
-            firstInsertError = qErr?.message || 'Unknown database insert error';
-          }
-          console.error('[moodle-sync] Pull insert failed:', qErr);
+          failed.push({ name: item.title, reason: qErr?.message || 'Could not save draft.' });
           continue;
         }
 
         if (pq.answers && pq.answers.length > 0) {
           const { error: aErr } = await this.supabase.db.from('answers').insert(
-            pq.answers.map(a => ({
+            pq.answers.map((a) => ({
               question_id: newQ.id,
               answer_text: a.answer_text,
-              fraction: a.fraction,
+              fraction: a.fraction, // Preserves exact percentage e.g. 33.33333
               feedback: a.feedback || '',
             }))
           );
           if (aErr) {
-            console.error('[moodle-sync] Pull answers insert failed:', aErr);
+            failed.push({ name: item.title, reason: `Saved question, but answers failed: ${aErr.message}` });
+            continue;
           }
         }
-        inserted++;
+
+        if (item.moodleId) {
+          this.existingMoodleIds.add(item.moodleId);
+        }
+        succeeded++;
       }
 
-      if (inserted === 0 && firstInsertError) {
-        this.errorMessage.set(`Could not save pulled questions: ${firstInsertError}`);
-        return;
+      this.finishSummary.set({ direction: 'get', succeededCount: succeeded, failed });
+      if (succeeded > 0) {
+        this.syncCompleted.emit({ direction: 'pull', count: succeeded });
       }
-
-      this.successMessage.set(
-        `Pulled ${inserted} question(s) from Moodle "${res.categoryname}" into Drafts.`
-      );
-      this.lastCompletedSignature.set(this.currentPullSignature());
-      this.syncCompleted.emit({ direction: 'pull', count: inserted });
     } catch (err: any) {
-      this.errorMessage.set(err?.message || 'Failed to pull questions from Moodle.');
+      this.handleConnectionError(err, succeeded === 0);
+    } finally {
+      this.syncing.set(false);
+    }
+  }
+
+  private async executeSend() {
+    const pickedIds = this.selectedSendIds();
+    const chosen = this.readyQuestions.filter((q) => pickedIds.has(q.id));
+    if (chosen.length === 0) return;
+
+    this.syncing.set(true);
+    this.connectionError.set(null);
+    this.lastRetryFn = () => this.executeSend();
+
+    try {
+      const items = chosen.map((q) => {
+        const answersMap = new Map<string, any[]>();
+        answersMap.set(q.id, q.answers || []);
+        const xml = this.importExport.exportMoodleXML([q], answersMap, this.localCategories as any[]);
+        return {
+          id: q.id,
+          name: this.stripHtml(q.question_text || q.name) || q.id,
+          xml,
+        };
+      });
+
+      const res = await this.moodleSync.pushItems({
+        courseid: this.selectedCourseId(),
+        cmid: this.selectedCmid(),
+        categoryid: this.selectedMoodleCategoryId(),
+        items,
+      });
+
+      this.finishSummary.set({
+        direction: 'send',
+        succeededCount: res.succeeded.length,
+        failed: res.failed.map((f) => ({ name: f.name, reason: f.reason })),
+      });
+
+      if (res.succeeded.length > 0) {
+        this.syncCompleted.emit({ direction: 'push', count: res.succeeded.length });
+      }
+    } catch (err: any) {
+      this.handleConnectionError(err, true);
     } finally {
       this.syncing.set(false);
     }

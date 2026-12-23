@@ -28,6 +28,34 @@ export interface MoodleCategoryItem {
   questioncount: number;
 }
 
+export interface ResolvedCourseTarget {
+  courseid: number;
+  cmid: number;
+  categoryid: number;
+  qbanks: MoodleQbankItem[];
+  categories: MoodleCategoryItem[];
+}
+
+export interface PushItemsResult {
+  succeeded: { id: string; name: string }[];
+  failed: { id: string; name: string; reason: string }[];
+  importedcount: number;
+  categoryid: number;
+  categoryname: string;
+}
+
+export class MoodleSyncError extends Error {
+  code: string;
+  details: string;
+
+  constructor(code: string, message: string, details = '') {
+    super(message);
+    this.name = 'MoodleSyncError';
+    this.code = code;
+    this.details = details || message;
+  }
+}
+
 const LTI_CTX_STORAGE_KEY = 'moodle_lti_context';
 
 @Injectable({
@@ -67,23 +95,32 @@ export class MoodleSyncService {
       body,
     });
     if (error) {
-      let detail = error.message || 'Failed to reach Moodle sync service';
+      let code = 'MOODLE_UNREACHABLE';
+      let message = error.message || 'Could not reach Moodle sync service.';
+      let details = error.message || 'Edge Function invocation failed.';
+
       const ctx = (error as any)?.context;
       if (ctx && typeof ctx.json === 'function') {
         try {
           const parsed = await ctx.json();
-          if (parsed?.error) detail = parsed.error;
+          if (parsed?.code) code = String(parsed.code);
+          if (parsed?.error) message = String(parsed.error);
+          if (parsed?.details) details = String(parsed.details);
         } catch {
           try {
             const text = await ctx.text();
-            if (text) detail = text;
+            if (text) details = text.slice(0, 500);
           } catch {}
         }
       }
-      throw new Error(detail);
+      throw new MoodleSyncError(code, message, details);
     }
-    if (data?.error) {
-      throw new Error(data.error);
+    if (data?.error || data?.ok === false) {
+      throw new MoodleSyncError(
+        String(data?.code || 'MOODLE_ERROR'),
+        String(data?.error || 'Moodle sync failed.'),
+        String(data?.details || data?.error || '')
+      );
     }
     return data as T;
   }
@@ -94,6 +131,20 @@ export class MoodleSyncService {
       search,
     });
     return res.courses || [];
+  }
+
+  async resolveCourseTarget(input: string): Promise<ResolvedCourseTarget> {
+    const res = await this.invokeSync<ResolvedCourseTarget & { ok: boolean }>({
+      action: 'resolve_course',
+      input,
+    });
+    return {
+      courseid: res.courseid || 0,
+      cmid: res.cmid || 0,
+      categoryid: res.categoryid || 0,
+      qbanks: res.qbanks || [],
+      categories: res.categories || [],
+    };
   }
 
   async listQbanks(courseid: number): Promise<MoodleQbankItem[]> {
@@ -110,6 +161,20 @@ export class MoodleSyncService {
       cmid,
     });
     return res.categories || [];
+  }
+
+  async pushItems(params: {
+    courseid: number;
+    cmid: number;
+    categoryid: number;
+    items: { id: string; name: string; xml: string }[];
+    localCategoryId?: string | null;
+  }): Promise<PushItemsResult> {
+    const res = await this.invokeSync<{ ok: boolean; result: PushItemsResult }>({
+      action: 'push_items',
+      ...params,
+    });
+    return res.result;
   }
 
   async pushXmlToMoodle(params: {
@@ -131,6 +196,7 @@ export class MoodleSyncService {
     courseid: number;
     cmid: number;
     categoryid: number;
+    logSync?: boolean;
   }): Promise<{ xml: string; questioncount: number; categoryname: string }> {
     const res = await this.invokeSync<{ ok: boolean; result: any }>({
       action: 'pull_xml',

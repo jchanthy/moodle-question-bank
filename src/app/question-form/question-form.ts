@@ -22,11 +22,11 @@ import { AutoComplete } from 'primeng/autocomplete';
 })
 export class QuestionFormComponent implements OnInit, OnDestroy {
   private fb = inject(FormBuilder);
-  private supabase = inject(SupabaseService);
+  public supabase = inject(SupabaseService);
   private importExport = inject(ImportExportService);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
-  private notificationService = inject(NotificationService);
+  public notificationService = inject(NotificationService);
   public spellCheckService = inject(KhmerSpellCheckService);
   public qualityService = inject(QuestionQualityService);
   private collabService = inject(QuestionCollaborationService);
@@ -168,6 +168,315 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
   
   // Difficulty Level Selection Mapped to Tags (Easy = L1, Medium = L2, Hard = L3)
   difficulty = signal<string>('');
+
+  // --- REDESIGNED 3-STEP WIZARD STATE ---
+  showHeaderMenu = signal(false);
+  wizardStep = signal<1 | 2 | 3>(1);
+
+  async signOut() {
+    this.showHeaderMenu.set(false);
+    await this.supabase.db.auth.signOut();
+    this.router.navigate(['/auth']);
+  }
+  customScoresMode = signal(false);
+  expandedAnswerFeedback = signal<Set<number>>(new Set());
+  formTick = signal(0);
+  spellCheckNotice = signal<string | null>(null);
+  submitErrorMessage = signal<string | null>(null);
+
+  readonly customFractionChoices = [
+    { label: '100% (Correct)', value: 100 },
+    { label: '50%', value: 50 },
+    { label: '33.33333%', value: 33.33333 },
+    { label: '25%', value: 25 },
+    { label: '20%', value: 20 },
+    { label: '0% (Wrong)', value: 0 },
+    { label: '−25% (Penalty)', value: -25 },
+    { label: '−33.33333% (Penalty)', value: -33.33333 },
+    { label: '−50% (Penalty)', value: -50 },
+    { label: '−100% (Penalty)', value: -100 }
+  ];
+
+  private bumpFormTick() {
+    this.formTick.update(v => v + 1);
+  }
+
+  private stripWizardHtml(html: any): string {
+    return String(html || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+
+  wizardChecklist = computed(() => {
+    this.formTick();
+    const raw = this.questionForm.getRawValue();
+    const qtype = raw.qtype || 'multichoice';
+    const hasQuestion = this.stripWizardHtml(raw.question_text).length > 0;
+    const hasCategory = !!raw.category_id;
+
+    const answers = (raw.answers || []) as any[];
+    let hasAnswers = true;
+    let hasCorrect = true;
+
+    if (qtype === 'multichoice') {
+      const filled = answers.filter(a => this.stripWizardHtml(a?.answer_text).length > 0 || !!a?.image_url);
+      hasAnswers = filled.length >= 2;
+      const sum = answers
+        .filter(a => Number(a?.fraction || 0) > 0)
+        .reduce((acc, a) => acc + Number(a?.fraction || 0), 0);
+      hasCorrect = sum >= 99.5;
+    } else if (qtype === 'truefalse') {
+      hasAnswers = true;
+      hasCorrect = answers.some(a => Number(a?.fraction || 0) > 0);
+    } else if (qtype === 'shortanswer' || qtype === 'numerical') {
+      hasAnswers = answers.some(a => this.stripWizardHtml(a?.answer_text).length > 0);
+      hasCorrect = answers.some(a => Number(a?.fraction || 0) > 0 && this.stripWizardHtml(a?.answer_text).length > 0);
+    } else if (qtype === 'matching') {
+      const pairs = answers.filter(a => this.stripWizardHtml(a?.match_subquestion).length > 0 && this.stripWizardHtml(a?.match_answer).length > 0);
+      hasAnswers = pairs.length >= 2;
+      hasCorrect = pairs.length >= 2;
+    } else if (qtype === 'essay') {
+      hasAnswers = true;
+      hasCorrect = true;
+    }
+
+    return [
+      { key: 'question', step: 1 as const, done: hasQuestion, label: 'Write the question' },
+      { key: 'category', step: 1 as const, done: hasCategory, label: 'Choose a category' },
+      { key: 'answers', step: 2 as const, done: hasAnswers, label: 'Write the answers' },
+      { key: 'correct', step: 2 as const, done: hasCorrect, label: 'Mark the correct answer' }
+    ];
+  });
+
+  wizardTips = computed(() => {
+    this.formTick();
+    const raw = this.questionForm.getRawValue();
+    return [
+      {
+        key: 'feedback',
+        step: 3 as const,
+        done: this.stripWizardHtml(raw.general_feedback).length > 0,
+        label: 'Explain the correct answer, so students learn from it'
+      },
+      {
+        key: 'bloom',
+        step: 3 as const,
+        done: !!raw.bloom_level,
+        label: 'Choose the thinking level'
+      }
+    ];
+  });
+
+  wizardStep1TodoCount = computed(() =>
+    this.wizardChecklist().filter(item => item.step === 1 && !item.done).length
+  );
+
+  wizardStep2TodoCount = computed(() =>
+    this.wizardChecklist().filter(item => item.step === 2 && !item.done).length
+  );
+
+  wizardFixCount = computed(() =>
+    this.wizardChecklist().filter(item => !item.done).length
+  );
+
+  setWizardStep(step: 1 | 2 | 3) {
+    this.wizardStep.set(step);
+    this.isPreviewMode.set(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  setSingleAnswerMode(isSingle: boolean) {
+    this.questionForm.get('single')?.setValue(isSingle);
+    if (isSingle) {
+      let keptFirst = false;
+      this.answers.controls.forEach(ctrl => {
+        const val = Number(ctrl.get('fraction')?.value || 0);
+        if (val > 0 && !keptFirst) {
+          ctrl.get('fraction')?.setValue(100, { emitEvent: false });
+          keptFirst = true;
+        } else if (val > 0) {
+          ctrl.get('fraction')?.setValue(0, { emitEvent: false });
+        }
+      });
+    } else {
+      this.autoBalanceGrades(true);
+    }
+    this.bumpFormTick();
+  }
+
+  toggleAnswerFeedbackBox(index: number) {
+    const next = new Set(this.expandedAnswerFeedback());
+    if (next.has(index)) {
+      next.delete(index);
+    } else {
+      next.add(index);
+    }
+    this.expandedAnswerFeedback.set(next);
+  }
+
+  isAnswerFeedbackOpen(index: number): boolean {
+    if (this.expandedAnswerFeedback().has(index)) return true;
+    const val = this.answers.at(index)?.get('feedback')?.value;
+    return !!(val && String(val).trim().length > 0);
+  }
+
+  formatAnswerScoreLabel(index: number): string {
+    const fraction = Number(this.answers.at(index)?.get('fraction')?.value || 0);
+    if (fraction > 0) {
+      const formatted = Number.isInteger(fraction) ? String(fraction) : String(Number(fraction.toFixed(2)));
+      return `Correct, ${formatted}%`;
+    }
+    if (fraction < 0) {
+      const abs = Math.abs(fraction);
+      const formatted = Number.isInteger(abs) ? String(abs) : String(Number(abs.toFixed(2)));
+      return `Wrong, \u2212${formatted}%`;
+    }
+    return 'Wrong';
+  }
+
+  showSpellPanel = signal(false);
+
+  spellErrorItems = computed(() => {
+    const items: {
+      id: string;
+      location: string;
+      answerIndex: number | null;
+      word: string;
+      before: string;
+      after: string;
+      startIndex: number;
+      endIndex: number;
+      suggestions: string[];
+    }[] = [];
+
+    const qText = String(this.questionForm.get('question_text')?.value || '');
+    const qReport = this.spellCheckReport();
+    if (qReport) {
+      for (const t of qReport.tokens) {
+        if (!t.isValid && t.isKhmer && t.text.trim().length > 0) {
+          const bStart = Math.max(0, t.startIndex - 18);
+          const aEnd = Math.min(qText.length, t.endIndex + 22);
+          items.push({
+            id: `q_${t.startIndex}_${t.text}`,
+            location: 'Question',
+            answerIndex: null,
+            word: t.text,
+            before: (bStart > 0 ? '…' : '') + qText.slice(bStart, t.startIndex),
+            after: qText.slice(t.endIndex, aEnd) + (aEnd < qText.length ? '…' : ''),
+            startIndex: t.startIndex,
+            endIndex: t.endIndex,
+            suggestions: this.spellCheckService.getSuggestions(t.text, 4),
+          });
+        }
+      }
+    }
+
+    const ansReports = this.answerSpellReports();
+    ansReports.forEach((rep, idx) => {
+      if (!rep) return;
+      const aText = String(this.answers.at(idx)?.get('answer_text')?.value || '');
+      for (const t of rep.tokens) {
+        if (!t.isValid && t.isKhmer && t.text.trim().length > 0) {
+          const bStart = Math.max(0, t.startIndex - 18);
+          const aEnd = Math.min(aText.length, t.endIndex + 22);
+          items.push({
+            id: `a${idx}_${t.startIndex}_${t.text}`,
+            location: `Answer ${idx + 1}`,
+            answerIndex: idx,
+            word: t.text,
+            before: (bStart > 0 ? '…' : '') + aText.slice(bStart, t.startIndex),
+            after: aText.slice(t.endIndex, aEnd) + (aEnd < aText.length ? '…' : ''),
+            startIndex: t.startIndex,
+            endIndex: t.endIndex,
+            suggestions: this.spellCheckService.getSuggestions(t.text, 4),
+          });
+        }
+      }
+    });
+
+    return items;
+  });
+
+  hasAnswerSpellErrors(index: number): boolean {
+    const rep = this.answerSpellReports()[index];
+    return !!(rep && rep.errorCount > 0);
+  }
+
+  getSpellHighlightTokens(report: SpellCheckReport | null): SpellCheckToken[] {
+    return report?.tokens || [];
+  }
+
+  jumpToSpellError(answerIndex: number | null) {
+    this.setWizardStep(answerIndex === null ? 1 : 2);
+  }
+
+  syncWizardSpellScroll(event: Event, key: 'q' | number) {
+    const el = event.target as HTMLElement;
+    const parent = el?.parentElement;
+    if (!parent) return;
+    const backdrop = parent.querySelector('.qf-spell-backdrop') as HTMLElement | null;
+    if (!backdrop) return;
+    if (key === 'q') {
+      backdrop.scrollTop = el.scrollTop;
+    } else {
+      backdrop.scrollLeft = el.scrollLeft;
+    }
+  }
+
+  applySpellFixItem(item: { answerIndex: number | null; word: string; startIndex: number; endIndex: number }, replacement: string) {
+    if (item.answerIndex === null) {
+      const ctrl = this.questionForm.get('question_text');
+      const current = String(ctrl?.value || '');
+      const updated = current.slice(0, item.startIndex) === current.slice(0, item.startIndex) && current.slice(item.startIndex, item.endIndex) === item.word
+        ? current.slice(0, item.startIndex) + replacement + current.slice(item.endIndex)
+        : current.replace(item.word, replacement);
+      ctrl?.setValue(updated);
+    } else {
+      const ctrl = this.answers.at(item.answerIndex)?.get('answer_text');
+      const current = String(ctrl?.value || '');
+      const updated = current.slice(item.startIndex, item.endIndex) === item.word
+        ? current.slice(0, item.startIndex) + replacement + current.slice(item.endIndex)
+        : current.replace(item.word, replacement);
+      ctrl?.setValue(updated);
+    }
+    this.runSpellCheck();
+    const remaining = this.spellCheckErrorsCount();
+    this.spellCheckNotice.set(
+      remaining === 0
+        ? 'All Khmer spelling errors fixed.'
+        : `Found ${remaining} possible Khmer spelling ${remaining === 1 ? 'error' : 'errors'}.`
+    );
+  }
+
+  keepSpellWord(word: string) {
+    this.spellCheckService.addToCustomDictionary(word);
+    this.runSpellCheck();
+    const remaining = this.spellCheckErrorsCount();
+    this.spellCheckNotice.set(
+      remaining === 0
+        ? 'No Khmer spelling errors found.'
+        : `Found ${remaining} possible Khmer spelling ${remaining === 1 ? 'error' : 'errors'}.`
+    );
+  }
+
+  triggerKhmerSpellCheck() {
+    this.spellCheckActive.set(true);
+    this.runSpellCheck();
+    this.showSpellPanel.set(true);
+    const total = this.spellCheckErrorsCount();
+    if (total === 0) {
+      this.spellCheckNotice.set('No Khmer spelling errors found.');
+      this.showToast('No Khmer spelling errors found.', 'success');
+    } else {
+      this.spellCheckNotice.set(`Found ${total} possible Khmer spelling ${total === 1 ? 'error' : 'errors'}.`);
+    }
+  }
+
+  ensureQuestionNameBeforeSave() {
+    const nameCtrl = this.questionForm.get('name');
+    const qText = this.stripWizardHtml(this.questionForm.get('question_text')?.value);
+    if (nameCtrl && !String(nameCtrl.value || '').trim() && qText) {
+      nameCtrl.setValue(qText.slice(0, 80), { emitEvent: false });
+    }
+  }
   
   // Preview Testing State
   studentSelectedAnswers = signal<number[]>([]);
@@ -227,20 +536,11 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
         this.lastTextareaCaretPos = el.selectionStart ?? null;
       }
     }
-    setTimeout(() => {
-      this.handleTextSelection(event, false);
-    }, 30);
   }
 
   @HostListener('document:dblclick', ['$event'])
-  onDocumentDoubleClick(event: MouseEvent) {
-    const target = event.target as HTMLElement;
-    if (target?.closest('.dict-lookup-popup') || target?.closest('.spell-suggestion-popup')) {
-      return;
-    }
-    setTimeout(() => {
-      this.handleTextSelection(event, true);
-    }, 20);
+  onDocumentDoubleClick(_event: MouseEvent) {
+    // Dictionary lookup popup on double-click disabled
   }
 
   closeSelectionLookup(event?: MouseEvent) {
@@ -718,6 +1018,10 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
     this.dictReplacementSub = this.spellCheckService.replacement$.subscribe(({ typo, replacement }) => {
       this.applyReplacementFromDict(typo, replacement);
     });
+
+    // Keep wizard checklist & tips reactive to all form edits
+    this.questionForm.valueChanges.subscribe(() => this.bumpFormTick());
+    this.questionForm.statusChanges.subscribe(() => this.bumpFormTick());
 
     // Instantly scroll window to top when opening the form page
     window.scrollTo({ top: 0 });
@@ -1988,6 +2292,7 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
       control?.setValue(isCurrentlyCorrect ? 0 : 100);
       this.autoBalanceGrades(true);
     }
+    this.bumpFormTick();
   }
 
   autoBalanceGrades(silent = false) {
@@ -2641,15 +2946,18 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
 
   addAnswer() {
     this.answers.push(this.createAnswer(0));
+    this.bumpFormTick();
   }
 
   removeAnswer(index: number) {
     if (this.answers.length > 2) {
       this.answers.removeAt(index);
+      this.bumpFormTick();
     }
   }
 
   async onFormSubmit() {
+    this.ensureQuestionNameBeforeSave();
     const isAssistant = this.supabase.currentUserRole() === 'assistant_teacher';
     const targetStatus = isAssistant ? 'pending_teacher_review' : 'pending_review';
     if (this.isReady) {
@@ -2662,6 +2970,7 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
   }
 
   async saveDraft() {
+    this.ensureQuestionNameBeforeSave();
     await this.saveQuestion('draft', false);
   }
 
@@ -2704,9 +3013,19 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
   }
 
   async submitForReview() {
+    this.submitErrorMessage.set(null);
+    // If multiple answers have positive fractions, ensure single=false so multi-answer questions pass the 100% gate
+    const rawAnswers = (this.questionForm.get('answers')?.value || []) as any[];
+    const positiveCount = rawAnswers.filter(a => Number(a?.fraction || 0) > 0).length;
+    if (this.questionForm.get('qtype')?.value === 'multichoice' && positiveCount > 1 && this.questionForm.get('single')?.value !== false) {
+      this.questionForm.get('single')?.setValue(false, { emitEvent: false });
+    }
+
     const report = this.getLiveQualityReport();
     if (!report.passed) {
-      this.showToast(`Pre-Flight Gate Blocked: ${report.blockers[0].title}`, 'error');
+      const msg = `Pre-Flight Gate Blocked: ${report.blockers[0].title}`;
+      this.submitErrorMessage.set(msg);
+      this.showToast(msg, 'error');
       return;
     }
     const isAssistant = this.supabase.currentUserRole() === 'assistant_teacher';
@@ -2858,6 +3177,12 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
         (!this.isAdmin && (originalCreator !== user.id || dbCreator !== user.id))
       );
 
+      // Defer locking status ('pending_review' / 'pending_teacher_review') until AFTER
+      // answers are written so hardened_answers_insert_policy RLS is satisfied.
+      const deferReviewLock =
+        !this.isAdmin && (status === 'pending_review' || status === 'pending_teacher_review');
+      const writeStatus = deferReviewLock ? 'draft' : status;
+
       if (forceNewVersion) {
         const parentId = formValue.parent_id || questionId;
         
@@ -2878,7 +3203,7 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
           .from('questions')
           .insert({
             ...insertData,
-            status: status,
+            status: writeStatus,
             version: nextVersion,
             parent_id: parentId
           })
@@ -2907,7 +3232,7 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
         // created_by is intentionally excluded from updateData to satisfy RLS WITH CHECK.
         const { data: uData, error: uError } = await this.supabase.db
           .from('questions')
-          .update({ ...updateData, status: status })
+          .update({ ...updateData, status: writeStatus })
           .eq('id', questionId)
           .select();
 
@@ -2929,7 +3254,7 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
             .from('questions')
             .insert({
               ...insertData,
-              status: status,
+              status: writeStatus,
               version: nextVersion,
               parent_id: parentId
             })
@@ -2949,7 +3274,7 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
           .from('questions')
           .insert({
             ...insertData,
-            status: status,
+            status: writeStatus,
             version: 1
           })
           .select()
@@ -2994,6 +3319,15 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
         if (ansError) throw ansError;
       }
 
+      // Now that answers are safely inserted, transition status to pending_review / pending_teacher_review
+      if (deferReviewLock) {
+        const { error: lockErr } = await this.supabase.db
+          .from('questions')
+          .update({ status })
+          .eq('id', targetId);
+        if (lockErr) throw lockErr;
+      }
+
       // Normalize tags before syncing: split comma-joined strings and deduplicate
       const rawTags: string[] = formValue.tags || [];
       const cleanedTags = Array.from(new Set(
@@ -3032,7 +3366,13 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
           const title = forceNewVersion ? 'New Question Version' : 'Question Submitted for Review';
           
           let message = `${creatorName} submitted "${formValue.name}" for review.`;
-          if (forceNewVersion) {
+          // Defer locking status ('pending_review' / 'pending_teacher_review') until AFTER
+      // answers are written so hardened_answers_insert_policy RLS is satisfied.
+      const deferReviewLock =
+        !this.isAdmin && (status === 'pending_review' || status === 'pending_teacher_review');
+      const writeStatus = deferReviewLock ? 'draft' : status;
+
+      if (forceNewVersion) {
             const nextVersionVal = (formValue.version ? Number(formValue.version) + 1 : 2);
             message = `${creatorName} created a new version (v${nextVersionVal}) of "${formValue.name}"`;
           }

@@ -1,273 +1,302 @@
 <p-toast />
 
-<div class="min-h-screen bg-gray-50 p-6 md:p-12">
-  <div class="max-w-4xl mx-auto">
-    
-    <!-- Navigation Header -->
-    <div class="flex justify-between items-center mb-10">
-      <div class="flex items-center gap-4">
-        <button [routerLink]="supabase.currentUserRole() === 'admin' ? '/admin' : '/teacher'" class="w-10 h-10 flex items-center justify-center bg-white border border-gray-100 text-gray-400 rounded-none hover:text-blue-600 hover:shadow-sm transition-all group">
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 transition-transform group-hover:-translate-x-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+<div class="rr-shell">
+  <!-- CADT IDG Header -->
+  <header class="rr-header">
+    <div class="rr-header-inner">
+      <a [routerLink]="isAdminUser ? '/admin' : '/teacher'" title="Go to Home" class="inline-flex items-center shrink-0">
+        <img src="images/cadt-idg-logo.svg" alt="CADT Institute of Digital Governance" class="rr-logo" />
+      </a>
+
+      <nav [attr.aria-label]="isAdminUser ? 'Admin' : 'Teacher'" class="rr-nav">
+        <a [routerLink]="isAdminUser ? '/admin' : '/teacher'" class="rr-nav-link">
+          {{ isAdminUser ? 'Question Bank' : 'My Questions' }}
+        </a>
+      </nav>
+
+      <div class="rr-user-bar">
+        <a [routerLink]="isAdminUser ? '/admin' : '/teacher'" class="rr-header-btn no-underline" title="Notifications">
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
           </svg>
-        </button>
-        <div>
-          <h1 class="text-3xl font-extrabold text-gray-900 tracking-tight">Profile Settings</h1>
-          <p class="text-gray-500 mt-1">Manage your professional information and privacy.</p>
+          <span>Notifications</span>
+          <span *ngIf="notificationService.unreadCount() > 0" class="rr-unread-navy">
+            {{ notificationService.unreadCount() }}
+          </span>
+        </a>
+
+        <div class="relative">
+          <button type="button"
+            (click)="showHeaderMenu.set(!showHeaderMenu())"
+            class="rr-header-btn rr-profile-btn"
+            [class.is-blue]="showHeaderMenu()"
+            [attr.aria-expanded]="showHeaderMenu()"
+            aria-label="Profile menu">
+            <span class="rr-profile-avatar" aria-hidden="true">
+              <img *ngIf="profile.avatar_url"
+                [src]="profile.avatar_url"
+                alt=""
+                class="w-full h-full object-cover block" />
+              <span *ngIf="!profile.avatar_url">{{ profileInitial }}</span>
+            </span>
+            <span>{{ profile.full_name || supabase.currentUserName }}</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </button>
+
+          <div *ngIf="showHeaderMenu()" class="rr-menu-panel" role="menu">
+            <div class="rr-menu-user">
+              <div class="font-bold text-[#12284c]">{{ profile.full_name || supabase.currentUserName }}</div>
+              <div class="text-xs text-[#4d4d4d] mt-0.5">
+                {{ isAdminUser ? 'System Admin' : supabase.currentUserRole() === 'assistant_teacher' ? 'Assistant Teacher' : 'Teacher' }}
+              </div>
+              <div class="text-xs text-[#666666]">{{ supabase.currentUser()?.email }}</div>
+            </div>
+            <div class="rr-menu-section">
+              <a routerLink="/teacher/profile" (click)="showHeaderMenu.set(false)" class="rr-menu-item is-active no-underline">
+                My profile
+              </a>
+              <a [routerLink]="isAdminUser ? '/admin' : '/teacher'" (click)="showHeaderMenu.set(false)" class="rr-menu-item no-underline">
+                {{ isAdminUser ? 'Question Bank' : 'My Questions' }}
+              </a>
+            </div>
+            <div class="rr-menu-section">
+              <button type="button" role="menuitem" (click)="signOut()" class="rr-menu-item rr-menu-item--danger">
+                Log out
+              </button>
+            </div>
+          </div>
         </div>
       </div>
-      
-      <!-- <button (click)="signOut()" class="text-gray-400 hover:text-red-600 transition p-2" title="Sign Out">
-        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M10 3H3v18h7M16 17l5-5-5-5M21 12H9" />
-        </svg>
-      </button> -->
+    </div>
+  </header>
+
+  <main class="rr-main">
+    <!-- Page Title Row -->
+    <div class="rr-title-row">
+      <h1 class="rr-page-title" style="margin: 0">My profile</h1>
+      <a [routerLink]="isAdminUser ? '/admin' : '/teacher'" class="rr-btn-outline no-underline inline-flex items-center">
+        {{ isAdminUser ? 'Back to question bank' : 'Back to my questions' }}
+      </a>
     </div>
 
-    <div *ngIf="loading()" class="flex justify-center py-20">
-      <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+    <div *ngIf="loading()" class="bg-white p-8 text-[#4d4d4d]">
+      Loading profile...
     </div>
 
-    <div *ngIf="!loading()" class="grid grid-cols-1 lg:grid-cols-3 gap-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
-      
-      <!-- Left Column: Avatar & Summary -->
-      <div class="lg:col-span-1 space-y-6">
-        <div class="bg-white border border-gray-100 shadow-sm p-8 text-center rounded-none">
-          <div class="relative inline-block mb-6 group">
-            <div class="w-32 h-32 rounded-full bg-gray-100 border-4 border-white shadow-md flex items-center justify-center text-4xl font-black text-gray-400 overflow-hidden relative">
-              <img *ngIf="profile.avatar_url" [src]="profile.avatar_url" 
-                   [style.object-position]="profile.avatar_pos_x + '% ' + profile.avatar_pos_y + '%'"
-                   [style.transform]="'scale(' + profile.avatar_scale + ')'"
-                   class="w-full h-full object-cover transition-all duration-300">
-              <span *ngIf="!profile.avatar_url">{{ profile.full_name.substring(0,1).toUpperCase() || '?' }}</span>
-              
-              <!-- Recenter/Adjust Overlay -->
-              <div *ngIf="profile.avatar_url" 
-                   (click)="isAdjusting.set(true)"
-                   class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center cursor-pointer transition-opacity">
-                <span class="text-white text-[10px] font-black uppercase tracking-widest">Recenter</span>
-              </div>
+    <!-- Two-Column Profile Layout -->
+    <div *ngIf="!loading()" class="prof-layout">
+      <!-- LEFT COLUMN: 3 WHITE CARDS -->
+      <div class="prof-left">
+        <!-- Card 1: About you -->
+        <section class="prof-card" aria-labelledby="prof-about-heading">
+          <h2 id="prof-about-heading" class="prof-card-title">About you</h2>
+
+          <div class="prof-photo-row">
+            <div class="prof-avatar-lg">
+              <img *ngIf="profile.avatar_url"
+                [src]="profile.avatar_url"
+                [style.object-position]="profile.avatar_pos_x + '% ' + profile.avatar_pos_y + '%'"
+                [style.transform]="'scale(' + profile.avatar_scale + ')'"
+                alt="Profile photo"
+                class="w-full h-full object-cover block" />
+              <span *ngIf="!profile.avatar_url">{{ profileInitial }}</span>
             </div>
-            
-            <input #fileInput type="file" (change)="onFileSelected($event)" accept="image/*" hidden>
-            
-            <button (click)="fileInput.click()" 
-                    [disabled]="saving()"
-                    class="absolute bottom-0 right-0 w-10 h-10 bg-blue-600 text-white rounded-none border-4 border-white shadow-lg flex items-center justify-center hover:bg-blue-700 transition disabled:bg-gray-400"
-                    title="Change Photo">
-              <svg *ngIf="!saving()" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
-                <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
-              </svg>
-              <i *ngIf="saving()" class="pi pi-spin pi-spinner text-xs"></i>
-            </button>
-          </div>
 
-          <!-- Image Adjustment Dialog -->
-          <p-dialog [(visible)]="isAdjusting" 
-                    [header]="'Adjust Profile Photo'" 
-                    [modal]="true" 
-                    [position]="'top'"
-                    appendTo="body"
-                    [breakpoints]="{ '960px': '75vw', '640px': '95vw' }"
-                    [style]="{width: '420px', 'margin-top': '2rem'}"
-                    [contentStyle]="{'max-height': 'calc(100vh - 150px)', 'overflow-y': 'auto'}"
-                    styleClass="rounded-none shadow-2xl">
-            <div class="p-4 space-y-6">
-              <!-- Live Preview -->
-              <div class="flex justify-center mb-6">
-                <div class="w-32 h-32 rounded-full bg-gray-50 border-2 border-dashed border-gray-200 overflow-hidden relative">
-                   <img [src]="profile.avatar_url" 
-                        [style.object-position]="profile.avatar_pos_x + '% ' + profile.avatar_pos_y + '%'"
-                        [style.transform]="'scale(' + profile.avatar_scale + ')'"
-                        class="w-full h-full object-cover">
-                </div>
-              </div>
+            <input #fileInput type="file" (change)="onFileSelected($event)" accept="image/*" hidden />
 
-              <!-- Controls -->
-              <div class="space-y-8 pt-4">
-                <div class="space-y-3">
-                  <div class="flex justify-between text-[10px] font-black text-gray-400 uppercase tracking-widest">
-                    <span>1. Zoom Level</span>
-                    <span class="text-blue-600">{{ profile.avatar_scale | number:'1.1-1' }}x</span>
-                  </div>
-                  <p-slider [(ngModel)]="profile.avatar_scale" [min]="1" [max]="3" [step]="0.05" styleClass="w-full" />
-                </div>
-
-                <div class="space-y-3">
-                  <div class="flex justify-between text-[10px] font-black text-gray-400 uppercase tracking-widest">
-                    <span>2. Horizontal Center</span>
-                    <span class="text-blue-600">{{ profile.avatar_pos_x }}%</span>
-                  </div>
-                  <p-slider [(ngModel)]="profile.avatar_pos_x" [min]="0" [max]="100" [step]="1" styleClass="w-full" />
-                </div>
-
-                <div class="space-y-3 pb-4">
-                  <div class="flex justify-between text-[10px] font-black text-gray-400 uppercase tracking-widest">
-                    <span>3. Vertical Center</span>
-                    <span class="text-blue-600">{{ profile.avatar_pos_y }}%</span>
-                  </div>
-                  <p-slider [(ngModel)]="profile.avatar_pos_y" [min]="0" [max]="100" [step]="1" styleClass="w-full" />
-                </div>
-              </div>
-
-              <div class="bg-blue-50 p-3 text-[10px] text-blue-700 font-bold leading-relaxed border-l-4 border-blue-600">
-                TIP: If the image won't move, try increasing the **Zoom** first to create more "room" to pan.
-              </div>
-
-              <div class="flex justify-end gap-3 pt-6">
-                <p-button label="Reset" icon="pi pi-refresh" severity="secondary" (click)="profile.avatar_scale = 1; profile.avatar_pos_x = 50; profile.avatar_pos_y = 50" styleClass="p-button-text p-button-sm rounded-none" />
-                <p-button label="Save Position" icon="pi pi-check" (click)="saveProfile(); isAdjusting.set(false)" styleClass="p-button-primary p-button-sm rounded-none shadow-lg shadow-blue-100" />
-              </div>
-            </div>
-          </p-dialog>
-          <h2 class="text-xl font-black text-gray-900">{{ profile.full_name || 'Your Name' }}</h2>
-          <p class="text-sm text-gray-400 font-bold uppercase tracking-wider mt-1">{{ profile.department || 'No Department' }}</p>
-          
-          <div class="mt-8 pt-8 border-t border-gray-50 space-y-4">
-            <div class="flex items-center justify-between p-3 bg-gray-50 rounded-none border border-gray-100">
-              <div class="text-left">
-                <p class="text-[10px] font-black text-gray-400 uppercase tracking-widest leading-none mb-1">Privacy Level</p>
-                <p class="text-xs font-bold" [class.text-green-600]="profile.is_public" [class.text-yellow-600]="!profile.is_public">
-                  {{ profile.is_public ? 'Public Profile' : 'Private Mode' }}
-                </p>
-              </div>
-              <p-toggleswitch [(ngModel)]="profile.is_public" />
-            </div>
-            <p class="text-[10px] text-gray-400 leading-relaxed italic">
-              {{ profile.is_public ? 'Your name and bio are visible to other teachers in peer reviews.' : 'Only admins can see your full details. Reviews will show you as "Anonymous Teacher".' }}
-            </p>
-          </div>
-        </div>
-
-        <!-- Rates & Compensation Overview Card (Conditionally shown if Admin enables visibility) -->
-        <div *ngIf="supabase.compensationSettings().showEarningsToTeachers" class="bg-white border border-gray-100 shadow-sm p-6 rounded-none space-y-4 animate-in fade-in duration-300">
-          <div class="flex items-center gap-2 pb-3 border-b border-gray-100">
-            <span class="text-base">💰</span>
-            <div>
-              <h3 class="text-xs font-black text-gray-900 uppercase tracking-wider">Active Rates</h3>
-              <p class="text-[9px] text-gray-400 font-bold">System-wide compensation</p>
-            </div>
-          </div>
-          
-          <div class="space-y-2.5 text-xs">
-            <div class="flex justify-between items-center py-1 border-b border-gray-50">
-              <span class="text-gray-500 font-medium">Author Base Rate</span>
-              <span class="font-black text-emerald-600">{{ supabase.compensationSettings().currencySymbol }}{{ supabase.compensationSettings().creatorBaseRate }}</span>
-            </div>
-            <div class="flex justify-between items-center py-1 border-b border-gray-50">
-              <span class="text-gray-500 font-medium">Reviewer Base Rate</span>
-              <span class="font-black text-emerald-600">{{ supabase.compensationSettings().currencySymbol }}{{ supabase.compensationSettings().reviewerBaseRate }}</span>
-            </div>
-            <div class="flex justify-between items-center py-1">
-              <span class="text-gray-500 font-medium">QA Approver</span>
-              <span class="font-black text-emerald-600">{{ supabase.compensationSettings().currencySymbol }}{{ supabase.compensationSettings().approverBaseRate }}</span>
+            <div class="flex flex-wrap items-center gap-4">
+              <button type="button" (click)="fileInput.click()" [disabled]="saving()" class="qf-link-btn">
+                {{ profile.avatar_url ? 'Change photo' : 'Add a photo' }}
+              </button>
+              <button *ngIf="profile.avatar_url" type="button" (click)="isAdjusting.set(true)" class="qf-link-btn">
+                Adjust photo
+              </button>
             </div>
           </div>
 
-          <div class="pt-3 border-t border-gray-100 bg-emerald-50/50 p-2.5 text-[10px] text-emerald-800 font-bold leading-relaxed">
-            🗓️ <strong>Payout Cycle:</strong> Monthly Payroll. All questions approved within each calendar month are batched and settled at month-end.
+          <div class="qf-field-grid">
+            <label class="qf-label">
+              Full name
+              <input type="text" [(ngModel)]="profile.full_name" class="qf-input" />
+            </label>
+            <label class="qf-label">
+              Department
+              <input type="text" [(ngModel)]="profile.department" class="qf-input" />
+            </label>
           </div>
-        </div>
 
-      </div>
+          <label class="qf-label" style="margin-top: 18px">
+            About me, if you want
+            <textarea rows="3"
+              [(ngModel)]="profile.bio"
+              lang="km"
+              placeholder="Example: what you teach and what you know well"
+              class="qf-textarea"></textarea>
+          </label>
+        </section>
 
-      <!-- Right Column: Form Fields -->
-      <div class="lg:col-span-2">
-        <div class="bg-white border border-gray-100 shadow-sm p-8 space-y-8 rounded-none">
-          
-          <!-- Basic Info -->
-          <section>
-            <h3 class="text-sm font-black text-blue-600 uppercase tracking-[0.2em] mb-6 flex items-center gap-2">
-              <span class="w-8 h-[2px] bg-blue-600"></span>
-              Personal Information
-            </h3>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div class="flex flex-col gap-1.5">
-                <label class="text-xs font-black text-gray-400 uppercase tracking-widest">Full Name</label>
-                <input pInputText [(ngModel)]="profile.full_name" placeholder="E.g. Dr. John Doe" 
-                       class="rounded-none border-gray-200 focus:border-blue-400" />
-              </div>
-              <div class="flex flex-col gap-1.5">
-                <label class="text-xs font-black text-gray-400 uppercase tracking-widest">Department</label>
-                <input pInputText [(ngModel)]="profile.department" placeholder="E.g. Faculty of Science"
-                       class="rounded-none border-gray-200 focus:border-blue-400" />
-              </div>
-            </div>
-          </section>
+        <!-- Card 2: Subjects you teach -->
+        <section class="prof-card" aria-labelledby="prof-subjects-heading">
+          <h2 id="prof-subjects-heading" class="prof-card-title" style="margin-bottom: 6px">Subjects you teach</h2>
+          <p class="prof-card-sub">
+            When an assistant writes a question in one of these subjects, it comes to you to check.
+          </p>
 
-          <!-- Bio -->
-          <section>
-            <h3 class="text-sm font-black text-blue-600 uppercase tracking-[0.2em] mb-6 flex items-center gap-2">
-              <span class="w-8 h-[2px] bg-blue-600"></span>
-              Professional Bio
-            </h3>
-            <div class="flex flex-col gap-1.5">
-              <label class="text-xs font-black text-gray-400 uppercase tracking-widest">About Me</label>
-              <textarea pInputTextarea [(ngModel)]="profile.bio" rows="4" 
-                        placeholder="Briefly describe your expertise..."
-                        class="rounded-none border-gray-200 focus:border-blue-400"></textarea>
-            </div>
-          </section>
+          <div class="prof-subjects-grid">
+            <label *ngFor="let opt of specializationOptions" class="prof-subject-tile">
+              <input type="checkbox"
+                [checked]="isSubjectSelected(opt.value)"
+                (change)="toggleSubject(opt.value)" />
+              <span lang="km">{{ opt.label }}</span>
+            </label>
+          </div>
 
-          <!-- Expertise / Teaching Subjects -->
-          <section>
-            <h3 class="text-sm font-black text-blue-600 uppercase tracking-[0.2em] mb-6 flex items-center gap-2">
-              <span class="w-8 h-[2px] bg-blue-600"></span>
-              My Teaching Subjects
-            </h3>
-            <div class="flex flex-col gap-1.5">
-              <label class="text-xs font-black text-gray-400 uppercase tracking-widest">Subjects / Categories I Teach</label>
-              <p-multiSelect [options]="specializationOptions" [(ngModel)]="profile.specialization" 
-                             defaultLabel="Select your teaching subjects..." 
-                             display="chip"
-                             styleClass="w-full rounded-none border-gray-200" />
-              <p class="text-[10px] text-gray-400 mt-1 leading-relaxed italic">
-                * Select the root subjects you teach. Assistant teacher question submissions in these subjects and their sub-categories will be routed to your dashboard queue and notifications.
+          <p class="prof-note">
+            {{ profile.specialization.length === 0
+              ? 'No subject chosen yet, so questions from assistants do not come to you.'
+              : ('Questions from assistants in ' + profile.specialization.length + ' ' + (profile.specialization.length === 1 ? 'subject' : 'subjects') + ' will come to you.') }}
+          </p>
+        </section>
+
+        <!-- Card 3: Private details -->
+        <section class="prof-card" aria-labelledby="prof-private-heading">
+          <h2 id="prof-private-heading" class="prof-card-title" style="margin-bottom: 6px">Private details</h2>
+          <p class="prof-card-sub">
+            Only system admins can see these. They use them to check your account.
+          </p>
+
+          <div class="qf-field-grid">
+            <label class="qf-label">
+              Phone
+              <input type="tel" [(ngModel)]="profile.phone" placeholder="+855" class="qf-input" />
+            </label>
+
+            <div class="qf-label">
+              <span>Email</span>
+              <div class="prof-email-val">{{ supabase.currentUser()?.email }}</div>
+              <p class="prof-email-note">
+                You sign in with this email, so you cannot change it here.
               </p>
             </div>
-          </section>
-
-          <!-- Private Info (Admin Only) -->
-          <section class="bg-gray-50 -mx-8 -mb-8 p-8 border-t border-gray-100">
-            <h3 class="text-sm font-black text-gray-400 uppercase tracking-[0.2em] mb-6 flex items-center gap-2">
-              <span class="w-8 h-[1px] bg-gray-300"></span>
-              Confidential (Private)
-            </h3>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div class="flex flex-col gap-1.5">
-                <label class="text-xs font-black text-gray-300 uppercase tracking-widest flex items-center gap-1">
-                  Contact Phone
-                  <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                  </svg>
-                </label>
-                <input pInputText [(ngModel)]="profile.phone" placeholder="+855 ..."
-                       class="rounded-none border-gray-200 focus:border-blue-400" />
-              </div>
-              <div class="flex flex-col gap-1.5 opacity-50">
-                <label class="text-xs font-black text-gray-300 uppercase tracking-widest">Linked Email</label>
-                <input pInputText [value]="supabase.currentUser()?.email" disabled 
-                       class="rounded-none border-gray-100 bg-gray-50" />
-              </div>
-            </div>
-            <p class="text-[9px] text-gray-400 mt-4 italic">
-              * Confidential fields are only visible to system administrators for account verification purposes.
-            </p>
-          </section>
-
-          <!-- Actions -->
-          <div class="flex justify-end pt-6">
-            <p-button label="Save Changes" 
-                      icon="pi pi-check" 
-                      [loading]="saving()" 
-                      (click)="saveProfile()"
-                      styleClass="p-button-primary rounded-none px-8 py-3 shadow-lg shadow-blue-100" />
           </div>
-
-        </div>
+        </section>
       </div>
 
+      <!-- RIGHT SIDEBAR CARD -->
+      <aside class="prof-sidebar" aria-label="Profile visibility and save">
+        <fieldset class="prof-fieldset">
+          <legend class="prof-side-title">Who can see your profile?</legend>
+
+          <label class="prof-radio-row">
+            <input type="radio"
+              name="prof_visibility"
+              [checked]="profile.is_public"
+              (change)="profile.is_public = true" />
+            <span>
+              <b>Other teachers</b><br />
+              <span class="prof-radio-sub">They see your name and About me when you review questions.</span>
+            </span>
+          </label>
+
+          <label class="prof-radio-row">
+            <input type="radio"
+              name="prof_visibility"
+              [checked]="!profile.is_public"
+              (change)="profile.is_public = false" />
+            <span>
+              <b>Only admins</b><br />
+              <span class="prof-radio-sub">Other teachers do not see your name or About me.</span>
+            </span>
+          </label>
+        </fieldset>
+
+        <hr class="prof-divider" />
+
+        <div>
+          <h3 class="prof-side-title">What other teachers see</h3>
+          <div class="prof-preview-box">
+            <ng-container *ngIf="profile.is_public; else hiddenPreview">
+              <div class="prof-avatar-sm">
+                <img *ngIf="profile.avatar_url"
+                  [src]="profile.avatar_url"
+                  [style.object-position]="profile.avatar_pos_x + '% ' + profile.avatar_pos_y + '%'"
+                  [style.transform]="'scale(' + profile.avatar_scale + ')'"
+                  alt=""
+                  class="w-full h-full object-cover block" />
+                <span *ngIf="!profile.avatar_url">{{ profileInitial }}</span>
+              </div>
+              <div class="min-w-0">
+                <div class="font-bold text-[#12284c]">{{ profile.full_name || supabase.currentUserName }}</div>
+                <div class="text-sm text-[#4d4d4d] mt-0.5" lang="km">
+                  {{ profile.bio.trim() ? profile.bio : 'About me is empty.' }}
+                </div>
+              </div>
+            </ng-container>
+            <ng-template #hiddenPreview>
+              <span class="text-sm text-[#4d4d4d]">Only system admins can see your name and About me.</span>
+            </ng-template>
+          </div>
+        </div>
+
+        <div class="prof-save-wrap">
+          <button type="button"
+            (click)="saveProfile()"
+            [disabled]="saving() || !hasUnsavedChanges()"
+            class="qf-action-btn qf-action-btn--send"
+            [class.is-ready]="hasUnsavedChanges() && !saving()">
+            {{ saving() ? 'Saving…' : 'Save changes' }}
+          </button>
+          <p class="prof-save-hint">
+            {{ hasUnsavedChanges() ? 'You have unsaved changes.' : 'No changes to save.' }}
+          </p>
+        </div>
+      </aside>
     </div>
-  </div>
+  </main>
+
+  <!-- Image Adjustment Dialog (preserved for photo recentering) -->
+  <p-dialog [(visible)]="isAdjusting"
+    [header]="'Adjust Profile Photo'"
+    [modal]="true"
+    appendTo="body"
+    [style]="{ width: '420px', maxWidth: '95vw' }">
+    <div class="p-4 space-y-6">
+      <div class="flex justify-center">
+        <div class="w-28 h-28 bg-[#e6e6e6] border border-[#808080] overflow-hidden relative">
+          <img [src]="profile.avatar_url"
+            [style.object-position]="profile.avatar_pos_x + '% ' + profile.avatar_pos_y + '%'"
+            [style.transform]="'scale(' + profile.avatar_scale + ')'"
+            alt="Adjusted preview"
+            class="w-full h-full object-cover" />
+        </div>
+      </div>
+      <div class="space-y-4">
+        <div>
+          <div class="flex justify-between text-xs font-bold mb-2">
+            <span>Zoom</span><span>{{ profile.avatar_scale | number:'1.1-1' }}x</span>
+          </div>
+          <p-slider [(ngModel)]="profile.avatar_scale" [min]="1" [max]="3" [step]="0.05" styleClass="w-full" />
+        </div>
+        <div>
+          <div class="flex justify-between text-xs font-bold mb-2">
+            <span>Horizontal</span><span>{{ profile.avatar_pos_x }}%</span>
+          </div>
+          <p-slider [(ngModel)]="profile.avatar_pos_x" [min]="0" [max]="100" [step]="1" styleClass="w-full" />
+        </div>
+        <div>
+          <div class="flex justify-between text-xs font-bold mb-2">
+            <span>Vertical</span><span>{{ profile.avatar_pos_y }}%</span>
+          </div>
+          <p-slider [(ngModel)]="profile.avatar_pos_y" [min]="0" [max]="100" [step]="1" styleClass="w-full" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" (click)="profile.avatar_scale = 1; profile.avatar_pos_x = 50; profile.avatar_pos_y = 50" class="rr-btn-outline">Reset</button>
+        <button type="button" (click)="saveProfile(); isAdjusting.set(false)" class="rr-btn-blue">Save position</button>
+      </div>
+    </div>
+  </p-dialog>
 </div>

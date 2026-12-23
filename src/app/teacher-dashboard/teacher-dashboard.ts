@@ -22,7 +22,6 @@ import { KhmerSpellCheckService, SpellCheckToken, SpellCheckReport, SophatTerm }
 import { QuestionQualityService } from '../services/question-quality.service';
 import { QuestionCollaborationService, ReviewStage } from '../services/question-collaboration.service';
 import { QuestionReviewDrawerComponent, ReviewDrawerTab } from '../components/question-review-drawer/question-review-drawer';
-import { QuestionPaginationComponent } from '../components/question-pagination/question-pagination';
 import { MoodleSyncDialogComponent } from '../components/moodle-sync-dialog/moodle-sync-dialog';
 import { MoodleSyncService } from '../services/moodle-sync.service';
 
@@ -93,7 +92,7 @@ export interface Category {
     CommonModule, RouterModule, FormsModule, ReactiveFormsModule,
     SelectModule, TableModule, DialogModule, 
     ToastModule, PaginatorModule, DrawerModule, ButtonModule,
-    MatIcon, QuestionReviewDrawerComponent, QuestionPaginationComponent, MoodleSyncDialogComponent
+    MatIcon, QuestionReviewDrawerComponent, MoodleSyncDialogComponent
   ],
   providers: [MessageService],
   templateUrl: './teacher-dashboard.html',
@@ -258,9 +257,6 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
         this.lastTextareaCaretPos = el.selectionStart ?? null;
       }
     }
-    setTimeout(() => {
-      this.handleTextSelection(event, false);
-    }, 30);
   }
 
   onQuestionTextClick(q: Question, event: MouseEvent) {
@@ -377,13 +373,6 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
       clearTimeout(this.clickEditTimer);
       this.clickEditTimer = null;
     }
-    const target = event.target as HTMLElement;
-    if (target?.closest('.dict-lookup-popup') || target?.closest('.spell-suggestion-popup')) {
-      return;
-    }
-    setTimeout(() => {
-      this.handleTextSelection(event, true);
-    }, 20);
   }
 
   closeSelectionLookup(event?: MouseEvent) {
@@ -702,8 +691,10 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
   showComments = signal(false);
   selectedQuestion = signal<Question | null>(null);
   @ViewChild('notificationContainer') notificationContainer?: ElementRef;
+  @ViewChild('headerMenuContainer') headerMenuContainer?: ElementRef;
   
   showNotifications = signal(false);
+  showHeaderMenu = signal(false);
   showAllNotifications = signal(false);
   allNotificationsFilter = signal<'all' | 'unread'>('all');
   dropdownFilter = signal<'all' | 'unread'>('unread');
@@ -734,6 +725,12 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
       const clickedInside = this.notificationContainer.nativeElement.contains(event.target);
       if (!clickedInside) {
         this.showNotifications.set(false);
+      }
+    }
+    if (this.headerMenuContainer) {
+      const clickedInsideMenu = this.headerMenuContainer.nativeElement.contains(event.target);
+      if (!clickedInsideMenu) {
+        this.showHeaderMenu.set(false);
       }
     }
     if (this.openActionMenuQuestionId()) {
@@ -1031,6 +1028,578 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
 
   newCommentText = '';
   currentView = signal<'my' | 'assigned' | 'archive' | 'assistant_submissions'>('my');
+
+  // --- REDESIGNED TEACHER WORKSPACE STATE (Teacher.dc.html) ---
+  teacherTab = signal<'draft' | 'review' | 'ready' | 'fix' | 'helper' | 'peer' | 'old'>('draft');
+  teacherOpenId = signal<string | null>(null);
+  teacherStudentView = signal(false);
+  teacherStudentPicked = signal<Set<number>>(new Set());
+  teacherStudentChecked = signal(false);
+
+  resetTeacherStudentTry() {
+    this.teacherStudentPicked.set(new Set());
+    this.teacherStudentChecked.set(false);
+  }
+
+  isTeacherMultiAnswer(q: Question): boolean {
+    return (q.answers || []).filter((a: any) => Number(a?.fraction || 0) > 0).length > 1;
+  }
+
+  toggleTeacherStudentChoice(q: Question, idx: number) {
+    if (!this.teacherStudentView()) return;
+    this.teacherStudentChecked.set(false);
+    const next = new Set(this.teacherStudentPicked());
+    if (this.isTeacherMultiAnswer(q)) {
+      if (next.has(idx)) next.delete(idx);
+      else next.add(idx);
+    } else {
+      next.clear();
+      next.add(idx);
+    }
+    this.teacherStudentPicked.set(next);
+  }
+
+  getTeacherStudentScore(q: Question): number {
+    const answers = q.answers || [];
+    let total = 0;
+    for (const idx of this.teacherStudentPicked()) {
+      total += this.teacherNormalizeFraction(answers[idx]?.fraction, answers);
+    }
+    return Math.max(0, Math.min(100, Math.round(total * 100) / 100));
+  }
+  teacherSearch = signal('');
+  teacherFilterType = signal('');
+  teacherFilterCategory = signal('');
+  teacherProblemsOnly = signal(false);
+  teacherMoreFilters = signal(false);
+  teacherDateFrom = signal('');
+  teacherDateTo = signal('');
+  teacherSortOrder = signal<'newest' | 'oldest'>('newest');
+  teacherActionBusy = signal(false);
+  teacherBanner = signal<{
+    message: string;
+    undoQuestionId: string | null;
+    previousStatus: Question['status'] | null;
+    previousDeletedAt?: string | null;
+  } | null>(null);
+
+  readonly teacherPageSizeOptions = [5, 10, 20, 50, 100];
+  teacherPage = signal<number>(1);
+  teacherPageSize = signal<number>(
+    (() => {
+      try {
+        const saved = typeof localStorage !== 'undefined' ? Number(localStorage.getItem('teacher_list_page_size')) : NaN;
+        return [5, 10, 20, 50, 100].includes(saved) ? saved : 10;
+      } catch {
+        return 10;
+      }
+    })()
+  );
+
+  /** Latest version per question family for authored questions */
+  teacherLatestMyQuestions = computed<Question[]>(() => {
+    const familyMap = new Map<string, Question>();
+    for (const q of this.allQuestions()) {
+      if (q.deleted_at) continue;
+      const familyId = q.parent_id || q.id;
+      const existing = familyMap.get(familyId);
+      if (!existing || q.version > existing.version) {
+        familyMap.set(familyId, q);
+      }
+    }
+    return Array.from(familyMap.values());
+  });
+
+  teacherCounts = computed(() => {
+    const mine = this.teacherLatestMyQuestions();
+    return {
+      draft: mine.filter(q => q.status === 'draft').length,
+      review: mine.filter(q => q.status === 'pending_review' || q.status === 'testing').length,
+      ready: mine.filter(q => q.status === 'approved').length,
+      fix: mine.filter(q => q.status === 'rejected').length,
+      helper: this.assistantSubmissions().length,
+      peer: this.assignedQuestions().filter(q => !q.assignment_completed_at).length,
+      old: this.allQuestions().filter(q => !!q.deleted_at).length
+    };
+  });
+
+  teacherBaseList = computed<Question[]>(() => {
+    const tab = this.teacherTab();
+    if (tab === 'helper') return this.assistantSubmissions();
+    if (tab === 'peer') return this.assignedQuestions();
+    if (tab === 'old') return this.allQuestions().filter(q => !!q.deleted_at);
+    const mine = this.teacherLatestMyQuestions();
+    if (tab === 'draft') return mine.filter(q => q.status === 'draft');
+    if (tab === 'review') return mine.filter(q => q.status === 'pending_review' || q.status === 'testing');
+    if (tab === 'ready') return mine.filter(q => q.status === 'approved');
+    if (tab === 'fix') return mine.filter(q => q.status === 'rejected');
+    return mine;
+  });
+
+  teacherFilteredList = computed<Question[]>(() => {
+    let list = [...this.teacherBaseList()];
+    const qStr = this.teacherSearch().trim().toLowerCase();
+    const fType = this.teacherFilterType();
+    const fCat = this.teacherFilterCategory();
+    const probOnly = this.teacherProblemsOnly();
+    const fromDate = this.teacherDateFrom();
+    const toDate = this.teacherDateTo();
+
+    if (qStr) {
+      list = list.filter(q => {
+        const text = this.teacherStripHtml(q.question_text || q.name).toLowerCase();
+        const ans = (q.answers || []).map((a: any) => this.teacherStripHtml(a.answer_text)).join(' ').toLowerCase();
+        return text.includes(qStr) || ans.includes(qStr);
+      });
+    }
+    if (fType) {
+      list = list.filter(q => q.qtype === fType);
+    }
+    if (fCat) {
+      const branchIds = this.getCategoryBranchIds(fCat);
+      list = list.filter(q => !!q.category_id && branchIds.has(q.category_id));
+    }
+    if (probOnly) {
+      list = list.filter(q => this.getTeacherChecks(q).some(c => !c.good));
+    }
+    if (fromDate) {
+      const fromTs = new Date(fromDate).getTime();
+      list = list.filter(q => new Date(q.updated_at || q.created_at).getTime() >= fromTs);
+    }
+    if (toDate) {
+      const toTs = new Date(toDate).getTime() + 86400000 - 1;
+      list = list.filter(q => new Date(q.updated_at || q.created_at).getTime() <= toTs);
+    }
+
+    const order = this.teacherSortOrder();
+    list.sort((a, b) => {
+      const ta = new Date(a.updated_at || a.created_at).getTime();
+      const tb = new Date(b.updated_at || b.created_at).getTime();
+      return order === 'newest' ? tb - ta : ta - tb;
+    });
+    return list;
+  });
+
+  teacherTotalPages = computed(() =>
+    Math.max(1, Math.ceil(this.teacherFilteredList().length / this.teacherPageSize()))
+  );
+
+  teacherSafePage = computed(() =>
+    Math.min(Math.max(1, this.teacherPage()), this.teacherTotalPages())
+  );
+
+  teacherStartIndex = computed(() =>
+    (this.teacherSafePage() - 1) * this.teacherPageSize()
+  );
+
+  teacherEndIndex = computed(() =>
+    Math.min(this.teacherStartIndex() + this.teacherPageSize(), this.teacherFilteredList().length)
+  );
+
+  teacherPaginatedList = computed<Question[]>(() => {
+    const start = this.teacherStartIndex();
+    return this.teacherFilteredList().slice(start, start + this.teacherPageSize());
+  });
+
+  teacherPageNumbers = computed<(number | '...')[]>(() => {
+    const total = this.teacherTotalPages();
+    const cur = this.teacherSafePage();
+    if (total <= 7) {
+      return Array.from({ length: total }, (_, i) => i + 1);
+    }
+    const pages: (number | '...')[] = [1];
+    if (cur > 3) pages.push('...');
+    const start = Math.max(2, cur - 1);
+    const end = Math.min(total - 1, cur + 1);
+    for (let p = start; p <= end; p++) pages.push(p);
+    if (cur < total - 2) pages.push('...');
+    pages.push(total);
+    return pages;
+  });
+
+  teacherOpenQuestion = computed<Question | null>(() => {
+    const id = this.teacherOpenId();
+    if (!id) return null;
+    return this.teacherFilteredList().find(q => q.id === id)
+      || this.teacherBaseList().find(q => q.id === id)
+      || null;
+  });
+
+  teacherOpenIndex = computed(() => {
+    const cur = this.teacherOpenQuestion();
+    if (!cur) return -1;
+    return this.teacherFilteredList().findIndex(q => q.id === cur.id);
+  });
+
+  teacherOpenChecks = computed(() => {
+    const cur = this.teacherOpenQuestion();
+    return cur ? this.getTeacherChecks(cur) : [];
+  });
+
+  teacherOpenProblemCount = computed(() =>
+    this.teacherOpenChecks().filter(c => !c.good).length
+  );
+
+  teacherStripHtml(html: string | undefined | null): string {
+    return (html || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+
+  teacherNormalizeFraction(raw: any, allAnswers?: any[]): number {
+    const n = Number(raw || 0);
+    if (!Number.isFinite(n) || n === 0) return 0;
+    const maxAbs = Math.max(
+      Math.abs(n),
+      ...(allAnswers || []).map(a => Math.abs(Number(a?.fraction || 0)))
+    );
+    return maxAbs <= 1.001 ? n * 100 : n;
+  }
+
+  teacherFormatChoiceStatus(ans: any, allAnswers?: any[]): string {
+    const pct = this.teacherNormalizeFraction(ans?.fraction, allAnswers);
+    if (pct > 0) {
+      const formatted = Number.isInteger(pct) ? String(pct) : String(Number(pct.toFixed(5)));
+      return `Correct, ${formatted}%`;
+    }
+    if (pct < 0) {
+      const abs = Math.abs(pct);
+      const formatted = Number.isInteger(abs) ? String(abs) : String(Number(abs.toFixed(2)));
+      return `Wrong, \u2212${formatted}%`;
+    }
+    return 'Wrong';
+  }
+
+  teacherQuestionTypeLabel(qtype: string): string {
+    const map: Record<string, string> = {
+      multichoice: 'Multiple choice',
+      truefalse: 'True/False',
+      shortanswer: 'Short answer',
+      essay: 'Essay',
+      matching: 'Matching',
+      numerical: 'Numerical',
+      cloze: 'Cloze',
+      ddwtos: 'Drag and drop',
+      gapselect: 'Select missing words'
+    };
+    return map[qtype] || qtype;
+  }
+
+  teacherGetSpellErrors(q: Question): number {
+    if (!this.spellCheckService.isLoaded()) return 0;
+    let errors = this.spellCheckService.checkText(this.teacherStripHtml(q.question_text)).errorCount;
+    for (const a of q.answers || []) {
+      if (a.answer_text) {
+        errors += this.spellCheckService.checkText(this.teacherStripHtml(a.answer_text)).errorCount;
+      }
+    }
+    return errors;
+  }
+
+  teacherHighlightSpellHtml(html: string | undefined): string {
+    if (!html) return '';
+    if (!this.spellCheckService.isLoaded()) return html;
+    const parts = html.split(/(<[^>]*>)/g);
+    return parts.map(part => {
+      if (part.startsWith('<') && part.endsWith('>')) return part;
+      if (!part.trim()) return part;
+      const report = this.spellCheckService.checkText(part);
+      if (report.errorCount === 0) return part;
+      return report.tokens.map(token => {
+        if (!token.isValid && token.isKhmer && token.text.trim().length > 0) {
+          return `<span class="rr-spell-bad" title="Possible spelling error">${token.text}</span>`;
+        }
+        return token.text;
+      }).join('');
+    }).join('');
+  }
+
+  getTeacherChecks(q: Question): { good: boolean; tag: string; text: string }[] {
+    const titlePlain = this.teacherStripHtml(q.question_text || q.name);
+    const answers = q.answers || [];
+    const hasEmptyAnswer = (q.qtype === 'multichoice' || q.qtype === 'truefalse') &&
+      (answers.length === 0 || answers.some((a: any) => !this.teacherStripHtml(a.answer_text)));
+    const contentOk = !!titlePlain && !hasEmptyAnswer;
+
+    const spellErrors = this.teacherGetSpellErrors(q);
+    const positiveAnswers = answers.filter((a: any) => Number(a?.fraction || 0) > 0);
+    const sumPct = positiveAnswers.reduce(
+      (acc: number, a: any) => acc + this.teacherNormalizeFraction(a?.fraction, answers),
+      0
+    );
+    const needsScore = q.qtype === 'multichoice' || q.qtype === 'truefalse';
+    const scoreFull = !needsScore || answers.length === 0 || sumPct >= 99.5;
+
+    const manyCorrect = positiveAnswers.length > 1;
+    const lowerTitle = titlePlain.toLowerCase();
+    const saidMultiple = !manyCorrect ||
+      lowerTitle.includes('ចម្លើយលើសពីមួយ') ||
+      lowerTitle.includes('លើសពីមួយ') ||
+      lowerTitle.includes('ច្រើនជាងមួយ') ||
+      lowerTitle.includes('ចម្លើយទាំងឡាយ') ||
+      lowerTitle.includes('ចម្លើយទាំងអស់') ||
+      lowerTitle.includes('ទាំងអស់ដែលត្រឹមត្រូវ') ||
+      lowerTitle.includes('more than one') ||
+      lowerTitle.includes('multiple') ||
+      lowerTitle.includes('select all') ||
+      lowerTitle.includes('choose all');
+
+    const hasCat = !!q.category_id;
+
+    return [
+      {
+        good: contentOk,
+        text: contentOk ? 'Question and answers are written' : 'Write the question and every answer'
+      },
+      {
+        good: spellErrors === 0,
+        text: spellErrors === 0
+          ? 'No spelling errors found'
+          : `${spellErrors} spelling ${spellErrors === 1 ? 'error' : 'errors'}, marked in the question`
+      },
+      {
+        good: scoreFull,
+        text: scoreFull
+          ? 'Correct answers add up to 100%'
+          : (!positiveAnswers.length
+              ? 'Tick at least one correct answer'
+              : `Correct answers add up to ${Math.round(sumPct)}%. Moodle needs at least 100%`)
+      },
+      {
+        good: saidMultiple,
+        text: manyCorrect
+          ? (saidMultiple
+              ? 'Tells students to choose more than one answer'
+              : `Has ${positiveAnswers.length} correct answers, but does not tell students`)
+          : 'Students choose one answer'
+      },
+      {
+        good: hasCat,
+        text: hasCat ? 'Has a category' : 'Choose a category'
+      }
+    ].map(item => ({ ...item, tag: item.good ? 'OK' : 'Fix' }));
+  }
+
+  getTeacherRowCheckBadge(q: Question): { label: string; isFix: boolean } {
+    if (this.teacherTab() === 'review') {
+      const assigned = (q.metadata as any)?.assigned_reviewers?.length || (q.metadata as any)?.assigned_to_name;
+      return { label: assigned ? 'Teacher' : 'Admin', isFix: false };
+    }
+    const bad = this.getTeacherChecks(q).filter(c => !c.good).length;
+    return bad > 0 ? { label: `${bad} to fix`, isFix: true } : { label: 'OK', isFix: false };
+  }
+
+  getTeacherListMeta(): { title: string; note: string; lastCol: string } {
+    const tab = this.teacherTab();
+    const counts = this.teacherCounts();
+    switch (tab) {
+      case 'draft':
+        return { title: 'Drafts', note: 'Click a question to read it, change it or send it for review.', lastCol: 'Check' };
+      case 'review':
+        return { title: 'In review', note: 'Another teacher checks your question first, then an admin. You do not need to do anything now.', lastCol: 'Now with' };
+      case 'ready':
+        return { title: 'Ready', note: 'These questions are approved. They are locked, so nobody can change them by mistake.', lastCol: 'Check' };
+      case 'fix':
+        return {
+          title: 'Sent back to fix',
+          note: counts.fix ? 'The reviewer asked you to change these questions. Fix them, then send them again.' : 'Nothing to fix.',
+          lastCol: 'Check'
+        };
+      case 'helper':
+        return {
+          title: 'From my assistant',
+          note: counts.helper ? 'Your assistant wrote these questions. Check them, then add them to your drafts.' : 'No new questions from your assistant.',
+          lastCol: 'Check'
+        };
+      case 'peer':
+        return {
+          title: 'For me to review',
+          note: counts.peer ? 'Click a question to inspect it and submit your QA review.' : 'No questions are waiting for your review.',
+          lastCol: 'Check'
+        };
+      case 'old':
+      default:
+        return {
+          title: 'Archive',
+          note: counts.old ? 'Questions you do not use now.' : 'No archived questions.',
+          lastCol: 'Check'
+        };
+    }
+  }
+
+  switchTeacherTab(tab: 'draft' | 'review' | 'ready' | 'fix' | 'helper' | 'peer' | 'old') {
+    this.teacherTab.set(tab);
+    this.teacherOpenId.set(null);
+    this.teacherStudentView.set(false);
+    this.teacherBanner.set(null);
+    this.teacherPage.set(1);
+    this.teacherSearch.set('');
+    this.teacherFilterType.set('');
+    this.teacherFilterCategory.set('');
+    this.teacherProblemsOnly.set(false);
+
+    // Keep underlying loader in sync for archive / assigned / assistant views
+    if (tab === 'old') {
+      this.currentView.set('archive');
+    } else if (tab === 'peer') {
+      this.currentView.set('assigned');
+    } else if (tab === 'helper') {
+      this.currentView.set('assistant_submissions');
+    } else {
+      this.currentView.set('my');
+    }
+  }
+
+  openFirstFixQuestion() {
+    this.switchTeacherTab('fix');
+    const first = this.teacherBaseList()[0];
+    if (first) this.teacherOpenId.set(first.id);
+  }
+
+  openTeacherQuestion(q: Question) {
+    this.teacherOpenId.set(q.id);
+    this.teacherStudentView.set(false);
+    this.resetTeacherStudentTry();
+    this.teacherBanner.set(null);
+  }
+
+  stepTeacherOpenQuestion(delta: number) {
+    const list = this.teacherFilteredList();
+    if (list.length <= 1) return;
+    const idx = this.teacherOpenIndex();
+    if (idx < 0) return;
+    const nextIdx = (idx + delta + list.length) % list.length;
+    this.teacherOpenId.set(list[nextIdx].id);
+    this.teacherStudentView.set(false);
+    this.resetTeacherStudentTry();
+  }
+
+  onTeacherPageSizeChange(rawSize: number | string) {
+    const size = Number(rawSize);
+    if (!this.teacherPageSizeOptions.includes(size)) return;
+    const oldStart = this.teacherStartIndex();
+    this.teacherPageSize.set(size);
+    this.teacherPage.set(Math.floor(oldStart / size) + 1);
+    try {
+      localStorage.setItem('teacher_list_page_size', String(size));
+    } catch {}
+  }
+
+  goToTeacherPage(page: number | '...') {
+    if (typeof page !== 'number') return;
+    this.teacherPage.set(Math.min(Math.max(1, page), this.teacherTotalPages()));
+    const el = document.getElementById('teacher-table-top');
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  async teacherUpdateQuestionStatus(q: Question, targetStatus: Question['status'], bannerMessage: string) {
+    if (this.teacherActionBusy()) return;
+    this.teacherActionBusy.set(true);
+    const prevStatus = q.status;
+    try {
+      const { error } = await this.supabaseService.db
+        .from('questions')
+        .update({ status: targetStatus, updated_at: new Date().toISOString() })
+        .eq('id', q.id);
+      if (error) throw error;
+
+      this.allQuestions.update(items =>
+        items.map(item => item.id === q.id ? { ...item, status: targetStatus } : item)
+      );
+      this.teacherOpenId.set(null);
+      this.teacherBanner.set({
+        message: bannerMessage,
+        undoQuestionId: q.id,
+        previousStatus: prevStatus,
+        previousDeletedAt: q.deleted_at || null
+      });
+    } catch (err: any) {
+      this.showToast(err?.message || 'Could not update question status.', 'error');
+    } finally {
+      this.teacherActionBusy.set(false);
+    }
+  }
+
+  async teacherArchiveQuestion(q: Question) {
+    if (this.teacherActionBusy()) return;
+    this.teacherActionBusy.set(true);
+    try {
+      const nowIso = new Date().toISOString();
+      const { error } = await this.supabaseService.db
+        .from('questions')
+        .update({ deleted_at: nowIso })
+        .eq('id', q.id);
+      if (error) throw error;
+
+      this.allQuestions.update(items =>
+        items.map(item => item.id === q.id ? { ...item, deleted_at: nowIso } : item)
+      );
+      this.teacherOpenId.set(null);
+      this.teacherBanner.set({
+        message: 'Question moved to the archive.',
+        undoQuestionId: q.id,
+        previousStatus: q.status,
+        previousDeletedAt: null
+      });
+    } catch (err: any) {
+      this.showToast(err?.message || 'Could not archive question.', 'error');
+    } finally {
+      this.teacherActionBusy.set(false);
+    }
+  }
+
+  async teacherRestoreQuestion(q: Question) {
+    if (this.teacherActionBusy()) return;
+    this.teacherActionBusy.set(true);
+    try {
+      const { error } = await this.supabaseService.db
+        .from('questions')
+        .update({ deleted_at: null, status: 'draft' })
+        .eq('id', q.id);
+      if (error) throw error;
+
+      this.allQuestions.update(items =>
+        items.map(item => item.id === q.id ? { ...item, deleted_at: null, status: 'draft' } : item)
+      );
+      this.teacherOpenId.set(null);
+      this.teacherBanner.set({
+        message: 'Question moved back to your drafts.',
+        undoQuestionId: null,
+        previousStatus: null
+      });
+    } catch (err: any) {
+      this.showToast(err?.message || 'Could not restore question.', 'error');
+    } finally {
+      this.teacherActionBusy.set(false);
+    }
+  }
+
+  async undoTeacherAction() {
+    const b = this.teacherBanner();
+    if (!b?.undoQuestionId || !b.previousStatus || this.teacherActionBusy()) return;
+    this.teacherActionBusy.set(true);
+    try {
+      const { error } = await this.supabaseService.db
+        .from('questions')
+        .update({
+          status: b.previousStatus,
+          deleted_at: b.previousDeletedAt ?? null
+        })
+        .eq('id', b.undoQuestionId);
+      if (error) throw error;
+
+      this.allQuestions.update(items =>
+        items.map(item =>
+          item.id === b.undoQuestionId
+            ? { ...item, status: b.previousStatus!, deleted_at: b.previousDeletedAt ?? null }
+            : item
+        )
+      );
+      this.teacherBanner.set(null);
+    } catch (err: any) {
+      this.showToast(err?.message || 'Undo failed.', 'error');
+    } finally {
+      this.teacherActionBusy.set(false);
+    }
+  }
   
   // Filters
   filterHidden = signal(false);
@@ -5008,6 +5577,379 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
 
 
 
+  // --- REDESIGNED MANAGE CATEGORIES MODAL STATE (Categories.dc.html) ---
+  catDlgView = signal<'list' | 'form' | 'del'>('list');
+  catDlgMsg = signal<string>('');
+  catDlgBusy = signal<boolean>(false);
+  catDlgEditId = signal<string | null>(null);
+  catDlgName = signal<string>('');
+  catDlgParentId = signal<string>('');
+  catDlgIsGlobal = signal<boolean>(false);
+  catDlgDesc = signal<string>('');
+  catDlgDeleteTargetId = signal<string>('');
+
+  openCategoryManager() {
+    this.catDlgView.set('list');
+    this.catDlgMsg.set('');
+    this.catDlgEditId.set(null);
+    this.showCategoryPanel.set(true);
+  }
+
+  closeCategoryManager() {
+    if (this.catDlgBusy()) return;
+    this.showCategoryPanel.set(false);
+    this.catDlgView.set('list');
+    this.catDlgMsg.set('');
+  }
+
+  openAddCategoryForm() {
+    this.catDlgEditId.set(null);
+    this.catDlgName.set('');
+    this.catDlgParentId.set('');
+    this.catDlgIsGlobal.set(false);
+    this.catDlgDesc.set('');
+    this.catDlgMsg.set('');
+    this.catDlgView.set('form');
+  }
+
+  openEditCategoryForm(cat: Category) {
+    this.catDlgEditId.set(cat.id);
+    this.catDlgName.set(this.formatCategoryName(cat.name));
+    this.catDlgParentId.set(cat.parent_id || '');
+    this.catDlgIsGlobal.set(!!cat.is_global);
+    this.catDlgDesc.set(cat.description || '');
+    this.catDlgMsg.set('');
+    this.catDlgView.set('form');
+  }
+
+  openDeleteCategoryView(cat: Category) {
+    this.catDlgEditId.set(cat.id);
+    this.catDlgDeleteTargetId.set('');
+    this.catDlgMsg.set('');
+    this.catDlgView.set('del');
+  }
+
+  catDlgHeading = computed(() => {
+    const v = this.catDlgView();
+    if (v === 'list') return 'Categories';
+    if (v === 'del') return 'Delete a category';
+    return this.catDlgEditId() ? 'Change a category' : 'Add a category';
+  });
+
+  catDlgTopLevelOptions = computed(() => {
+    const editId = this.catDlgEditId();
+    return this.roleScopedFlatCategories().filter(c => !c.parent_id && c.id !== editId);
+  });
+
+  catDlgCanMove = computed(() => {
+    const editId = this.catDlgEditId();
+    if (!editId) return true;
+    return !this.categories().some(c => c.parent_id === editId);
+  });
+
+  catDlgHasDuplicateName = computed(() => {
+    const name = this.catDlgName().trim().toLowerCase();
+    if (!name) return false;
+    const parent = this.catDlgParentId() || null;
+    const editId = this.catDlgEditId();
+    return this.roleScopedFlatCategories().some(
+      c => c.id !== editId && (c.parent_id || null) === parent && this.formatCategoryName(c.name).trim().toLowerCase() === name
+    );
+  });
+
+  catDlgCanSave = computed(() =>
+    !this.catDlgBusy() && this.catDlgName().trim().length > 0 && !this.catDlgHasDuplicateName()
+  );
+
+  catDlgFormHelp = computed(() => {
+    if (!this.catDlgName().trim()) return 'Write a name first.';
+    if (this.catDlgHasDuplicateName()) return 'Use another name.';
+    return '';
+  });
+
+  catDlgDeletingCategory = computed<Category | null>(() => {
+    const id = this.catDlgEditId();
+    if (this.catDlgView() !== 'del' || !id) return null;
+    return this.roleScopedFlatCategories().find(c => c.id === id) || null;
+  });
+
+  catDlgDeletingChildCount = computed(() => {
+    const d = this.catDlgDeletingCategory();
+    if (!d) return 0;
+    return this.categories().filter(c => c.parent_id === d.id).length;
+  });
+
+  catDlgDeletingQuestionCount = computed(() => {
+    const d = this.catDlgDeletingCategory();
+    if (!d) return 0;
+    return this.activeViewCategoryCounts().get(d.id) || 0;
+  });
+
+  catDlgMoveDestinations = computed(() => {
+    const d = this.catDlgDeletingCategory();
+    if (!d) return [];
+    const byId = new Map(this.categories().map(c => [c.id, c]));
+    return this.roleScopedFlatCategories()
+      .filter(c => c.id !== d.id)
+      .map(c => {
+        const parent = c.parent_id ? byId.get(c.parent_id) : null;
+        const label = parent
+          ? `${this.formatCategoryName(parent.name)} > ${this.formatCategoryName(c.name)}`
+          : this.formatCategoryName(c.name);
+        return { id: c.id, label };
+      });
+  });
+
+  catDlgCanConfirmDelete = computed(() => {
+    const d = this.catDlgDeletingCategory();
+    if (!d || this.catDlgBusy()) return false;
+    if (this.catDlgDeletingChildCount() > 0) return false;
+    if (this.catDlgDeletingQuestionCount() > 0 && !this.catDlgDeleteTargetId()) return false;
+    return true;
+  });
+
+  catDlgDeleteText = computed(() => {
+    const d = this.catDlgDeletingCategory();
+    if (!d) return '';
+    const name = this.formatCategoryName(d.name);
+    const kids = this.catDlgDeletingChildCount();
+    if (kids > 0) {
+      return `“${name}” has ${kids} ${kids === 1 ? 'category' : 'categories'} inside. Move or delete ${kids === 1 ? 'it' : 'them'} first.`;
+    }
+    const qCount = this.catDlgDeletingQuestionCount();
+    if (qCount > 0) {
+      return `“${name}” has ${qCount} ${qCount === 1 ? 'question' : 'questions'}. The questions will not be deleted. Choose where to move ${qCount === 1 ? 'it' : 'them'}.`;
+    }
+    return `“${name}” is empty. Do you want to delete it?`;
+  });
+
+  catDlgDeleteHelp = computed(() => {
+    const d = this.catDlgDeletingCategory();
+    if (!d || this.catDlgDeletingChildCount() > 0) return '';
+    if (this.catDlgDeletingQuestionCount() > 0 && !this.catDlgDeleteTargetId()) {
+      return 'Choose a category first.';
+    }
+    return 'You cannot undo this.';
+  });
+
+  async saveCategoryDialogForm() {
+    if (!this.catDlgCanSave()) return;
+    const user = this.supabaseService.currentUser();
+    if (!user) return;
+
+    this.catDlgBusy.set(true);
+    const name = this.catDlgName().trim();
+    const parentId = this.catDlgParentId() || null;
+    const isGlobal = this.canSetGlobalCategory() ? this.catDlgIsGlobal() : false;
+    const description = this.catDlgDesc().trim();
+    const editId = this.catDlgEditId();
+
+    try {
+      if (editId) {
+        const { error } = await this.supabaseService.db
+          .from('question_categories')
+          .update({
+            name,
+            parent_id: parentId,
+            is_global: isGlobal,
+            description,
+          })
+          .eq('id', editId);
+        if (error) throw error;
+        await this.loadCategories();
+        this.catDlgView.set('list');
+        this.catDlgEditId.set(null);
+        this.catDlgMsg.set(`“${name}” saved.`);
+      } else {
+        const { error } = await this.supabaseService.db
+          .from('question_categories')
+          .insert({
+            name,
+            parent_id: parentId,
+            is_global: isGlobal,
+            description,
+            created_by: user.id,
+          });
+        if (error) throw error;
+        await this.loadCategories();
+        this.catDlgView.set('list');
+        this.catDlgMsg.set(`“${name}” added.`);
+      }
+    } catch (err: any) {
+      this.showToast(err?.message || 'Could not save category.', 'error');
+    } finally {
+      this.catDlgBusy.set(false);
+    }
+  }
+
+  async confirmDeleteCategoryDialog() {
+    const d = this.catDlgDeletingCategory();
+    if (!d || !this.catDlgCanConfirmDelete()) return;
+
+    this.catDlgBusy.set(true);
+    const name = this.formatCategoryName(d.name);
+    const qCount = this.catDlgDeletingQuestionCount();
+    const moveToId = this.catDlgDeleteTargetId();
+
+    try {
+      if (qCount > 0 && moveToId) {
+        const { error: moveErr } = await this.supabaseService.db
+          .from('questions')
+          .update({ category_id: moveToId })
+          .eq('category_id', d.id);
+        if (moveErr) throw moveErr;
+      }
+
+      const { error: delErr } = await this.supabaseService.db
+        .from('question_categories')
+        .delete()
+        .eq('id', d.id);
+      if (delErr) throw delErr;
+
+      await Promise.all([this.loadCategories(), this.loadMyQuestions()]);
+      this.catDlgView.set('list');
+      this.catDlgEditId.set(null);
+      this.catDlgDeleteTargetId.set('');
+      this.catDlgMsg.set(
+        `“${name}” deleted.` + (qCount > 0 ? ` ${qCount} ${qCount === 1 ? 'question' : 'questions'} moved.` : '')
+      );
+    } catch (err: any) {
+      this.showToast(err?.message || 'Could not delete category.', 'error');
+    } finally {
+      this.catDlgBusy.set(false);
+    }
+  }
+
+  // --- 3-STEP IMPORT QUESTIONS WIZARD STATE ---
+  importStep = signal<1 | 2 | 3>(1);
+  importDragOver = signal(false);
+  importFileName = signal<string | null>(null);
+
+  openImportView() {
+    this.resetImport();
+    this.importStep.set(1);
+    this.importFileName.set(null);
+    this.showImportModal.set(true);
+    window.scrollTo({ top: 0 });
+  }
+
+  closeImportView() {
+    this.showImportModal.set(false);
+    this.importStep.set(1);
+    this.importDragOver.set(false);
+  }
+
+  getImportFormatLabel(): string {
+    switch (this.importFormat()) {
+      case 'moodle_xml': return 'Moodle XML';
+      case 'gift': return 'GIFT';
+      case 'aiken': return 'Aiken';
+      case 'word_docx': return 'Word (.docx)';
+      default: return 'Auto-detected';
+    }
+  }
+
+  onImportDragOver(event: DragEvent) {
+    event.preventDefault();
+    event.stopPropagation();
+    this.importDragOver.set(true);
+  }
+
+  onImportDragLeave(event: DragEvent) {
+    event.preventDefault();
+    event.stopPropagation();
+    this.importDragOver.set(false);
+  }
+
+  async onImportDrop(event: DragEvent) {
+    event.preventDefault();
+    event.stopPropagation();
+    this.importDragOver.set(false);
+    const file = event.dataTransfer?.files?.[0];
+    if (!file) return;
+    this.importFileName.set(file.name);
+    await this.onFileSelected({ target: { files: [file] } });
+  }
+
+  async onWizardImportFileSelected(event: any, element: HTMLInputElement) {
+    const file = event.target?.files?.[0];
+    if (file) this.importFileName.set(file.name);
+    await this.onImportFileSelected(event, element);
+  }
+
+  autoDetectAndCheckPastedText() {
+    const raw = (this.importText || '').trim();
+    if (!raw) {
+      this.importError.set('Paste some questions or choose a file first.');
+      return;
+    }
+
+    // Auto-detect format from pasted text
+    if (raw.includes('<quiz') || raw.includes('<question')) {
+      this.importFormat.set('moodle_xml');
+    } else if (/ANSWER\s*:/i.test(raw) && /^[A-Z][\.\)]\s+/m.test(raw)) {
+      this.importFormat.set('aiken');
+    } else if (/\{[\s\S]*[=~][\s\S]*\}/.test(raw) || raw.includes('::')) {
+      this.importFormat.set('gift');
+    } else {
+      // Fallback: try smart/aiken/gift and pick the one with most parsed questions
+      const giftQs = this.importExportService.parseGIFT(raw);
+      const aikenQs = this.importExportService.parseAiken(raw);
+      const smartQs = this.importExportService.parseSmart(raw);
+      if (giftQs.length >= aikenQs.length && giftQs.length >= smartQs.length && giftQs.length > 0) {
+        this.importFormat.set('gift');
+      } else if (aikenQs.length >= smartQs.length && aikenQs.length > 0) {
+        this.importFormat.set('aiken');
+      } else {
+        this.importFormat.set('gift');
+      }
+    }
+
+    this.parseImportPreview();
+    if (this.importPreview().length > 0) {
+      this.importStep.set(2);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }
+
+  loadImportExample(format: 'moodle_xml' | 'gift' | 'aiken') {
+    this.importFormat.set(format);
+    this.importFileName.set(null);
+    if (format === 'moodle_xml') {
+      this.importText = `<?xml version="1.0" encoding="UTF-8"?>
+<quiz>
+  <question type="multichoice">
+    <name><text>Digital governance basics</text></name>
+    <questiontext format="html"><text><![CDATA[<p>What is the main goal of digital governance?</p>]]></text></questiontext>
+    <single>true</single>
+    <answer fraction="100"><text>Deliver transparent and efficient public services</text></answer>
+    <answer fraction="0"><text>Replace all public institutions with social media</text></answer>
+    <answer fraction="0"><text>Eliminate cybersecurity standards</text></answer>
+  </question>
+</quiz>`;
+    } else if (format === 'gift') {
+      this.importText = `::HTTPS Encryption:: HTTPS encrypts data in transit between a web browser and the server. {TRUE}
+
+::Prompt Engineering:: What helps make an AI prompt clearer? {
+  =Providing clear context and constraints
+  ~Using vague one-word instructions
+  ~Omitting the desired output format
+}`;
+    } else {
+      this.importText = `Which protocol secures web traffic between a browser and a server?
+A. HTTP
+B. HTTPS
+C. FTP
+D. Telnet
+ANSWER: B`;
+    }
+    this.parseImportPreview();
+    if (this.importPreview().length > 0) {
+      this.importStep.set(2);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }
+
   fileInputElement: HTMLInputElement | null = null;
 
   resetImport() {
@@ -5054,6 +5996,7 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
             this.showToast('No valid questions detected in Word file. Check formatting.', 'error');
           } else {
             this.importError.set(null);
+            this.importStep.set(2);
           }
         } catch (err) {
           this.importError.set('Failed to parse Word file');
@@ -5112,6 +6055,7 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
         this.showToast('No valid questions detected. Check formatting.', 'error');
       } else {
         this.importError.set(null);
+        this.importStep.set(2);
       }
     } catch (err: any) {
       this.importError.set(err.message || 'Failed to parse import data');
