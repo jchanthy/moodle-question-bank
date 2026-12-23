@@ -264,13 +264,21 @@
           <option *ngFor="let t of availableTeachers()" [value]="t.name">{{ t.name }}</option>
         </select>
 
-        <select aria-label="Category"
-          class="rr-select"
+        <p-select
+          ariaLabel="Category"
+          [options]="categoryFilterOptions()"
           [ngModel]="filterCategory()"
-          (ngModelChange)="onCategoryFilterChange($event)">
-          <option value="">All categories</option>
-          <option *ngFor="let opt of categoryFilterOptions()" [value]="opt.id">{{ opt.fullPath }}</option>
-        </select>
+          (ngModelChange)="onCategoryFilterChange($event || '')"
+          optionLabel="fullPath"
+          optionValue="id"
+          [filter]="true"
+          filterBy="fullPath"
+          filterPlaceholder="Search category..."
+          placeholder="All categories"
+          appendTo="body"
+          styleClass="rr-cat-select"
+          panelStyleClass="rr-cat-panel">
+        </p-select>
 
         <label class="rr-check-label">
           <input type="checkbox"

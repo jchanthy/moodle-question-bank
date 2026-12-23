@@ -1985,3 +1985,96 @@ textarea[formControlName="question_text"],
     width: 100%;
   }
 }
+
+/* Searchable Hierarchical Category Select (CADT Flat Style) */
+.rr-cat-select {
+  min-height: 48px;
+  min-width: 240px;
+  max-width: 320px;
+  border: 1px solid #808080 !important;
+  background: #ffffff !important;
+  color: #12284c !important;
+  border-radius: 0 !important;
+  display: inline-flex !important;
+  align-items: center;
+  font-family: Niradei, "Noto Sans Khmer", "Kantumruy Pro", sans-serif;
+  font-size: 16px;
+}
+
+.rr-cat-select--full {
+  width: 100%;
+  max-width: none;
+  min-height: 46px;
+}
+
+.rr-cat-select .p-select-label {
+  padding: 10px 12px !important;
+  color: #12284c !important;
+  font-size: 16px !important;
+  line-height: 1.4 !important;
+}
+
+.rr-cat-select.p-focus,
+.rr-cat-select:not(.p-disabled):hover {
+  border-color: #12284c !important;
+}
+
+.rr-cat-panel {
+  border: 1px solid #808080 !important;
+  background: #ffffff !important;
+  color: #12284c !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  min-width: 280px !important;
+}
+
+.rr-cat-panel .p-select-header {
+  padding: 8px !important;
+  background: #f2f2f2 !important;
+  border-bottom: 1px solid #cccccc !important;
+}
+
+.rr-cat-panel .p-select-filter {
+  border: 1px solid #808080 !important;
+  background: #ffffff !important;
+  color: #12284c !important;
+  border-radius: 0 !important;
+  min-height: 40px !important;
+  box-shadow: none !important;
+}
+
+.rr-cat-panel .p-select-filter:focus {
+  border-color: #12284c !important;
+  box-shadow: none !important;
+}
+
+.rr-cat-panel .p-select-option {
+  padding: 10px 14px !important;
+  color: #12284c !important;
+  background: #ffffff !important;
+  font-size: 15px !important;
+  line-height: 1.4 !important;
+  border-radius: 0 !important;
+}
+
+.rr-cat-panel .p-select-option.p-focus,
+.rr-cat-panel .p-select-option:not(.p-select-option-selected):hover {
+  background: #eef9fe !important;
+  color: #12284c !important;
+}
+
+.rr-cat-panel .p-select-option.p-select-option-selected,
+.rr-cat-panel .p-select-option.p-select-option-selected.p-focus,
+.rr-cat-panel .p-select-option[aria-selected="true"] {
+  background: #3cb4e5 !important;
+  color: #12284c !important;
+  font-weight: 700 !important;
+}
+
+@media (max-width: 760px) {
+  .rr-cat-select {
+    width: 100%;
+    max-width: none;
+    flex: 1 1 100%;
+  }
+}

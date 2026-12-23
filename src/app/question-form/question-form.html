@@ -261,15 +261,22 @@
               </select>
             </label>
 
-            <label class="qf-label">
-              Category
-              <select formControlName="category_id" class="qf-select">
-                <option [ngValue]="null">Choose a category</option>
-                <option *ngFor="let cat of formCategories()" [ngValue]="cat.id">
-                  {{ '— '.repeat(cat.depth) }}{{ cat.name }}
-                </option>
-              </select>
-            </label>
+            <div class="qf-label">
+              <span>Category</span>
+              <p-select
+                formControlName="category_id"
+                [options]="formCategories()"
+                optionLabel="fullPath"
+                optionValue="id"
+                [filter]="true"
+                filterBy="fullPath"
+                filterPlaceholder="Search category..."
+                placeholder="Choose a category"
+                appendTo="body"
+                styleClass="rr-cat-select rr-cat-select--full"
+                panelStyleClass="rr-cat-panel">
+              </p-select>
+            </div>
           </div>
 
           <label class="qf-label" style="margin-top: 20px">

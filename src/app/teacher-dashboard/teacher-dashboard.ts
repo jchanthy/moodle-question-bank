@@ -1096,6 +1096,36 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
     })()
   );
 
+  teacherCategoryOptions = computed(() => {
+    const all = this.categories();
+    const byId = new Map<string, Category>(all.map(c => [c.id, c]));
+    const buildPath = (cat: Category): string => {
+      const parts: string[] = [];
+      let curr: Category | undefined = cat;
+      const seen = new Set<string>();
+      while (curr && !seen.has(curr.id)) {
+        seen.add(curr.id);
+        parts.unshift(this.formatCategoryName(curr.name));
+        curr = curr.parent_id ? byId.get(curr.parent_id) : undefined;
+      }
+      return parts.join(' / ');
+    };
+    const items = this.roleScopedFlatCategories().map(c => ({
+      id: c.id,
+      fullPath: buildPath(c),
+      label: this.formatCategoryName(c.name),
+      depth: c.depth,
+    }));
+    return [{ id: '', fullPath: 'All categories', label: 'All categories', depth: 0 }, ...items];
+  });
+
+  getTeacherCategoryFullPath(catId: string | null | undefined): string {
+    if (!catId) return 'Uncategorized';
+    const found = this.teacherCategoryOptions().find(o => o.id === catId);
+    if (found) return found.fullPath;
+    return this.getCategoryNameById(catId) || 'Uncategorized';
+  }
+
   /** Latest version per question family for authored questions */
   teacherLatestMyQuestions = computed<Question[]>(() => {
     const familyMap = new Map<string, Question>();

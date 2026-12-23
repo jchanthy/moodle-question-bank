@@ -12,11 +12,12 @@ import { debounceTime } from 'rxjs/operators';
 import { Subscription } from 'rxjs';
 
 import { AutoComplete } from 'primeng/autocomplete';
+import { SelectModule } from 'primeng/select';
 
 @Component({
   selector: 'app-question-form',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterModule, AutoComplete],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterModule, AutoComplete, SelectModule],
   templateUrl: './question-form.html',
   styleUrl: './question-form.css'
 })
@@ -158,7 +159,7 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
   questionId = signal<string | null>(null);
   versions = signal<any[]>([]);
   notification = signal<{ message: string, type: 'success' | 'error' | 'info' } | null>(null);
-  formCategories = signal<{ id: string; name: string; depth: number }[]>([]);
+  formCategories = signal<{ id: string; name: string; depth: number; fullPath: string }[]>([]);
   showNewCategory = signal(false);
   newCategoryName = signal('');
   newCategoryParent = signal<string | null>(null);
@@ -1952,11 +1953,13 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
       }
     });
 
-    const flatten = (cats: any[], depth = 0): { id: string; name: string; depth: number }[] => {
-      let result: { id: string; name: string; depth: number }[] = [];
+    const flatten = (cats: any[], depth = 0, parentPath = ''): { id: string; name: string; depth: number; fullPath: string }[] => {
+      let result: { id: string; name: string; depth: number; fullPath: string }[] = [];
       cats.forEach(c => {
-        result.push({ id: c.id, name: c.name, depth });
-        if (c.children?.length) result = result.concat(flatten(c.children, depth + 1));
+        const cleanName = String(c.name || '').trim();
+        const fullPath = parentPath ? `${parentPath} / ${cleanName}` : cleanName;
+        result.push({ id: c.id, name: cleanName, depth, fullPath });
+        if (c.children?.length) result = result.concat(flatten(c.children, depth + 1, fullPath));
       });
       return result;
     };
@@ -1973,7 +1976,7 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
           .eq('id', currentCategoryId)
           .single();
         if (extraCat) {
-          flatList = [{ id: extraCat.id, name: extraCat.name + ' (assigned)', depth: 0 }, ...flatList];
+          flatList = [{ id: extraCat.id, name: extraCat.name + ' (assigned)', depth: 0, fullPath: extraCat.name + ' (assigned)' }, ...flatList];
         }
       } catch (e) {
         console.warn('Could not fetch assigned category:', e);

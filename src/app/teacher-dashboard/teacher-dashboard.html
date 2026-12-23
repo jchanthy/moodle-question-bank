@@ -286,13 +286,21 @@
             <option value="cloze">Cloze</option>
           </select>
 
-          <select aria-label="Category"
-            class="rr-select"
+          <p-select
+            ariaLabel="Category"
+            [options]="teacherCategoryOptions()"
             [ngModel]="teacherFilterCategory()"
-            (ngModelChange)="teacherFilterCategory.set($event); teacherPage.set(1)">
-            <option value="">All categories</option>
-            <option *ngFor="let c of flatCategories()" [value]="c.id">{{ c.name }}</option>
-          </select>
+            (ngModelChange)="teacherFilterCategory.set($event || ''); teacherPage.set(1)"
+            optionLabel="fullPath"
+            optionValue="id"
+            [filter]="true"
+            filterBy="fullPath"
+            filterPlaceholder="Search category..."
+            placeholder="All categories"
+            appendTo="body"
+            styleClass="rr-cat-select"
+            panelStyleClass="rr-cat-panel">
+          </p-select>
 
           <label class="rr-check-label">
             <input type="checkbox"
@@ -361,7 +369,7 @@
                 </button>
               </th>
               <td>{{ teacherQuestionTypeLabel(q.qtype) }}</td>
-              <td>{{ getCategoryNameById(q.category_id) || 'Uncategorized' }}</td>
+              <td>{{ getTeacherCategoryFullPath(q.category_id) }}</td>
               <td>
                 <b class="rr-badge-pill" [class.is-fix]="getTeacherRowCheckBadge(q).isFix">
                   {{ getTeacherRowCheckBadge(q).label }}
