@@ -15,29 +15,23 @@
           [class.is-active]="currentView() === 'questions'">
           Question Bank
         </button>
-        <button type="button"
-          (click)="currentView.set('team')"
-          [attr.aria-current]="currentView() === 'team' ? 'page' : null"
-          class="rr-nav-link"
-          [class.is-active]="currentView() === 'team' || currentView() === 'report'">
-          Team &amp; Performance
-        </button>
       </nav>
 
       <div class="rr-user-bar">
-        <!-- Notifications Button & Dropdown -->
+        <!-- Notifications Icon Button & Dropdown -->
         <div class="relative" #notificationContainer>
           <button type="button"
-            (click)="showNotifications.set(!showNotifications()); showHeaderMenu.set(false)"
-            class="rr-header-btn"
+            (click)="showNotifications.set(!showNotifications()); showHeaderMenu.set(false); showProfileMenu.set(false)"
+            class="rr-header-btn rr-icon-btn"
             [class.is-open]="showNotifications()"
-            [attr.aria-expanded]="showNotifications()">
+            [attr.aria-expanded]="showNotifications()"
+            aria-label="Notifications"
+            title="Notifications">
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
               <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
               <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
             </svg>
-            <span>Notifications</span>
-            <span *ngIf="notificationService.unreadCount() > 0" class="rr-unread-pill">
+            <span *ngIf="notificationService.unreadCount() > 0" class="rr-unread-badge">
               {{ notificationService.unreadCount() }}
             </span>
           </button>
@@ -87,30 +81,36 @@
           </div>
         </div>
 
-        <!-- Menu Button & Dropdown -->
+        <!-- 9-Dots Items / Tools Button & Dropdown -->
         <div class="relative" #headerMenuContainer>
           <button type="button"
-            (click)="showHeaderMenu.set(!showHeaderMenu()); showNotifications.set(false)"
-            class="rr-header-btn"
-            [class.is-open]="showHeaderMenu()"
-            [attr.aria-expanded]="showHeaderMenu()">
-            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" aria-hidden="true">
-              <line x1="3" y1="6" x2="21" y2="6"></line>
-              <line x1="3" y1="12" x2="21" y2="12"></line>
-              <line x1="3" y1="18" x2="21" y2="18"></line>
+            (click)="showHeaderMenu.set(!showHeaderMenu()); showNotifications.set(false); showProfileMenu.set(false)"
+            class="rr-header-btn rr-apps-btn"
+            [class.is-blue]="showHeaderMenu()"
+            [attr.aria-expanded]="showHeaderMenu()"
+            aria-label="Tools and items"
+            title="Tools and items">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+              <rect x="2" y="2" width="3.5" height="3.5"></rect>
+              <rect x="8.25" y="2" width="3.5" height="3.5"></rect>
+              <rect x="14.5" y="2" width="3.5" height="3.5"></rect>
+              <rect x="2" y="8.25" width="3.5" height="3.5"></rect>
+              <rect x="8.25" y="8.25" width="3.5" height="3.5"></rect>
+              <rect x="14.5" y="8.25" width="3.5" height="3.5"></rect>
+              <rect x="2" y="14.5" width="3.5" height="3.5"></rect>
+              <rect x="8.25" y="14.5" width="3.5" height="3.5"></rect>
+              <rect x="14.5" y="14.5" width="3.5" height="3.5"></rect>
             </svg>
-            <span>Menu</span>
           </button>
 
           <div *ngIf="showHeaderMenu()" class="rr-menu-panel" role="menu">
-            <a routerLink="/teacher/profile" (click)="showHeaderMenu.set(false)" class="rr-menu-user">
-              <div class="font-bold text-[#12284c]">
-                {{ supabaseService.currentUserName }} ({{ supabaseService.currentUserRole() === 'admin' ? 'Admin' : 'Teacher' }})
-              </div>
-              <div class="text-xs text-[#666666] mt-0.5">{{ supabaseService.currentUser()?.email }}</div>
-            </a>
-
             <div class="rr-menu-section">
+              <button type="button" role="menuitem"
+                (click)="currentView.set('team'); showHeaderMenu.set(false)"
+                class="rr-menu-item"
+                [class.is-active]="currentView() === 'team' || currentView() === 'report'">
+                Team &amp; Performance
+              </button>
               <button type="button" role="menuitem"
                 (click)="currentView.set('categories'); showHeaderMenu.set(false)"
                 class="rr-menu-item"
@@ -150,10 +150,48 @@
                 Question Type Guide ↗
               </a>
             </div>
+          </div>
+        </div>
+
+        <!-- Profile Image Icon Button & Account Dropdown -->
+        <div class="relative" #profileMenuContainer>
+          <button type="button"
+            (click)="showProfileMenu.set(!showProfileMenu()); showNotifications.set(false); showHeaderMenu.set(false)"
+            class="rr-header-btn rr-icon-btn rr-avatar-btn"
+            [class.is-blue]="showProfileMenu()"
+            [attr.aria-expanded]="showProfileMenu()"
+            [attr.title]="supabaseService.currentUserName"
+            aria-label="Profile menu">
+            <span class="rr-profile-avatar rr-profile-avatar--full" aria-hidden="true">
+              <img *ngIf="supabaseService.currentUserProfile()?.avatar_url"
+                [src]="supabaseService.currentUserProfile()?.avatar_url"
+                [style.object-position]="(supabaseService.currentUserProfile()?.avatar_pos_x ?? 50) + '% ' + (supabaseService.currentUserProfile()?.avatar_pos_y ?? 50) + '%'"
+                [style.transform]="'scale(' + (supabaseService.currentUserProfile()?.avatar_scale || 1) + ')'"
+                alt=""
+                class="w-full h-full object-cover block" />
+              <span *ngIf="!supabaseService.currentUserProfile()?.avatar_url">
+                {{ supabaseService.currentUserName.substring(0, 1).toUpperCase() }}
+              </span>
+            </span>
+          </button>
+
+          <div *ngIf="showProfileMenu()" class="rr-menu-panel" role="menu">
+            <a routerLink="/teacher/profile" (click)="showProfileMenu.set(false)" class="rr-menu-user">
+              <div class="font-bold text-[#12284c]">
+                {{ supabaseService.currentUserName }} ({{ supabaseService.currentUserRole() === 'admin' ? 'Admin' : 'Teacher' }})
+              </div>
+              <div class="text-xs text-[#666666] mt-0.5">{{ supabaseService.currentUser()?.email }}</div>
+            </a>
+
+            <div class="rr-menu-section">
+              <a routerLink="/teacher/profile" (click)="showProfileMenu.set(false)" class="rr-menu-item no-underline">
+                My profile
+              </a>
+            </div>
 
             <div class="rr-menu-section">
               <button type="button" role="menuitem"
-                (click)="showHeaderMenu.set(false); signOut()"
+                (click)="showProfileMenu.set(false); signOut()"
                 class="rr-menu-item rr-menu-item--danger">
                 Log out
               </button>

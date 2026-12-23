@@ -211,10 +211,12 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   @ViewChild('notificationContainer') notificationContainer?: ElementRef;
   @ViewChild('qaToolsContainer') qaToolsContainer?: ElementRef;
   @ViewChild('headerMenuContainer') headerMenuContainer?: ElementRef;
+  @ViewChild('profileMenuContainer') profileMenuContainer?: ElementRef;
   
   showNotifications = signal(false);
   showQaToolsMenu = signal(false);
   showHeaderMenu = signal(false);
+  showProfileMenu = signal(false);
   showAllNotifications = signal(false);
   allNotificationsFilter = signal<'all' | 'unread'>('all');
   dropdownFilter = signal<'all' | 'unread'>('unread');
@@ -257,6 +259,12 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
       const clickedInsideMenu = this.headerMenuContainer.nativeElement.contains(event.target);
       if (!clickedInsideMenu) {
         this.showHeaderMenu.set(false);
+      }
+    }
+    if (this.profileMenuContainer) {
+      const clickedInsideProfile = this.profileMenuContainer.nativeElement.contains(event.target);
+      if (!clickedInsideProfile) {
+        this.showProfileMenu.set(false);
       }
     }
     if (this.activeSpellSuggestion()) {

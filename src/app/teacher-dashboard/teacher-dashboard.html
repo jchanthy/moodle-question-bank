@@ -19,19 +19,20 @@
       </nav>
 
       <div class="rr-user-bar">
-        <!-- Notifications Button & Dropdown -->
+        <!-- Notifications Icon Button & Dropdown -->
         <div class="relative" #notificationContainer>
           <button type="button"
             (click)="showNotifications.set(!showNotifications()); showHeaderMenu.set(false)"
-            class="rr-header-btn"
+            class="rr-header-btn rr-icon-btn"
             [class.is-open]="showNotifications()"
-            [attr.aria-expanded]="showNotifications()">
+            [attr.aria-expanded]="showNotifications()"
+            aria-label="Notifications"
+            title="Notifications">
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
               <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
               <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
             </svg>
-            <span>Notifications</span>
-            <span *ngIf="notificationService.unreadCount() > 0" class="rr-unread-navy">
+            <span *ngIf="notificationService.unreadCount() > 0" class="rr-unread-badge">
               {{ notificationService.unreadCount() }}
             </span>
           </button>
@@ -81,27 +82,26 @@
           </div>
         </div>
 
-        <!-- Profile Button & Dropdown (Replaces Menu) -->
+        <!-- Profile Icon Button & Dropdown (Replaces Menu) -->
         <div class="relative" #headerMenuContainer>
           <button type="button"
             (click)="showHeaderMenu.set(!showHeaderMenu()); showNotifications.set(false)"
-            class="rr-header-btn rr-profile-btn"
+            class="rr-header-btn rr-icon-btn rr-avatar-btn"
             [class.is-blue]="showHeaderMenu()"
             [attr.aria-expanded]="showHeaderMenu()"
+            [attr.title]="supabaseService.currentUserName"
             aria-label="Profile menu">
-            <span class="rr-profile-avatar" aria-hidden="true">
+            <span class="rr-profile-avatar rr-profile-avatar--full" aria-hidden="true">
               <img *ngIf="supabaseService.currentUserProfile()?.avatar_url"
                 [src]="supabaseService.currentUserProfile()?.avatar_url"
+                [style.object-position]="(supabaseService.currentUserProfile()?.avatar_pos_x ?? 50) + '% ' + (supabaseService.currentUserProfile()?.avatar_pos_y ?? 50) + '%'"
+                [style.transform]="'scale(' + (supabaseService.currentUserProfile()?.avatar_scale || 1) + ')'"
                 alt=""
                 class="w-full h-full object-cover block" />
               <span *ngIf="!supabaseService.currentUserProfile()?.avatar_url">
                 {{ supabaseService.currentUserName.substring(0, 1).toUpperCase() }}
               </span>
             </span>
-            <span>{{ supabaseService.currentUserName }}</span>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" aria-hidden="true">
-              <polyline points="6 9 12 15 18 9"></polyline>
-            </svg>
           </button>
 
           <div *ngIf="showHeaderMenu()" class="rr-menu-panel" role="menu">

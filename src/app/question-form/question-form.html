@@ -16,14 +16,14 @@
 
       <div class="rr-user-bar">
         <a [routerLink]="isAdmin ? '/admin' : '/teacher'"
-          class="rr-header-btn no-underline"
+          class="rr-header-btn rr-icon-btn no-underline"
+          aria-label="Notifications"
           title="Notifications">
           <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
             <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
             <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
           </svg>
-          <span>Notifications</span>
-          <span *ngIf="notificationService.unreadCount() > 0" class="rr-unread-navy">
+          <span *ngIf="notificationService.unreadCount() > 0" class="rr-unread-badge">
             {{ notificationService.unreadCount() }}
           </span>
         </a>
@@ -31,23 +31,22 @@
         <div class="relative">
           <button type="button"
             (click)="showHeaderMenu.set(!showHeaderMenu())"
-            class="rr-header-btn rr-profile-btn"
+            class="rr-header-btn rr-icon-btn rr-avatar-btn"
             [class.is-blue]="showHeaderMenu()"
             [attr.aria-expanded]="showHeaderMenu()"
+            [attr.title]="supabase.currentUserName"
             aria-label="Profile menu">
-            <span class="rr-profile-avatar" aria-hidden="true">
+            <span class="rr-profile-avatar rr-profile-avatar--full" aria-hidden="true">
               <img *ngIf="supabase.currentUserProfile()?.avatar_url"
                 [src]="supabase.currentUserProfile()?.avatar_url"
+                [style.object-position]="(supabase.currentUserProfile()?.avatar_pos_x ?? 50) + '% ' + (supabase.currentUserProfile()?.avatar_pos_y ?? 50) + '%'"
+                [style.transform]="'scale(' + (supabase.currentUserProfile()?.avatar_scale || 1) + ')'"
                 alt=""
                 class="w-full h-full object-cover block" />
               <span *ngIf="!supabase.currentUserProfile()?.avatar_url">
                 {{ supabase.currentUserName.substring(0, 1).toUpperCase() }}
               </span>
             </span>
-            <span>{{ supabase.currentUserName }}</span>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" aria-hidden="true">
-              <polyline points="6 9 12 15 18 9"></polyline>
-            </svg>
           </button>
 
           <div *ngIf="showHeaderMenu()" class="rr-menu-panel" role="menu">

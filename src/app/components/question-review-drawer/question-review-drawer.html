@@ -1,612 +1,376 @@
-<p-dialog
-  [visible]="visible"
-  (visibleChange)="onHide()"
-  [modal]="true"
-  [draggable]="false"
-  [resizable]="false"
-  [style]="{ width: '96vw', maxWidth: '1040px' }"
-  contentStyleClass="p-0"
-  header="Collaborative QA Review, Comments & Audit">
+<div *ngIf="visible && question"
+  class="qar-wrap"
+  (click)="onHide()"
+  (keydown.escape)="onHide()"
+  tabindex="-1">
+  <div class="qar-dlg"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="qar-heading"
+    (click)="$event.stopPropagation()">
 
-  <div *ngIf="question as q" class="space-y-0">
-    <!-- TOP EXECUTIVE SUMMARY BAR -->
-    <div class="p-4 sm:p-5 bg-slate-900 text-white flex flex-col md:flex-row md:items-center justify-between gap-4">
-      <div class="min-w-0 space-y-1">
-        <div class="flex items-center gap-2 flex-wrap">
-          <span class="px-2.5 py-0.5 rounded-full bg-indigo-600 font-mono text-[11px] font-black">
-            v{{ q.version || 1 }}
-          </span>
-          <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider"
-            [ngClass]="{
-              'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40': q.status === 'approved',
-              'bg-amber-500/20 text-amber-300 border border-amber-500/40': q.status === 'pending_review' || q.status === 'pending_teacher_review',
-              'bg-blue-500/20 text-blue-300 border border-blue-500/40': q.status === 'testing',
-              'bg-rose-500/20 text-rose-300 border border-rose-500/40': q.status === 'rejected' || q.status === 'changes_requested',
-              'bg-slate-700 text-slate-200': q.status === 'draft'
-            }">
-            {{ q.status === 'approved' ? '🔒 Ready (Frozen)' : q.status }}
-          </span>
-          <span class="px-2.5 py-0.5 rounded-full bg-white/10 text-slate-200 text-[10px] font-bold uppercase">
-            {{ q.qtype }}
-          </span>
-          <span *ngIf="q.bloom_level || q.metadata?.bloom_level"
-            class="px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-200 border border-purple-400/30 text-[10px] font-bold uppercase">
-            Bloom: {{ q.bloom_level || q.metadata?.bloom_level }}
-          </span>
-        </div>
-        <h3 class="text-sm sm:text-base font-black text-white truncate">{{ q.name }}</h3>
+    <!-- Fixed Dialog Header -->
+    <div class="qar-header">
+      <div>
+        <h2 id="qar-heading" class="qar-title">
+          <span lang="km">Review question {{ question.name || '' }}</span>
+        </h2>
+        <p class="qar-subtitle">
+          Version {{ question.version || 1 }}, {{ getQuestionStatusLabel() }}
+        </p>
       </div>
+      <button type="button" (click)="onHide()" aria-label="Close" class="qar-close">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#12284c" stroke-width="2.5" aria-hidden="true">
+          <path d="M2 2L18 18M18 2L2 18"></path>
+        </svg>
+      </button>
+    </div>
 
-      <div class="flex items-center gap-3 shrink-0 flex-wrap">
-        <!-- Automated Quality Score Pill -->
-        <div class="px-3 py-1.5 rounded-xl border flex items-center gap-2"
-          [ngClass]="qualityReport().passed ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-300' : 'bg-rose-500/15 border-rose-400/40 text-rose-300'">
-          <span class="text-xs font-bold uppercase tracking-wider">QA Score</span>
-          <span class="text-base font-black">{{ qualityReport().score }}%</span>
-        </div>
-
-        <!-- Branch Frozen Approved Question -->
-        <button *ngIf="q.status === 'approved' || q.status === 'testing'"
-          type="button"
-          (click)="createDraftRevision()"
-          [disabled]="branching()"
-          class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black rounded-lg transition shadow flex items-center gap-1.5">
-          <span>🌿</span>
-          <span>{{ branching() ? 'Branching...' : 'Create Draft v' + ((q.version || 1) + 1) }}</span>
+    <!-- Scrollable 2-Column Body -->
+    <div class="qar-body">
+      <!-- Mobile toggle for question preview -->
+      <div class="qar-mobile-toggle">
+        <button type="button"
+          [attr.aria-expanded]="showMobileQuestion()"
+          (click)="showMobileQuestion.set(!showMobileQuestion())"
+          class="qar-toggle-btn">
+          {{ showMobileQuestion() ? 'Hide the question' : 'Show the question' }}
         </button>
       </div>
-    </div>
 
-    <!-- FEEDBACK BANNER -->
-    <div *ngIf="feedbackBanner() as fb"
-      class="px-5 py-3 text-xs font-bold flex items-center justify-between border-b"
-      [ngClass]="{
-        'bg-emerald-50 text-emerald-800 border-emerald-200': fb.type === 'success',
-        'bg-rose-50 text-rose-800 border-rose-200': fb.type === 'error',
-        'bg-blue-50 text-blue-800 border-blue-200': fb.type === 'info'
-      }">
-      <span>{{ fb.text }}</span>
-      <button type="button" (click)="feedbackBanner.set(null)" class="text-xs opacity-60 hover:opacity-100">✕</button>
-    </div>
+      <!-- LEFT COLUMN: THE QUESTION (STICKY) -->
+      <section class="qar-qp" [class.is-open]="showMobileQuestion()" aria-label="The question">
+        <div class="qar-qp-card">
+          <p class="qar-meta">
+            <b style="color: #12284c">{{ getQuestionTypeLabel() }}</b>, by {{ getAuthorDisplayName() }}
+          </p>
 
-    <!-- NAVIGATION TABS -->
-    <div class="flex items-center gap-1 px-4 pt-3 border-b border-slate-200 bg-slate-50 overflow-x-auto">
-      <button type="button" (click)="activeTab.set('quality')"
-        class="px-4 py-2.5 text-xs font-black uppercase tracking-wider border-b-2 transition whitespace-nowrap flex items-center gap-1.5"
-        [ngClass]="activeTab() === 'quality' ? 'border-indigo-600 text-indigo-700 bg-white' : 'border-transparent text-slate-500 hover:text-slate-900'">
-        <span>✅ Quality Gate &amp; Rubric</span>
-        <span *ngIf="qualityReport().blockers.length > 0"
-          class="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px]">
-          {{ qualityReport().blockers.length }}
-        </span>
-      </button>
-
-      <button type="button" (click)="activeTab.set('comments')"
-        class="px-4 py-2.5 text-xs font-black uppercase tracking-wider border-b-2 transition whitespace-nowrap flex items-center gap-1.5"
-        [ngClass]="activeTab() === 'comments' ? 'border-indigo-600 text-indigo-700 bg-white' : 'border-transparent text-slate-500 hover:text-slate-900'">
-        <span>💬 Comments</span>
-        <span class="px-1.5 py-0.5 rounded-full text-[10px]"
-          [ngClass]="openBlockerCount() > 0 ? 'bg-rose-100 text-rose-700' : 'bg-slate-200 text-slate-700'">
-          {{ comments().length }}
-        </span>
-      </button>
-
-      <button type="button" (click)="activeTab.set('diff')"
-        class="px-4 py-2.5 text-xs font-black uppercase tracking-wider border-b-2 transition whitespace-nowrap flex items-center gap-1.5"
-        [ngClass]="activeTab() === 'diff' ? 'border-indigo-600 text-indigo-700 bg-white' : 'border-transparent text-slate-500 hover:text-slate-900'">
-        <span>🔍 Version Diff</span>
-        <span class="px-1.5 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[10px]">
-          {{ versionFamily().length }}
-        </span>
-      </button>
-
-      <button type="button" (click)="activeTab.set('audit')"
-        class="px-4 py-2.5 text-xs font-black uppercase tracking-wider border-b-2 transition whitespace-nowrap flex items-center gap-1.5"
-        [ngClass]="activeTab() === 'audit' ? 'border-indigo-600 text-indigo-700 bg-white' : 'border-transparent text-slate-500 hover:text-slate-900'">
-        <span>📜 Audit Trail</span>
-        <span class="px-1.5 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[10px]">
-          {{ auditLogs().length }}
-        </span>
-      </button>
-
-      <button type="button" (click)="activeTab.set('psychometrics')"
-        class="px-4 py-2.5 text-xs font-black uppercase tracking-wider border-b-2 transition whitespace-nowrap flex items-center gap-1.5"
-        [ngClass]="activeTab() === 'psychometrics' ? 'border-indigo-600 text-indigo-700 bg-white' : 'border-transparent text-slate-500 hover:text-slate-900'">
-        <span>📊 Distractor Analysis</span>
-      </button>
-    </div>
-
-    <!-- BODY CONTENT -->
-    <div class="p-5 max-h-[70vh] overflow-y-auto bg-white">
-      <div *ngIf="loadingData()" class="py-12 text-center text-xs font-bold text-slate-400">
-        Loading quality audit data...
-      </div>
-
-      <!-- ================================================================= -->
-      <!-- TAB 1: QUALITY PRE-FLIGHT & STRUCTURED REVIEW RUBRIC              -->
-      <!-- ================================================================= -->
-      <div *ngIf="!loadingData() && activeTab() === 'quality'" class="space-y-5">
-        <!-- Automated Pre-Flight Gate -->
-        <div class="rounded-xl border p-4 space-y-3"
-          [ngClass]="qualityReport().passed ? 'bg-emerald-50/40 border-emerald-200' : 'bg-rose-50/40 border-rose-200'">
-          <div class="flex items-center justify-between flex-wrap gap-2">
-            <h4 class="text-xs font-black uppercase tracking-wider text-slate-900 flex items-center gap-2">
-              <span>{{ qualityReport().passed ? '✅' : '🚫' }}</span>
-              <span>Automated Pre-Flight Quality Gate</span>
-            </h4>
-            <span class="text-[11px] font-bold"
-              [ngClass]="qualityReport().passed ? 'text-emerald-700' : 'text-rose-700'">
-              {{ qualityReport().blockers.length }} Blocker(s) · {{ qualityReport().warnings.length }} Warning(s)
-            </span>
-          </div>
-
-          <div *ngIf="qualityReport().blockers.length === 0 && qualityReport().warnings.length === 0"
-            class="text-xs font-semibold text-emerald-700">
-            All automated structural, Moodle fraction, spelling, and duplicate checks passed!
-          </div>
-
-          <!-- Blockers -->
-          <div *ngFor="let issue of qualityReport().blockers"
-            class="p-2.5 rounded-lg bg-rose-100/70 border border-rose-300 text-xs flex items-start gap-2">
-            <span class="font-black text-rose-700 shrink-0">BLOCKER</span>
-            <div>
-              <div class="font-bold text-rose-900">{{ issue.title }}</div>
-              <div class="text-rose-800/90 text-[11px]">{{ issue.detail }}</div>
+          <!-- Question Stem Card -->
+          <div class="qar-part" [class.is-focused]="activeTab() === 'comments' && selectedAboutTarget() === 'stem'">
+            <div lang="km" class="qar-part-stem">{{ getPlain(question.question_text) }}</div>
+            <div class="qar-part-foot">
+              <span></span>
+              <button type="button"
+                (click)="focusCommentPart('stem')"
+                aria-label="Comment on question text"
+                class="qar-link-btn">
+                {{ getOpenCommentCountForPart('stem') > 0
+                  ? (getOpenCommentCountForPart('stem') + (getOpenCommentCountForPart('stem') === 1 ? ' comment' : ' comments'))
+                  : 'Comment' }}
+              </button>
             </div>
           </div>
 
-          <!-- Warnings -->
-          <div *ngFor="let issue of qualityReport().warnings"
-            class="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-xs flex items-start gap-2">
-            <span class="font-black text-amber-700 shrink-0">WARN</span>
-            <div>
-              <div class="font-bold text-amber-900">{{ issue.title }}</div>
-              <div class="text-amber-800/90 text-[11px]">{{ issue.detail }}</div>
+          <!-- Answer Choice Cards -->
+          <div *ngFor="let ans of question.answers; let idx = index"
+            class="qar-part"
+            [class.is-focused]="activeTab() === 'comments' && selectedAboutTarget() === ('choice:' + (ans.id || idx))">
+            <div lang="km" class="qar-part-ans" [class.is-correct]="ans.fraction > 0">
+              {{ getPlain(ans.answer_text) }}
+            </div>
+            <div class="qar-part-foot">
+              <span>{{ formatAnswerStatus(ans) }}</span>
+              <button type="button"
+                (click)="focusCommentPart('choice:' + (ans.id || idx))"
+                [attr.aria-label]="'Comment on answer ' + (idx + 1)"
+                class="qar-link-btn">
+                {{ getOpenCommentCountForPart('choice:' + (ans.id || idx)) > 0
+                  ? (getOpenCommentCountForPart('choice:' + (ans.id || idx)) + (getOpenCommentCountForPart('choice:' + (ans.id || idx)) === 1 ? ' comment' : ' comments'))
+                  : 'Comment' }}
+              </button>
             </div>
           </div>
         </div>
+      </section>
 
-        <!-- Multi-Reviewer Quorum & Existing Sign-offs -->
-        <div class="rounded-xl border border-slate-200 p-4 space-y-3 bg-slate-50/60">
-          <div class="flex items-center justify-between flex-wrap gap-2">
-            <h4 class="text-xs font-black uppercase tracking-wider text-slate-800">
-              👥 Peer &amp; Audit Sign-Off Quorum
-            </h4>
-            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-black"
-              [ngClass]="activeApprovalsCount() >= assignedReviewerCount ? 'bg-emerald-100 text-emerald-800' : 'bg-indigo-100 text-indigo-800'">
-              {{ activeApprovalsCount() }} / {{ assignedReviewerCount }} Approved
-            </span>
-          </div>
+      <!-- RIGHT COLUMN: REVIEW WORKSPACE -->
+      <section class="qar-wk" aria-label="Review">
+        <!-- 4-Tab Segmented Bar -->
+        <div role="group" aria-label="What do you want to see?" class="qar-tabs">
+          <button type="button"
+            class="qar-tab"
+            [class.is-active]="activeTab() === 'comments'"
+            [attr.aria-pressed]="activeTab() === 'comments'"
+            (click)="activeTab.set('comments')">
+            Comments ({{ comments().length }})
+          </button>
+          <button type="button"
+            class="qar-tab"
+            [class.is-active]="activeTab() === 'quality'"
+            [attr.aria-pressed]="activeTab() === 'quality'"
+            (click)="activeTab.set('quality')">
+            Score {{ rubricPercent() }}%
+          </button>
+          <button type="button"
+            class="qar-tab"
+            [class.is-active]="activeTab() === 'diff' || activeTab() === 'audit'"
+            [attr.aria-pressed]="activeTab() === 'diff' || activeTab() === 'audit'"
+            (click)="activeTab.set('diff')">
+            History
+          </button>
+          <button type="button"
+            class="qar-tab"
+            [class.is-active]="activeTab() === 'psychometrics'"
+            [attr.aria-pressed]="activeTab() === 'psychometrics'"
+            (click)="activeTab.set('psychometrics')">
+            Test results
+          </button>
+        </div>
 
-          <div *ngIf="staleReviewsCount() > 0"
-            class="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px] font-semibold text-amber-800">
-            ⚠️ {{ staleReviewsCount() }} previous approval(s) were automatically invalidated because the question was edited afterward.
-          </div>
+        <!-- Inline Feedback Banner (errors / status) -->
+        <div *ngIf="feedbackBanner() as banner" role="status" class="qar-banner" [class.is-error]="banner.type === 'error'">
+          {{ banner.text }}
+        </div>
 
-          <div *ngIf="reviews().length === 0" class="text-xs text-slate-400">
-            No formal rubric sign-offs recorded for v{{ q.version || 1 }} yet.
-          </div>
+        <!-- ======================================================= -->
+        <!-- TAB 1: COMMENTS                                         -->
+        <!-- ======================================================= -->
+        <ng-container *ngIf="activeTab() === 'comments'">
+          <form (submit)="$event.preventDefault()" class="qar-form">
+            <label class="qar-label qar-label--lg">
+              Write a comment
+              <textarea rows="3"
+                class="qar-field"
+                lang="km"
+                placeholder="Say what should change and why"
+                [ngModel]="newCommentBody()"
+                (ngModelChange)="newCommentBody.set($event)"
+                name="qar_comment_body"></textarea>
+            </label>
 
-          <div *ngFor="let rev of reviews()"
-            class="p-3 rounded-lg bg-white border border-slate-200 flex items-start justify-between gap-3 text-xs"
-            [class.opacity-60]="rev.is_stale">
-            <div class="space-y-1">
-              <div class="flex items-center gap-2 flex-wrap">
-                <span class="font-black text-slate-900">{{ rev.reviewer_name }}</span>
-                <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] uppercase font-bold">
-                  {{ rev.review_stage }}
-                </span>
-                <span *ngIf="rev.is_stale" class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-black uppercase">
-                  Stale (Edited)
-                </span>
+            <label class="qar-label">
+              About
+              <select class="qar-field"
+                [ngModel]="selectedAboutTarget()"
+                (ngModelChange)="setAboutTarget($event)"
+                name="qar_about">
+                <option *ngFor="let opt of aboutOptions()" [value]="opt.value">
+                  {{ opt.label }}
+                </option>
+              </select>
+            </label>
+
+            <fieldset class="qar-fieldset">
+              <legend class="qar-legend">How important is it?</legend>
+              <div class="qar-radios">
+                <label class="qar-radio-item">
+                  <input type="radio" name="qar_severity"
+                    [checked]="newCommentSeverity() === 'blocker'"
+                    (change)="newCommentSeverity.set('blocker')">
+                  <span>Must fix</span>
+                </label>
+                <label class="qar-radio-item">
+                  <input type="radio" name="qar_severity"
+                    [checked]="newCommentSeverity() === 'suggestion'"
+                    (change)="newCommentSeverity.set('suggestion')">
+                  <span>Suggestion</span>
+                </label>
+                <label class="qar-radio-item">
+                  <input type="radio" name="qar_severity"
+                    [checked]="newCommentSeverity() === 'note'"
+                    (change)="newCommentSeverity.set('note')">
+                  <span>Note</span>
+                </label>
               </div>
-              <p *ngIf="rev.summary" class="text-slate-600">{{ rev.summary }}</p>
-              <div class="text-[10px] text-slate-400">{{ rev.reviewed_at | date:'medium' }}</div>
+              <p class="qar-help">{{ severityHelpText() }}</p>
+            </fieldset>
+
+            <div>
+              <button type="button"
+                (click)="postComment()"
+                [disabled]="!newCommentBody().trim() || postingComment()"
+                class="qar-btn-add"
+                [class.is-ready]="!!newCommentBody().trim() && !postingComment()">
+                {{ postingComment() ? 'Adding...' : 'Add comment' }}
+              </button>
             </div>
-            <span class="px-2.5 py-1 rounded-full text-[10px] font-black uppercase shrink-0"
-              [ngClass]="{
-                'bg-emerald-100 text-emerald-800': rev.decision === 'approved',
-                'bg-amber-100 text-amber-800': rev.decision === 'changes_requested',
-                'bg-rose-100 text-rose-800': rev.decision === 'rejected'
-              }">
-              {{ rev.decision.replace('_', ' ') }}
-            </span>
-          </div>
-        </div>
+          </form>
 
-        <!-- Structured Quality Rubric & Verdict Form -->
-        <div *ngIf="canReview && q.status !== 'approved'" class="rounded-xl border border-indigo-200 p-4 space-y-4 bg-indigo-50/20">
-          <div class="flex items-center justify-between flex-wrap gap-2">
-            <h4 class="text-xs font-black uppercase tracking-wider text-indigo-900">
-              📋 Reviewer Quality Rubric Checklist
-            </h4>
-            <span class="text-[11px] text-slate-500">All * required checks must pass to approve</span>
-          </div>
+          <!-- Filter Bar & Comment List -->
+          <div class="qar-list-section">
+            <div role="group" aria-label="Show comments" class="qar-filters">
+              <button type="button"
+                class="qar-filter-btn"
+                [class.is-active]="commentFilter() === 'all'"
+                [attr.aria-pressed]="commentFilter() === 'all'"
+                (click)="commentFilter.set('all')">
+                All ({{ comments().length }})
+              </button>
+              <button type="button"
+                class="qar-filter-btn"
+                [class.is-active]="commentFilter() === 'open_blockers'"
+                [attr.aria-pressed]="commentFilter() === 'open_blockers'"
+                (click)="commentFilter.set('open_blockers')">
+                Must fix ({{ openBlockerCount() }})
+              </button>
+              <button type="button"
+                class="qar-filter-btn"
+                [class.is-active]="commentFilter() === 'resolved'"
+                [attr.aria-pressed]="commentFilter() === 'resolved'"
+                (click)="commentFilter.set('resolved')">
+                Solved ({{ resolvedCommentsCount() }})
+              </button>
+            </div>
 
-          <div *ngIf="canSelfApproveBlocked()"
-            class="p-3 rounded-lg bg-amber-50 border border-amber-300 text-xs font-bold text-amber-900">
-            🛡️ Separation of Duties: You authored this question. Another teacher, QA auditor, or admin must formally approve it.
-          </div>
+            <p *ngIf="loadingData()" class="qar-empty">Loading comments...</p>
 
-          <div class="space-y-2">
-            <label *ngFor="let crit of rubricCriteria"
-              class="flex items-start gap-3 p-3 rounded-lg bg-white border border-slate-200 hover:border-indigo-300 cursor-pointer transition">
-              <input type="checkbox"
-                [checked]="!!rubricChecks()[crit.key]"
-                (change)="toggleRubric(crit.key)"
-                class="mt-0.5 w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500" />
-              <div class="space-y-0.5 text-xs">
-                <div class="font-bold text-slate-900">
-                  {{ crit.label }}
-                  <span *ngIf="crit.required" class="text-rose-600">*</span>
-                  <span class="text-slate-400 font-normal ml-1">({{ crit.khLabel }})</span>
+            <p *ngIf="!loadingData() && filteredComments().length === 0" class="qar-empty">
+              {{ commentFilter() === 'open_blockers'
+                ? 'Nothing must be fixed.'
+                : commentFilter() === 'resolved'
+                  ? 'No solved comments yet.'
+                  : 'No comments yet.' }}
+            </p>
+
+            <ul *ngIf="filteredComments().length > 0" class="qar-list">
+              <li *ngFor="let c of filteredComments()" class="qar-li">
+                <div class="qar-comment-head">
+                  <b class="qar-badge" [class.is-yellow]="!c.resolved_at && c.severity === 'blocker'">
+                    {{ formatCommentKind(c) }}
+                  </b>
+                  <b>{{ c.author_name || 'Reviewer' }}</b>
+                  <span class="qar-muted">{{ c.created_at | date:'d MMM y, h:mm a' }}</span>
                 </div>
-                <div class="text-[11px] text-slate-500">{{ crit.description }}</div>
-              </div>
-            </label>
+                <p lang="km" class="qar-comment-body">{{ c.body }}</p>
+                <div class="qar-comment-foot">
+                  <span class="qar-muted">About: {{ formatCommentPlace(c) }}</span>
+                  <button type="button" (click)="toggleResolveComment(c)" class="qar-link-btn">
+                    {{ c.resolved_at ? 'Open again' : 'Mark as solved' }}
+                  </button>
+                </div>
+              </li>
+            </ul>
           </div>
+        </ng-container>
 
-          <div class="space-y-1.5">
-            <label class="block text-xs font-bold text-slate-700">
-              Review Summary / Actionable Feedback (required for Request Changes or Reject)
-            </label>
-            <textarea
-              rows="3"
-              [ngModel]="reviewSummary()"
-              (ngModelChange)="reviewSummary.set($event)"
-              placeholder="Write clear, constructive feedback for the author or audit record..."
-              class="w-full p-3 text-xs border border-slate-300 rounded-lg focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/10 outline-none">
-            </textarea>
-          </div>
-
-          <div class="flex items-center justify-end gap-2.5 flex-wrap pt-2 border-t border-indigo-100">
-            <button type="button"
-              (click)="submitDecision('rejected')"
-              [disabled]="submittingReview() || canSelfApproveBlocked()"
-              class="px-4 py-2 bg-white hover:bg-rose-50 text-rose-700 border border-rose-300 rounded-lg text-xs font-black transition disabled:opacity-40">
-              ❌ Reject
-            </button>
-            <button type="button"
-              (click)="submitDecision('changes_requested')"
-              [disabled]="submittingReview() || canSelfApproveBlocked()"
-              class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-xs font-black transition shadow-sm disabled:opacity-40">
-              📝 Request Changes
-            </button>
-            <button type="button"
-              (click)="submitDecision('approved')"
-              [disabled]="submittingReview() || canSelfApproveBlocked() || !qualityReport().passed || !requiredRubricMet()"
-              class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-black transition shadow-sm disabled:opacity-40">
-              ✅ {{ submittingReview() ? 'Submitting...' : 'Sign Off & Approve' }}
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- ================================================================= -->
-      <!-- TAB 2: FIELD-ANCHORED THREADED COMMENTS                           -->
-      <!-- ================================================================= -->
-      <div *ngIf="!loadingData() && activeTab() === 'comments'" class="space-y-4">
-        <!-- Filter Strip -->
-        <div class="flex items-center justify-between flex-wrap gap-2">
-          <div class="flex items-center gap-1.5">
-            <button type="button" (click)="commentFilter.set('all')"
-              class="px-3 py-1 rounded-lg text-xs font-bold border transition"
-              [ngClass]="commentFilter() === 'all' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200'">
-              All ({{ comments().length }})
-            </button>
-            <button type="button" (click)="commentFilter.set('open_blockers')"
-              class="px-3 py-1 rounded-lg text-xs font-bold border transition"
-              [ngClass]="commentFilter() === 'open_blockers' ? 'bg-rose-600 text-white border-rose-600' : 'bg-rose-50 text-rose-700 border-rose-200'">
-              🚫 Open Blockers ({{ openBlockerCount() }})
-            </button>
-            <button type="button" (click)="commentFilter.set('resolved')"
-              class="px-3 py-1 rounded-lg text-xs font-bold border transition"
-              [ngClass]="commentFilter() === 'resolved' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-emerald-50 text-emerald-700 border-emerald-200'">
-              ✓ Resolved
-            </button>
-          </div>
-          <span class="text-[11px] text-slate-400">
-            Comments are stored relationally without creating duplicate question versions.
-          </span>
-        </div>
-
-        <!-- New Comment Composer -->
-        <div class="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-3">
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        <!-- ======================================================= -->
+        <!-- TAB 2: SCORE                                            -->
+        <!-- ======================================================= -->
+        <ng-container *ngIf="activeTab() === 'quality'">
+          <div class="qar-score-head">
             <div>
-              <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Pin To Field</label>
-              <select [ngModel]="newCommentAnchorType()" (ngModelChange)="newCommentAnchorType.set($event)"
-                class="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white font-semibold">
-                <option value="general">General Question</option>
-                <option value="stem">Question Stem</option>
-                <option value="choice">Specific Choice (A/B/C/D)</option>
-                <option value="feedback">General Feedback</option>
-              </select>
+              <h3 class="qar-section-title">Your score</h3>
+              <p class="qar-section-sub">Give each line 1 to 5. 1 is poor and 5 is very good.</p>
             </div>
+            <b class="qar-score-big">{{ rubricPercent() }}%</b>
+          </div>
 
-            <div *ngIf="newCommentAnchorType() === 'choice'">
-              <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Select Choice</label>
-              <select [ngModel]="newCommentAnchorId()" (ngModelChange)="newCommentAnchorId.set($event)"
-                class="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white font-semibold">
-                <option value="">-- Pick Choice --</option>
-                <option *ngFor="let a of q.answers || []; let idx = index" [value]="a.id">
-                  Choice {{ getChoiceLetter(idx) }}: {{ getPlain(a.answer_text).slice(0, 40) }}
-                </option>
-              </select>
-            </div>
+          <ul class="qar-list" style="margin-top: 16px">
+            <li *ngFor="let crit of ratingCriteria; let i = index" class="qar-li qar-rubric-row">
+              <span class="qar-rubric-name">{{ crit.label }}</span>
+              <div role="group" [attr.aria-label]="crit.label" class="qar-marks">
+                <button *ngFor="let n of [1, 2, 3, 4, 5]"
+                  type="button"
+                  class="qar-mark-btn"
+                  [class.is-active]="rubricRatings()[i] === n"
+                  [attr.aria-pressed]="rubricRatings()[i] === n"
+                  (click)="setRubricRating(i, n)">
+                  {{ n }}
+                </button>
+              </div>
+            </li>
+          </ul>
 
+          <div style="margin-top: 20px">
+            <h3 class="qar-section-title">Automatic checks</h3>
+            <ul class="qar-list" style="margin-top: 12px">
+              <li *ngFor="let item of automaticCheckItems()" class="qar-auto-row">
+                <b class="qar-badge" [class.is-yellow]="!item.ok">
+                  {{ item.ok ? 'OK' : 'Fix' }}
+                </b>
+                <span style="flex: 1; min-width: 0">{{ item.text }}</span>
+              </li>
+            </ul>
+          </div>
+        </ng-container>
+
+        <!-- ======================================================= -->
+        <!-- TAB 3: HISTORY                                          -->
+        <!-- ======================================================= -->
+        <ng-container *ngIf="activeTab() === 'diff' || activeTab() === 'audit'">
+          <div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px">
             <div>
-              <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Severity</label>
-              <select [ngModel]="newCommentSeverity()" (ngModelChange)="newCommentSeverity.set($event)"
-                class="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white font-semibold">
-                <option value="blocker">🚫 Blocker (Must fix before release)</option>
-                <option value="suggestion">💡 Suggestion (Recommended)</option>
-                <option value="note">💬 Note / Discussion</option>
-              </select>
+              <h3 class="qar-section-title">What changed</h3>
+              <p class="qar-section-sub">The newest change is first.</p>
             </div>
-          </div>
-
-          <div *ngIf="replyingToCommentId()" class="flex items-center justify-between px-3 py-1.5 bg-indigo-50 border border-indigo-200 rounded-lg text-[11px] font-bold text-indigo-800">
-            <span>Replying in thread…</span>
-            <button type="button" (click)="replyingToCommentId.set(null)" class="underline">Cancel reply</button>
-          </div>
-
-          <div class="flex gap-2">
-            <textarea
-              rows="2"
-              [ngModel]="newCommentBody()"
-              (ngModelChange)="newCommentBody.set($event)"
-              placeholder="Write specific review comment or feedback..."
-              class="flex-1 p-2.5 text-xs border border-slate-300 rounded-lg bg-white outline-none focus:border-indigo-500">
-            </textarea>
-            <button type="button" (click)="postComment()" [disabled]="postingComment() || !newCommentBody().trim()"
-              class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black rounded-lg transition self-end disabled:opacity-40">
-              {{ postingComment() ? 'Posting...' : 'Post' }}
+            <button *ngIf="question.status === 'released' || question.status === 'approved'"
+              type="button"
+              (click)="createDraftRevision()"
+              [disabled]="branching()"
+              class="qar-btn-outline"
+              style="min-height: 44px">
+              {{ branching() ? 'Creating...' : 'Make a new draft version' }}
             </button>
           </div>
-        </div>
 
-        <!-- Threaded Comments Feed -->
-        <div *ngIf="topLevelComments().length === 0" class="py-10 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">
-          No comments match this filter yet.
-        </div>
+          <p *ngIf="historyTimeline().length === 0" class="qar-empty">No history recorded yet.</p>
 
-        <div *ngFor="let c of topLevelComments()"
-          class="p-4 rounded-xl border transition space-y-2.5"
-          [ngClass]="c.resolved_at ? 'bg-slate-50 border-slate-200 opacity-75' : (c.severity === 'blocker' ? 'bg-rose-50/40 border-rose-200' : 'bg-white border-slate-200')">
-          <div class="flex items-start justify-between gap-3">
-            <div class="space-y-1">
-              <div class="flex items-center gap-2 flex-wrap">
-                <span class="font-black text-xs text-slate-900">{{ c.author_name }}</span>
-                <span *ngIf="c.author_role" class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[9px] font-bold uppercase">
-                  {{ c.author_role }}
-                </span>
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase"
-                  [ngClass]="{
-                    'bg-rose-100 text-rose-800': c.severity === 'blocker',
-                    'bg-amber-100 text-amber-800': c.severity === 'suggestion',
-                    'bg-slate-100 text-slate-600': c.severity === 'note'
-                  }">
-                  {{ c.severity }}
-                </span>
-                <span *ngIf="c.anchor_type !== 'general'"
-                  class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-bold">
-                  📍 {{ c.anchor_label || c.anchor_type }}
-                </span>
-                <span class="text-[10px] text-slate-400">{{ c.created_at | date:'short' }}</span>
-              </div>
-              <p class="text-xs text-slate-800 whitespace-pre-wrap">{{ c.body }}</p>
-              <div *ngIf="c.resolved_at" class="text-[10px] font-bold text-emerald-700">
-                ✓ Resolved by {{ c.resolved_by_name || 'Reviewer' }} on {{ c.resolved_at | date:'short' }}
-              </div>
-            </div>
-
-            <div class="flex items-center gap-1.5 shrink-0">
-              <button *ngIf="!c.is_legacy" type="button" (click)="replyingToCommentId.set(c.id)"
-                class="px-2.5 py-1 rounded border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-bold text-slate-600">
-                Reply
-              </button>
-              <button type="button" (click)="toggleResolveComment(c)"
-                class="px-2.5 py-1 rounded border text-[11px] font-bold transition"
-                [ngClass]="c.resolved_at ? 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100' : 'border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'">
-                {{ c.resolved_at ? '↺ Reopen' : '✓ Resolve' }}
-              </button>
-            </div>
-          </div>
-
-          <!-- Nested Replies -->
-          <div *ngIf="getReplies(c.id).length > 0" class="pl-5 border-l-2 border-indigo-200 space-y-2 pt-1">
-            <div *ngFor="let rep of getReplies(c.id)" class="p-2.5 rounded-lg bg-white border border-slate-200 text-xs space-y-0.5">
-              <div class="flex items-center gap-2">
-                <span class="font-bold text-slate-900">{{ rep.author_name }}</span>
-                <span class="text-[10px] text-slate-400">{{ rep.created_at | date:'short' }}</span>
-              </div>
-              <p class="text-slate-700 whitespace-pre-wrap">{{ rep.body }}</p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- ================================================================= -->
-      <!-- TAB 3: SIDE-BY-SIDE VERSION DIFF                                  -->
-      <!-- ================================================================= -->
-      <div *ngIf="!loadingData() && activeTab() === 'diff'" class="space-y-4">
-        <div *ngIf="versionFamily().length < 2" class="py-10 text-center text-xs text-slate-500 border border-dashed border-slate-200 rounded-xl">
-          Only 1 version exists for this question. When a new revision is created, side-by-side differences will appear here.
-        </div>
-
-        <div *ngIf="versionFamily().length >= 2" class="space-y-4">
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-slate-50 border border-slate-200 rounded-xl">
-            <div>
-              <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Base / Older Version</label>
-              <select [ngModel]="diffLeftVersionId()" (ngModelChange)="diffLeftVersionId.set($event)"
-                class="w-full px-3 py-1.5 text-xs font-bold border border-slate-200 rounded-lg bg-white">
-                <option *ngFor="let v of versionFamily()" [value]="v.id">
-                  v{{ v.version }} — {{ v.status }} ({{ v.created_at | date:'short' }})
-                </option>
-              </select>
-            </div>
-            <div>
-              <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Compared / Newer Version</label>
-              <select [ngModel]="diffRightVersionId()" (ngModelChange)="diffRightVersionId.set($event)"
-                class="w-full px-3 py-1.5 text-xs font-bold border border-slate-200 rounded-lg bg-white">
-                <option *ngFor="let v of versionFamily()" [value]="v.id">
-                  v{{ v.version }} — {{ v.status }} ({{ v.created_at | date:'short' }})
-                </option>
-              </select>
-            </div>
-          </div>
-
-          <!-- Highlighted Stem Diff -->
-          <div class="p-4 rounded-xl border border-slate-200 space-y-2">
-            <h5 class="text-[11px] font-black uppercase tracking-wider text-slate-500">Question Stem Changes</h5>
-            <div class="text-sm leading-relaxed">
-              <ng-container *ngFor="let t of stemDiffTokens()">
-                <span *ngIf="t.type === 'equal'" class="text-slate-800">{{ t.text }} </span>
-                <span *ngIf="t.type === 'removed'" class="bg-rose-100 text-rose-800 line-through px-1 rounded">{{ t.text }} </span>
-                <span *ngIf="t.type === 'added'" class="bg-emerald-100 text-emerald-900 font-bold px-1 rounded">{{ t.text }} </span>
+          <ul *ngIf="historyTimeline().length > 0" class="qar-list" style="margin-top: 16px">
+            <li *ngFor="let ev of historyTimeline()" class="qar-li">
+              <b>{{ ev.title }}</b><br />
+              <span class="qar-muted">{{ ev.by }}</span>
+              <ng-container *ngIf="ev.now">
+                <p style="margin: 12px 0 8px">{{ ev.what }}</p>
+                <div class="qar-diff-grid">
+                  <div class="qar-diff-box">
+                    <span class="qar-muted">Before</span>
+                    <p lang="km" style="margin: 4px 0 0; font-weight: 400">{{ ev.was }}</p>
+                  </div>
+                  <div class="qar-diff-box">
+                    <span class="qar-muted">Now</span>
+                    <p lang="km" style="margin: 4px 0 0; font-weight: 700">{{ ev.now }}</p>
+                  </div>
+                </div>
               </ng-container>
-            </div>
-          </div>
+            </li>
+          </ul>
+        </ng-container>
 
-          <!-- Side-by-Side Answer Key Comparison -->
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div *ngIf="diffLeftVersion() as lv" class="p-4 rounded-xl border border-slate-200 bg-rose-50/20 space-y-2">
-              <div class="text-xs font-black text-slate-700">v{{ lv.version }} Answers ({{ lv.status }})</div>
-              <div *ngFor="let a of lv.answers || []; let i = index"
-                class="p-2 rounded border text-xs flex items-center justify-between gap-2"
-                [ngClass]="a.fraction > 0 ? 'bg-emerald-50 border-emerald-300 font-bold' : 'bg-white border-slate-200'">
-                <span>{{ getChoiceLetter(i) }}. {{ getPlain(a.answer_text) }}</span>
-                <span class="font-mono text-[10px]">{{ a.fraction }}%</span>
+        <!-- ======================================================= -->
+        <!-- TAB 4: TEST RESULTS                                     -->
+        <!-- ======================================================= -->
+        <ng-container *ngIf="activeTab() === 'psychometrics'">
+          <h3 class="qar-section-title">What people chose in the test</h3>
+          <p class="qar-section-sub">
+            <ng-container *ngIf="distractorData() as d; else noTestAttempts">
+              {{ d.total_responses }} {{ d.total_responses === 1 ? 'person' : 'people' }} answered.
+            </ng-container>
+            <ng-template #noTestAttempts>
+              No test answers recorded for this question yet.
+            </ng-template>
+          </p>
+
+          <ul *ngIf="distractorData() as d" class="qar-list" style="margin-top: 16px">
+            <li *ngFor="let opt of d.options" class="qar-li">
+              <div class="qar-test-row-head">
+                <span lang="km" style="flex: 1 1 240px; min-width: 0" [style.font-weight]="opt.is_correct ? 700 : 400">
+                  {{ getPlain(opt.answer_text) }}
+                </span>
+                <b style="flex: none">{{ opt.pick_count }} of {{ d.total_responses }}</b>
               </div>
-            </div>
-
-            <div *ngIf="diffRightVersion() as rv" class="p-4 rounded-xl border border-slate-200 bg-emerald-50/20 space-y-2">
-              <div class="text-xs font-black text-slate-700">v{{ rv.version }} Answers ({{ rv.status }})</div>
-              <div *ngFor="let a of rv.answers || []; let i = index"
-                class="p-2 rounded border text-xs flex items-center justify-between gap-2"
-                [ngClass]="a.fraction > 0 ? 'bg-emerald-50 border-emerald-300 font-bold' : 'bg-white border-slate-200'">
-                <span>{{ getChoiceLetter(i) }}. {{ getPlain(a.answer_text) }}</span>
-                <span class="font-mono text-[10px]">{{ a.fraction }}%</span>
+              <div aria-hidden="true" class="qar-bar-track">
+                <div class="qar-bar-fill"
+                  [style.width.%]="opt.pick_pct"
+                  [style.background]="opt.is_correct ? '#76bc21' : '#666666'"></div>
               </div>
-            </div>
-          </div>
+              <span>{{ opt.is_correct ? 'Correct answer' : 'Wrong answer' }}</span>
+              <div *ngIf="getDistractorTip(opt, d.total_responses) as tip" class="qar-tip-row">
+                <b class="qar-badge qar-badge--tip">Tip</b>
+                <span style="flex: 1; min-width: 0">{{ tip }}</span>
+              </div>
+            </li>
+          </ul>
+        </ng-container>
+      </section>
+    </div>
 
-          <!-- General Feedback Diff -->
-          <div class="p-4 rounded-xl border border-slate-200 space-y-2">
-            <h5 class="text-[11px] font-black uppercase tracking-wider text-slate-500">General Feedback Changes</h5>
-            <div *ngIf="feedbackDiffTokens().length === 0" class="text-xs text-slate-400">No feedback text.</div>
-            <div class="text-xs leading-relaxed">
-              <ng-container *ngFor="let t of feedbackDiffTokens()">
-                <span *ngIf="t.type === 'equal'" class="text-slate-700">{{ t.text }} </span>
-                <span *ngIf="t.type === 'removed'" class="bg-rose-100 text-rose-800 line-through px-1 rounded">{{ t.text }} </span>
-                <span *ngIf="t.type === 'added'" class="bg-emerald-100 text-emerald-900 font-bold px-1 rounded">{{ t.text }} </span>
-              </ng-container>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- ================================================================= -->
-      <!-- TAB 4: IMMUTABLE AUDIT TRAIL                                      -->
-      <!-- ================================================================= -->
-      <div *ngIf="!loadingData() && activeTab() === 'audit'" class="space-y-3">
-        <div *ngIf="auditLogs().length === 0" class="py-10 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">
-          No audit events recorded yet. Run SQL migration <code>20261217_quality_workflow_and_security_upgrade.sql</code> to enable immutable audit logging.
-        </div>
-
-        <div *ngFor="let log of auditLogs()" class="p-3 rounded-xl border border-slate-200 bg-slate-50/50 flex items-start justify-between gap-3 text-xs">
-          <div class="space-y-1">
-            <div class="flex items-center gap-2 flex-wrap">
-              <span class="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 font-mono text-[10px] font-black uppercase">
-                {{ log.action }}
-              </span>
-              <span class="font-bold text-slate-900">{{ log.actor_name || 'System' }}</span>
-              <span *ngIf="log.actor_role" class="text-[10px] text-slate-500 uppercase">({{ log.actor_role }})</span>
-              <span *ngIf="log.from_status || log.to_status" class="text-[11px] font-mono text-slate-600">
-                {{ log.from_status || '—' }} → <strong>{{ log.to_status || '—' }}</strong>
-              </span>
-            </div>
-            <p *ngIf="log.reason" class="text-slate-600">{{ log.reason }}</p>
-          </div>
-          <span class="text-[10px] text-slate-400 whitespace-nowrap shrink-0">
-            {{ log.created_at | date:'short' }}
-          </span>
-        </div>
-      </div>
-
-      <!-- ================================================================= -->
-      <!-- TAB 5: DISTRACTOR & PSYCHOMETRIC ANALYSIS                         -->
-      <!-- ================================================================= -->
-      <div *ngIf="!loadingData() && activeTab() === 'psychometrics'" class="space-y-4">
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div class="p-3 rounded-xl border border-slate-200 bg-slate-50">
-            <div class="text-[10px] font-black uppercase text-slate-400">Attempts</div>
-            <div class="text-lg font-black text-slate-900">{{ distractorData()?.total_responses ?? q.total_attempts ?? 0 }}</div>
-          </div>
-          <div class="p-3 rounded-xl border border-slate-200 bg-slate-50">
-            <div class="text-[10px] font-black uppercase text-slate-400">Difficulty (p)</div>
-            <div class="text-lg font-black text-slate-900">{{ q.difficulty_index !== null && q.difficulty_index !== undefined ? (+q.difficulty_index).toFixed(2) : '—' }}</div>
-          </div>
-          <div class="p-3 rounded-xl border border-slate-200 bg-slate-50">
-            <div class="text-[10px] font-black uppercase text-slate-400">Discrimination (D)</div>
-            <div class="text-lg font-black text-slate-900">{{ q.discrimination_index !== null && q.discrimination_index !== undefined ? (+q.discrimination_index).toFixed(2) : '—' }}</div>
-          </div>
-          <div class="p-3 rounded-xl border border-slate-200 bg-slate-50">
-            <div class="text-[10px] font-black uppercase text-slate-400">Point-Biserial (r_pb)</div>
-            <div class="text-lg font-black"
-              [ngClass]="(distractorData()?.point_biserial ?? 0) >= 0.25 ? 'text-emerald-700' : ((distractorData()?.point_biserial ?? 0) < 0 ? 'text-rose-700' : 'text-slate-900')">
-              {{ distractorData()?.point_biserial !== null && distractorData()?.point_biserial !== undefined ? (+distractorData()!.point_biserial!).toFixed(2) : '—' }}
-            </div>
-          </div>
-        </div>
-
-        <div *ngIf="!distractorData() || distractorData()!.options.length === 0"
-          class="py-8 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">
-          Option-level distractor breakdown will appear once candidates submit answers in a Pre-Test Room and migration 20261217 is applied.
-        </div>
-
-        <div *ngIf="distractorData() && distractorData()!.options.length > 0" class="overflow-x-auto border border-slate-200 rounded-xl">
-          <table class="w-full text-left border-collapse text-xs">
-            <thead class="bg-slate-50 text-[10px] font-black uppercase text-slate-600 border-b border-slate-200">
-              <tr>
-                <th class="p-3">Option</th>
-                <th class="p-3 text-center">Key</th>
-                <th class="p-3 text-center">Picked</th>
-                <th class="p-3 text-center">Top 33%</th>
-                <th class="p-3 text-center">Bottom 33%</th>
-                <th class="p-3 text-right">Diagnostic</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-100">
-              <tr *ngFor="let opt of distractorData()!.options; let i = index"
-                [class.bg-emerald-50/40]="opt.is_correct">
-                <td class="p-3 font-medium text-slate-800">
-                  <span class="font-mono font-black mr-1">{{ getChoiceLetter(i) }}.</span>
-                  <span>{{ getPlain(opt.answer_text) }}</span>
-                </td>
-                <td class="p-3 text-center">
-                  <span *ngIf="opt.is_correct" class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-black text-[10px]">✓ {{ opt.fraction }}%</span>
-                  <span *ngIf="!opt.is_correct" class="text-slate-400">0%</span>
-                </td>
-                <td class="p-3 text-center font-bold">{{ opt.pick_count }} ({{ opt.pick_pct }}%)</td>
-                <td class="p-3 text-center font-mono">{{ opt.top_group_picks }}</td>
-                <td class="p-3 text-center font-mono">{{ opt.bottom_group_picks }}</td>
-                <td class="p-3 text-right">
-                  <span *ngIf="getDistractorFlag(opt, distractorData()!.total_responses) as flag"
-                    class="px-2 py-0.5 rounded-full border text-[10px] font-black"
-                    [ngClass]="flag.css">
-                    {{ flag.label }}
-                  </span>
-                  <span *ngIf="!getDistractorFlag(opt, distractorData()!.total_responses)" class="text-emerald-600 font-bold text-[10px]">
-                    Healthy
-                  </span>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
+    <!-- Fixed Dialog Footer -->
+    <div class="qar-footer">
+      <b *ngIf="openBlockerCount() > 0" class="qar-badge is-yellow">Fix</b>
+      <p role="status" class="qar-status">{{ footerStatusText() }}</p>
+      <button type="button" (click)="onHide()" class="qar-btn-outline">
+        Done
+      </button>
     </div>
   </div>
-</p-dialog>
+</div>
