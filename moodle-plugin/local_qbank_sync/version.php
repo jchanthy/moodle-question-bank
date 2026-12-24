@@ -17,7 +17,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_qbank_sync';
-$plugin->version   = 2026122204;
+$plugin->version   = 2026122401;
 $plugin->requires  = 2025041400; // Moodle 5.0+ (mod_qbank module contexts & core_external).
 $plugin->maturity  = MATURITY_STABLE;
-$plugin->release   = '1.0.4 (Moodle 5.0+)';
+$plugin->release   = '1.1.0 (Moodle 5.0+)';

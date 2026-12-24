@@ -4198,3 +4198,94 @@ textarea[formControlName="question_text"],
     display: none;
   }
 }
+
+
+/* Super Admin — Sync from Moodle Pane */
+.sa-sync-btn {
+  margin-left: auto;
+}
+
+.sa-moodle-loading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  background: var(--grey-100);
+  color: var(--grey-700);
+}
+
+.sa-moodle-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+}
+
+.sa-moodle-list {
+  max-height: 360px;
+  overflow-y: auto;
+  border-top: 1px solid var(--grey-300);
+  border-bottom: 1px solid var(--grey-300);
+}
+
+.sa-moodle-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 4px;
+  border-bottom: 1px solid var(--grey-200);
+  cursor: pointer;
+  line-height: 1.4;
+}
+
+.sa-moodle-row:last-child {
+  border-bottom: 0;
+}
+
+.sa-moodle-row input[type="checkbox"] {
+  margin-top: 2px;
+}
+
+.sa-moodle-row-body {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sa-moodle-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sa-moodle-role-line {
+  font-size: 14px;
+  margin-top: 2px;
+}
+
+.sa-moodle-tag {
+  flex: none;
+  padding: 1px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  border: 1px solid var(--grey-300);
+  background: var(--grey-100);
+}
+
+.sa-moodle-tag.is-new {
+  background: #eef9fe;
+  border-color: var(--blue);
+  color: var(--navy);
+}
+
+.sa-moodle-tag.is-update {
+  background: #fffbeb;
+  border-color: var(--yellow);
+  color: var(--navy);
+}
+
+.sa-moodle-tag.is-synced {
+  background: var(--grey-200);
+  border-color: var(--grey-200);
+  color: var(--grey-700);
+}

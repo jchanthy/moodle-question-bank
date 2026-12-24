@@ -162,6 +162,13 @@
           </select>
 
           <b role="status" class="sa-count">{{ peopleCountText() }}</b>
+
+          <button
+            type="button"
+            (click)="openMoodleSyncPane()"
+            class="sa-btn-blue sa-sync-btn">
+            Sync from Moodle
+          </button>
         </div>
 
         <!-- People Table -->
@@ -376,6 +383,120 @@
               {{ savingPerson() ? 'Saving…' : 'Save changes' }}
             </button>
             <button type="button" (click)="closeEditPerson()" class="sa-btn-outline">
+              Cancel
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Side Pane: Sync Staff from Moodle -->
+      <aside *ngIf="showMoodleSyncPane()" class="sa-pane open" aria-label="Sync people from Moodle">
+        <div class="sa-pane-stack">
+          <div class="sa-pane-head">
+            <div class="sa-pane-title-wrap">
+              <h2 class="sa-pane-title">Sync from Moodle</h2>
+              <span class="sa-muted">Import admins, teachers, and TAs from your Moodle site.</span>
+            </div>
+            <button type="button" (click)="closeMoodleSyncPane()" aria-label="Close" class="sa-close-btn">
+              <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="#12284c" stroke-width="2.5" aria-hidden="true">
+                <path d="M2 2L18 18M18 2L2 18"></path>
+              </svg>
+            </button>
+          </div>
+
+          <p class="sa-muted-para">
+            Moodle roles map automatically: <strong>Site admin / Manager → Admin</strong>,
+            <strong>Editing teacher → Teacher</strong>, <strong>Non-editing teacher → Assistant teacher</strong>.
+            Existing Super admins are never downgraded.
+          </p>
+
+          <!-- Loading -->
+          <div *ngIf="moodleSyncLoading()" class="sa-moodle-loading">
+            <div class="sa-spinner"></div>
+            <span>Checking Moodle staff list…</span>
+          </div>
+
+          <!-- Error -->
+          <div *ngIf="moodleSyncError()" role="status" class="sa-fix-box">
+            <b class="sa-fix-tag">Fix</b>
+            <span>{{ moodleSyncError() }}</span>
+          </div>
+
+          <div *ngIf="!moodleSyncLoading() && moodleSyncError()">
+            <button type="button" (click)="fetchMoodleStaffPreview()" class="sa-btn-outline">
+              Try again
+            </button>
+          </div>
+
+          <!-- Preview List -->
+          <ng-container *ngIf="!moodleSyncLoading() && !moodleSyncError()">
+            <input
+              type="search"
+              class="sa-f"
+              aria-label="Filter Moodle staff"
+              placeholder="Filter Moodle staff by name or email"
+              [ngModel]="moodleSearchFilter()"
+              (ngModelChange)="moodleSearchFilter.set($event)" />
+
+            <div class="sa-moodle-actions">
+              <button type="button" class="sa-lk" (click)="selectChangedMoodleStaff()">Select new &amp; changed</button>
+              <button type="button" class="sa-lk" (click)="selectAllMoodleStaff()">Select all</button>
+              <button type="button" class="sa-lk" (click)="clearMoodleSelection()">Clear</button>
+              <button type="button" class="sa-lk" (click)="fetchMoodleStaffPreview()">Refresh</button>
+            </div>
+
+            <label class="sa-check-row">
+              <input
+                type="checkbox"
+                [checked]="moodleUpdateExistingRoles()"
+                (change)="moodleUpdateExistingRoles.set(!moodleUpdateExistingRoles())" />
+              <span>Update existing roles from Moodle</span>
+            </label>
+
+            <div *ngIf="filteredMoodleStaff().length === 0" class="sa-muted-para">
+              No Moodle staff users found.
+            </div>
+
+            <div *ngIf="filteredMoodleStaff().length > 0" class="sa-moodle-list">
+              <label *ngFor="let u of filteredMoodleStaff()" class="sa-moodle-row">
+                <input
+                  type="checkbox"
+                  [checked]="moodleSelectedEmails().has(u.email)"
+                  (change)="toggleMoodleEmail(u.email)" />
+                <div class="sa-moodle-row-body">
+                  <div class="sa-moodle-row-top">
+                    <b>{{ u.fullname }}</b>
+                    <span class="sa-moodle-tag"
+                      [class.is-new]="u.sync_status === 'new'"
+                      [class.is-update]="u.sync_status === 'update'"
+                      [class.is-synced]="u.sync_status === 'synced'">
+                      {{ u.sync_status === 'new' ? 'New' : (u.sync_status === 'update' ? 'Update' : 'Synced') }}
+                    </span>
+                  </div>
+                  <div class="sa-muted">{{ u.email }}</div>
+                  <div class="sa-moodle-role-line">
+                    Moodle: {{ u.moodle_roles }} → <strong>{{ getRoleLabel(u.is_protected_super_admin ? 'super_admin' : u.app_role) }}</strong>
+                  </div>
+                </div>
+              </label>
+            </div>
+
+            <p class="sa-muted-para" style="font-size: 14px">
+              Synced users can sign in right away with <strong>Moodle LTI</strong>, <strong>Continue with Google</strong>, or <strong>Forgot password?</strong> on the sign-in page.
+            </p>
+          </ng-container>
+
+          <!-- Sticky Sync / Cancel -->
+          <div class="sa-sv">
+            <button
+              type="button"
+              (click)="runMoodleUserSync()"
+              [disabled]="moodleSyncLoading() || moodleSyncRunning() || moodleSelectedCount() === 0"
+              class="sa-btn-save"
+              [class.is-ready]="!moodleSyncLoading() && !moodleSyncRunning() && moodleSelectedCount() > 0">
+              {{ moodleSyncRunning() ? 'Syncing…' : ('Sync ' + moodleSelectedCount() + (moodleSelectedCount() === 1 ? ' person' : ' people')) }}
+            </button>
+            <button type="button" (click)="closeMoodleSyncPane()" class="sa-btn-outline">
               Cancel
             </button>
           </div>

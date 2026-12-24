@@ -47,6 +47,13 @@ $functions = [
         'capabilities'  => 'moodle/question:viewall',
         'services'      => ['idg_qbank_sync'],
     ],
+    'local_qbank_sync_list_staff_users' => [
+        'classname'     => 'local_qbank_sync\external\list_staff_users',
+        'description'   => 'List Moodle staff users (admins, teachers, TAs) with mapped Question Bank roles.',
+        'type'          => 'read',
+        'capabilities'  => 'moodle/user:viewdetails',
+        'services'      => ['idg_qbank_sync'],
+    ],
 ];
 
 $services = [
@@ -57,6 +64,7 @@ $services = [
             'local_qbank_sync_list_categories',
             'local_qbank_sync_import_xml',
             'local_qbank_sync_export_xml',
+            'local_qbank_sync_list_staff_users',
         ],
         'restrictedusers'    => 1,
         'enabled'            => 1,

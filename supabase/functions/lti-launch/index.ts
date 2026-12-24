@@ -132,12 +132,18 @@ Deno.serve(async (req) => {
       .eq('user_id', supaUser.id)
       .maybeSingle();
 
-    const effectiveRole = existingRole?.role || appRole;
+    // Keep Moodle role synced on launch, but never downgrade an existing super_admin
+    const effectiveRole = existingRole?.role === 'super_admin' ? 'super_admin' : appRole;
     if (!existingRole) {
       await adminClient.from('user_roles').insert({
         user_id: supaUser.id,
-        role: appRole,
+        role: effectiveRole,
       });
+    } else if (existingRole.role !== effectiveRole) {
+      await adminClient
+        .from('user_roles')
+        .update({ role: effectiveRole })
+        .eq('user_id', supaUser.id);
     }
 
     // 5. Generate one-time Supabase magiclink token_hash for seamless SSO handoff

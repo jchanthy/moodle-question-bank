@@ -72,6 +72,21 @@ interface PayFormState {
   qtypeRates: Record<string, string>;
 }
 
+export interface MoodleStaffPreview {
+  id: number;
+  username: string;
+  email: string;
+  fullname: string;
+  department: string;
+  moodle_roles: string;
+  app_role: 'admin' | 'teacher' | 'assistant_teacher';
+  suspended: boolean;
+  existing_user_id: string | null;
+  existing_role: string | null;
+  is_protected_super_admin: boolean;
+  sync_status: 'new' | 'update' | 'synced';
+}
+
 const BUILTIN_ROLE_KEYS = ['super_admin', 'admin', 'teacher', 'assistant_teacher'];
 const DB_ALLOWED_ROLES = new Set(['super_admin', 'admin', 'qa_auditor', 'teacher', 'assistant_teacher']);
 
@@ -153,6 +168,28 @@ export class SuperAdminDashboardComponent implements OnInit {
   // Roles side-pane editor
   roleDraft = signal<EditRoleDraft | null>(null);
 
+  // Moodle User Sync side-pane state
+  showMoodleSyncPane = signal(false);
+  moodleSyncLoading = signal(false);
+  moodleSyncRunning = signal(false);
+  moodleSyncError = signal('');
+  moodleBaseUrl = signal('');
+  moodleStaffList = signal<MoodleStaffPreview[]>([]);
+  moodleSelectedEmails = signal<Set<string>>(new Set());
+  moodleUpdateExistingRoles = signal(true);
+  moodleSearchFilter = signal('');
+
+  filteredMoodleStaff = computed(() => {
+    const q = this.moodleSearchFilter().trim().toLowerCase();
+    const list = this.moodleStaffList();
+    if (!q) return list;
+    return list.filter(u =>
+      `${u.fullname} ${u.email} ${u.moodle_roles}`.toLowerCase().includes(q)
+    );
+  });
+
+  moodleSelectedCount = computed(() => this.moodleSelectedEmails().size);
+
   // Pay and costs state
   payForm = signal<PayFormState>(this.toPayFormState(DEFAULT_COMPENSATION_SETTINGS));
   savedPayForm = signal<PayFormState>(this.toPayFormState(DEFAULT_COMPENSATION_SETTINGS));
@@ -197,6 +234,7 @@ export class SuperAdminDashboardComponent implements OnInit {
     this.currentView.set(tab);
     this.editingPersonId.set(null);
     this.editDraft.set(null);
+    this.showMoodleSyncPane.set(false);
     this.roleDraft.set(null);
     this.statusBanner.set('');
     if (tab !== 'compensation') {
@@ -629,6 +667,7 @@ export class SuperAdminDashboardComponent implements OnInit {
   }
 
   openEditPerson(person: PersonRow) {
+    this.showMoodleSyncPane.set(false);
     const hasCustomSubjects = person.specialization.length > 0;
     const draft: EditPersonDraft = {
       id: person.id,
@@ -989,6 +1028,120 @@ export class SuperAdminDashboardComponent implements OnInit {
       this.showToast('Failed to save pay settings: ' + err.message, 'error');
     } finally {
       this.savingCompensation.set(false);
+    }
+  }
+
+  // ==================== MOODLE USER SYNC ====================
+
+  async openMoodleSyncPane() {
+    this.closeEditPerson();
+    this.showMoodleSyncPane.set(true);
+    this.statusBanner.set('');
+    await this.fetchMoodleStaffPreview();
+  }
+
+  closeMoodleSyncPane() {
+    this.showMoodleSyncPane.set(false);
+  }
+
+  async fetchMoodleStaffPreview() {
+    this.moodleSyncLoading.set(true);
+    this.moodleSyncError.set('');
+    try {
+      const { data, error } = await this.supabaseService.db.functions.invoke('moodle-user-sync', {
+        body: { action: 'preview' }
+      });
+
+      if (error) {
+        throw new Error(error.message || 'Could not invoke moodle-user-sync function.');
+      }
+      if (!data?.ok) {
+        throw new Error(data?.error || 'Moodle user preview failed.');
+      }
+
+      const users: MoodleStaffPreview[] = Array.isArray(data.users) ? data.users : [];
+      this.moodleBaseUrl.set(data.moodle_url || '');
+      this.moodleStaffList.set(users);
+
+      // Pre-select all new and changed users by default
+      const initialSelected = new Set<string>();
+      for (const u of users) {
+        if (u.sync_status === 'new' || u.sync_status === 'update') {
+          initialSelected.add(u.email);
+        }
+      }
+      this.moodleSelectedEmails.set(initialSelected);
+    } catch (err: any) {
+      this.moodleSyncError.set(err?.message || 'Could not load staff from Moodle.');
+    } finally {
+      this.moodleSyncLoading.set(false);
+    }
+  }
+
+  toggleMoodleEmail(email: string) {
+    const next = new Set(this.moodleSelectedEmails());
+    if (next.has(email)) next.delete(email);
+    else next.add(email);
+    this.moodleSelectedEmails.set(next);
+  }
+
+  selectAllMoodleStaff() {
+    const next = new Set<string>();
+    for (const u of this.filteredMoodleStaff()) {
+      next.add(u.email);
+    }
+    this.moodleSelectedEmails.set(next);
+  }
+
+  selectChangedMoodleStaff() {
+    const next = new Set<string>();
+    for (const u of this.moodleStaffList()) {
+      if (u.sync_status === 'new' || u.sync_status === 'update') {
+        next.add(u.email);
+      }
+    }
+    this.moodleSelectedEmails.set(next);
+  }
+
+  clearMoodleSelection() {
+    this.moodleSelectedEmails.set(new Set());
+  }
+
+  async runMoodleUserSync() {
+    const emails = Array.from(this.moodleSelectedEmails());
+    if (emails.length === 0 || this.moodleSyncRunning()) return;
+
+    this.moodleSyncRunning.set(true);
+    this.moodleSyncError.set('');
+    try {
+      const { data, error } = await this.supabaseService.db.functions.invoke('moodle-user-sync', {
+        body: {
+          action: 'sync',
+          emails,
+          update_existing_roles: this.moodleUpdateExistingRoles()
+        }
+      });
+
+      if (error) {
+        throw new Error(error.message || 'Moodle sync failed.');
+      }
+      if (!data?.ok) {
+        throw new Error(data?.error || 'Moodle sync returned an error.');
+      }
+
+      const s = data.summary || { created: 0, updated: 0, unchanged: 0, error_count: 0 };
+      await this.loadUsersAndConfig();
+      this.showMoodleSyncPane.set(false);
+      const parts: string[] = [];
+      if (s.created) parts.push(`${s.created} added`);
+      if (s.updated) parts.push(`${s.updated} updated`);
+      if (s.unchanged) parts.push(`${s.unchanged} unchanged`);
+      if (s.error_count) parts.push(`${s.error_count} failed`);
+      this.statusBanner.set(`Synced from Moodle: ${parts.join(', ') || 'up to date'}.`);
+    } catch (err: any) {
+      this.moodleSyncError.set(err?.message || 'Could not sync users from Moodle.');
+    } finally {
+      this.moodleSyncRunning.set(false);
     }
   }
 
