@@ -1069,8 +1069,29 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
     });
   }
 
+  private ddImageZonesCache = new WeakMap<Question, { answersRef: any; metaRef: any; zones: Array<{ idx: number; label: string; rawHtml: string; x: number; y: number }> }>();
+  private ddwtosSegmentsCache = new WeakMap<Question, { raw: string; segments: Array<{ type: 'text'; text: string } | { type: 'slot'; slotNo: number }> }>();
+  private matchPairsCache = new WeakMap<Question, { answersRef: any; pairs: Array<{ idx: number; promptHtml: string; answerText: string; isDistractor: boolean }>; options: string[] }>();
+
+  trackByIdx(index: number): number {
+    return index;
+  }
+
+  trackByMatchPair(_index: number, pair: { idx: number }): number {
+    return pair.idx;
+  }
+
+  trackByDdImageZone(_index: number, zone: { idx: number }): number {
+    return zone.idx;
+  }
+
   getDdImageDropZones(q: Question | null | undefined): Array<{ idx: number; label: string; rawHtml: string; x: number; y: number }> {
-    const answers = q?.answers || [];
+    if (!q) return [];
+    const answers = q.answers || [];
+    const cached = this.ddImageZonesCache.get(q);
+    if (cached && cached.answersRef === answers && cached.metaRef === q.metadata) {
+      return cached.zones;
+    }
     const savedDrops: any[] = Array.isArray((q?.metadata as any)?.ddimageortext_drops)
       ? (q!.metadata as any).ddimageortext_drops
       : [];
@@ -1109,6 +1130,7 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
         y: Number(saved?.ytop ?? ans?.y ?? 0),
       });
     });
+    this.ddImageZonesCache.set(q, { answersRef: answers, metaRef: q.metadata, zones });
     return zones;
   }
 
@@ -1167,7 +1189,12 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
   }
 
   getDdwtosSegments(q: Question | null | undefined): Array<{ type: 'text'; text: string } | { type: 'slot'; slotNo: number }> {
-    const raw = this.teacherStripHtml(q?.question_text || q?.name || '');
+    if (!q) return [];
+    const raw = this.teacherStripHtml(q.question_text || q.name || '');
+    const cached = this.ddwtosSegmentsCache.get(q);
+    if (cached && cached.raw === raw) {
+      return cached.segments;
+    }
     const segments: Array<{ type: 'text'; text: string } | { type: 'slot'; slotNo: number }> = [];
     const regex = /\[\[(\d+)\]\]/g;
     let lastIdx = 0;
@@ -1182,6 +1209,7 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
     if (lastIdx < raw.length) {
       segments.push({ type: 'text', text: raw.slice(lastIdx) });
     }
+    this.ddwtosSegmentsCache.set(q, { raw, segments });
     return segments;
   }
 
@@ -1230,9 +1258,13 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
     this.teacherStudentDdwtosSlots.set(next);
   }
 
-  getMatchPairs(q: Question | null | undefined): Array<{ idx: number; promptHtml: string; answerText: string; isDistractor: boolean }> {
-    const answers = q?.answers || [];
-    return answers.map((ans: any, idx: number) => {
+  private computeMatchCache(q: Question): { answersRef: any; pairs: Array<{ idx: number; promptHtml: string; answerText: string; isDistractor: boolean }>; options: string[] } {
+    const answers = q.answers || [];
+    const cached = this.matchPairsCache.get(q);
+    if (cached && cached.answersRef === answers) {
+      return cached;
+    }
+    const pairs = answers.map((ans: any, idx: number) => {
       const raw = String(ans?.answer_text || '');
       const sepIdx = raw.lastIndexOf(' | ');
       if (sepIdx !== -1) {
@@ -1242,18 +1274,27 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
       }
       return { idx, promptHtml: '', answerText: raw.trim(), isDistractor: true };
     });
+    const seen = new Set<string>();
+    const options: string[] = [];
+    for (const p of pairs) {
+      if (p.answerText && !seen.has(p.answerText)) {
+        seen.add(p.answerText);
+        options.push(p.answerText);
+      }
+    }
+    const entry = { answersRef: answers, pairs, options };
+    this.matchPairsCache.set(q, entry);
+    return entry;
+  }
+
+  getMatchPairs(q: Question | null | undefined): Array<{ idx: number; promptHtml: string; answerText: string; isDistractor: boolean }> {
+    if (!q) return [];
+    return this.computeMatchCache(q).pairs;
   }
 
   getMatchDropdownOptions(q: Question | null | undefined): string[] {
-    const seen = new Set<string>();
-    const opts: string[] = [];
-    for (const p of this.getMatchPairs(q)) {
-      if (p.answerText && !seen.has(p.answerText)) {
-        seen.add(p.answerText);
-        opts.push(p.answerText);
-      }
-    }
-    return opts;
+    if (!q) return [];
+    return this.computeMatchCache(q).options;
   }
 
   setTeacherStudentMatchPick(idx: number, val: string) {
@@ -1603,13 +1644,20 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
     return errors;
   }
 
+  private teacherSpellHtmlCache = new Map<string, string>();
+
   teacherHighlightSpellHtml(html: string | undefined): string {
     if (!html) return '';
     if (!this.spellCheckService.isLoaded()) return html;
+    if (!/[\u1780-\u17FF]/.test(html)) return html;
+
+    const cached = this.teacherSpellHtmlCache.get(html);
+    if (cached !== undefined) return cached;
+
     const parts = html.split(/(<[^>]*>)/g);
-    return parts.map(part => {
+    const result = parts.map(part => {
       if (part.startsWith('<') && part.endsWith('>')) return part;
-      if (!part.trim()) return part;
+      if (!part.trim() || !/[\u1780-\u17FF]/.test(part)) return part;
       const report = this.spellCheckService.checkText(part);
       if (report.errorCount === 0) return part;
       return report.tokens.map(token => {
@@ -1619,6 +1667,12 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
         return token.text;
       }).join('');
     }).join('');
+
+    if (this.teacherSpellHtmlCache.size > 500) {
+      this.teacherSpellHtmlCache.clear();
+    }
+    this.teacherSpellHtmlCache.set(html, result);
+    return result;
   }
 
   getTeacherChecks(q: Question): { good: boolean; tag: string; text: string }[] {

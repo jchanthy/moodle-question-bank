@@ -519,7 +519,7 @@
           <!-- Interactive Student View Sentence with Inline Drop Slots (ddwtos / gapselect) -->
           <h2 *ngIf="teacherStudentView() && (cur.qtype === 'ddwtos' || cur.qtype === 'gapselect')"
             lang="km" class="rr-question-title leading-relaxed">
-            <ng-container *ngFor="let seg of getDdwtosSegments(cur)">
+            <ng-container *ngFor="let seg of getDdwtosSegments(cur); trackBy: trackByIdx">
               <span *ngIf="seg.type === 'text'">{{ seg.text }}</span>
               <span *ngIf="seg.type === 'slot'"
                     (dragover)="$event.preventDefault()"
@@ -592,7 +592,7 @@
 
               <!-- With Answers View: Show Correct Labels on Zones -->
               <ng-container *ngIf="!teacherStudentView()">
-                <div *ngFor="let zone of getDdImageDropZones(cur); let zIdx = index"
+                <div *ngFor="let zone of getDdImageDropZones(cur); let zIdx = index; trackBy: trackByDdImageZone"
                      [style.left.%]="getDdImageZoneLeftPct(cur, zone)"
                      [style.top.%]="getDdImageZoneTopPct(cur, zone)"
                      class="absolute -translate-x-1/2 -translate-y-1/2 px-2.5 py-1 bg-[#f3fae9]/95 border-2 border-[#76bd22] text-[#13284c] text-xs font-black shadow-sm whitespace-nowrap flex items-center gap-1.5">
@@ -603,7 +603,7 @@
 
               <!-- Student View: Interactive Drop Zones on Image -->
               <ng-container *ngIf="teacherStudentView()">
-                <div *ngFor="let zone of getDdImageDropZones(cur); let zIdx = index"
+                <div *ngFor="let zone of getDdImageDropZones(cur); let zIdx = index; trackBy: trackByDdImageZone"
                      [style.left.%]="getDdImageZoneLeftPct(cur, zone)"
                      [style.top.%]="getDdImageZoneTopPct(cur, zone)"
                      (dragover)="$event.preventDefault()"
@@ -672,7 +672,7 @@
             <p class="text-[11px] font-black uppercase tracking-wider text-[#64748b] mb-2">
               {{ teacherStudentView() ? 'Match each item with the correct answer' : 'Matching Pairs' }}
             </p>
-            <ng-container *ngFor="let pair of getMatchPairs(cur)">
+            <ng-container *ngFor="let pair of getMatchPairs(cur); trackBy: trackByMatchPair">
               <div *ngIf="!teacherStudentView() || !pair.isDistractor"
                    class="grid grid-cols-1 sm:grid-cols-12 items-center gap-3 p-3 border border-[#cbd5e1] bg-[#f8fafc] text-sm">
                 <!-- Left: Prompt -->
@@ -704,7 +704,7 @@
                                   ? 'border-[#76bd22] bg-[#f3fae9]'
                                   : 'border-[#ff4539] bg-[#fff2f1]')">
                       <option value="">-- Choose answer --</option>
-                      <option *ngFor="let opt of getMatchDropdownOptions(cur)" [value]="opt">{{ opt }}</option>
+                      <option *ngFor="let opt of getMatchDropdownOptions(cur); trackBy: trackByIdx" [value]="opt">{{ opt }}</option>
                     </select>
                     <span *ngIf="teacherStudentChecked()"
                           class="text-xs font-black shrink-0"

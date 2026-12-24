@@ -21,6 +21,7 @@ export class AuthComponent implements OnInit {
   email = '';
   password = '';
   loading = signal(false);
+  googleLoading = signal(false);
   errorMessage = signal('');
   successMessage = signal('');
 
@@ -28,20 +29,36 @@ export class AuthComponent implements OnInit {
   isPendingSetup = signal(false);
   pendingUserFullName = signal('');
   setupPassword = '';
+  confirmSetupPassword = '';
   setupSuccess = signal(false);
+  setupWasReset = signal(false);
   isResetMode = signal(false);
   isForgotPasswordMode = signal(false);
+
+  private checkingSession = false;
 
   constructor(private supabaseService: SupabaseService, private router: Router) {
     effect(() => {
       if (this.supabaseService.isRecoveryMode()) {
         this.isPendingSetup.set(true);
         this.isResetMode.set(true);
+        return;
+      }
+
+      const user = this.supabaseService.currentUser();
+      if (user && !this.isPendingSetup() && !this.checkingSession && !this.loading()) {
+        this.checkingSession = true;
+        this.checkSessionState(user).finally(() => {
+          this.checkingSession = false;
+        });
       }
     });
   }
 
   async ngOnInit() {
+    // Surface OAuth or recovery error returned in query string or hash fragment
+    this.parseUrlAuthError();
+
     // If in password recovery/reset mode, show the reset password overlay immediately
     if (this.supabaseService.isRecoveryMode() || window.location.hash.includes('type=recovery') || window.location.href.includes('type=recovery')) {
       this.isPendingSetup.set(true);
@@ -51,8 +68,44 @@ export class AuthComponent implements OnInit {
 
     // If already logged in normally, check role and state
     const session = this.supabaseService.currentUser();
-    if (session) {
-      await this.checkSessionState(session);
+    if (session && !this.checkingSession) {
+      this.checkingSession = true;
+      try {
+        await this.checkSessionState(session);
+      } finally {
+        this.checkingSession = false;
+      }
+    }
+  }
+
+  private parseUrlAuthError() {
+    if (typeof window === 'undefined') return;
+    const searchParams = new URLSearchParams(window.location.search);
+    const hashRaw = window.location.hash.startsWith('#') ? window.location.hash.slice(1) : window.location.hash;
+    const hashParams = new URLSearchParams(hashRaw.includes('?') ? hashRaw.split('?')[1] : hashRaw);
+
+    const errDesc = searchParams.get('error_description') || hashParams.get('error_description');
+    const errCode = searchParams.get('error') || hashParams.get('error');
+    if (errDesc || errCode) {
+      this.errorMessage.set(decodeURIComponent((errDesc || errCode || '').replace(/\+/g, ' ')));
+      // Clean error params from URL so refresh doesn't re-show stale errors
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+  }
+
+  async onSignInWithGoogle() {
+    this.googleLoading.set(true);
+    this.errorMessage.set('');
+    this.successMessage.set('');
+    try {
+      const { error } = await this.supabaseService.signInWithGoogle('/auth');
+      if (error) {
+        this.errorMessage.set(error.message || 'Could not start Google sign-in. Please try again.');
+        this.googleLoading.set(false);
+      }
+    } catch (err: any) {
+      this.errorMessage.set(err?.message || 'Could not start Google sign-in.');
+      this.googleLoading.set(false);
     }
   }
 
@@ -134,6 +187,11 @@ export class AuthComponent implements OnInit {
       return;
     }
 
+    if (this.setupPassword !== this.confirmSetupPassword) {
+      this.errorMessage.set('Passwords do not match. Please re-enter both fields.');
+      return;
+    }
+
     this.loading.set(true);
     this.errorMessage.set('');
     try {
@@ -143,9 +201,10 @@ export class AuthComponent implements OnInit {
 
       if (error) throw error;
 
-      this.setupSuccess.set(true);
-      
       const wasReset = this.isResetMode();
+      this.setupWasReset.set(wasReset);
+      this.setupSuccess.set(true);
+
       this.supabaseService.isRecoveryMode.set(false);
       this.isResetMode.set(false);
 
@@ -154,12 +213,13 @@ export class AuthComponent implements OnInit {
         this.isPendingSetup.set(false);
         this.setupSuccess.set(false);
         this.setupPassword = '';
+        this.confirmSetupPassword = '';
         if (wasReset) {
           this.successMessage.set('Password reset successfully! You can now sign in using your new password.');
         } else {
           this.successMessage.set('Password configured successfully! Access will be granted once the administrator approves your account.');
         }
-      }, 3500);
+      }, 3000);
     } catch (err: any) {
       this.errorMessage.set(err.message);
     } finally {

@@ -223,7 +223,7 @@
           <!-- Interactive Sentence with Inline Drop Slots (ddwtos / gapselect) -->
           <h2 *ngIf="questionForm.get('qtype')?.value === 'ddwtos' || questionForm.get('qtype')?.value === 'gapselect'"
               lang="km" class="qf-preview-question leading-relaxed">
-            <ng-container *ngFor="let seg of getPreviewDdwtosSegments()">
+            <ng-container *ngFor="let seg of getPreviewDdwtosSegments(); trackBy: trackByIdx">
               <span *ngIf="seg.type === 'text'">{{ seg.text }}</span>
               <span *ngIf="seg.type === 'slot'"
                     (dragover)="$event.preventDefault()"
@@ -331,7 +331,7 @@
                           (ngModelChange)="setPreviewMatchPick(i, $event)"
                           class="w-full h-10 px-3 border border-[#cbd5e1] bg-white text-sm font-semibold text-[#13284c] outline-none">
                     <option value="">-- Choose answer --</option>
-                    <option *ngFor="let opt of getPreviewMatchOptions()" [value]="opt">{{ opt }}</option>
+                    <option *ngFor="let opt of getPreviewMatchOptions(); trackBy: trackByIdx" [value]="opt">{{ opt }}</option>
                   </select>
                 </div>
               </div>

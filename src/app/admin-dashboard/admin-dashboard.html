@@ -379,7 +379,7 @@
           <!-- Interactive Student View Sentence with Inline Drop Slots (ddwtos / gapselect) -->
           <h2 *ngIf="reviewStudentView() && (cur.qtype === 'ddwtos' || cur.qtype === 'gapselect')"
             lang="km" class="rr-question-title leading-relaxed">
-            <ng-container *ngFor="let seg of getDdwtosSegments(cur)">
+            <ng-container *ngFor="let seg of getDdwtosSegments(cur); trackBy: trackByIdx">
               <span *ngIf="seg.type === 'text'">{{ seg.text }}</span>
               <span *ngIf="seg.type === 'slot'"
                     (dragover)="$event.preventDefault()"
@@ -452,7 +452,7 @@
 
               <!-- With Answers View: Show Correct Labels on Zones -->
               <ng-container *ngIf="!reviewStudentView()">
-                <div *ngFor="let zone of getDdImageDropZones(cur); let zIdx = index"
+                <div *ngFor="let zone of getDdImageDropZones(cur); let zIdx = index; trackBy: trackByDdImageZone"
                      [style.left.%]="getDdImageZoneLeftPct(cur, zone)"
                      [style.top.%]="getDdImageZoneTopPct(cur, zone)"
                      class="absolute -translate-x-1/2 -translate-y-1/2 px-2.5 py-1 bg-[#f3fae9]/95 border-2 border-[#76bd22] text-[#13284c] text-xs font-black shadow-sm whitespace-nowrap flex items-center gap-1.5">
@@ -463,7 +463,7 @@
 
               <!-- Student View: Interactive Drop Zones on Image -->
               <ng-container *ngIf="reviewStudentView()">
-                <div *ngFor="let zone of getDdImageDropZones(cur); let zIdx = index"
+                <div *ngFor="let zone of getDdImageDropZones(cur); let zIdx = index; trackBy: trackByDdImageZone"
                      [style.left.%]="getDdImageZoneLeftPct(cur, zone)"
                      [style.top.%]="getDdImageZoneTopPct(cur, zone)"
                      (dragover)="$event.preventDefault()"
@@ -532,7 +532,7 @@
             <p class="text-[11px] font-black uppercase tracking-wider text-[#64748b] mb-2">
               {{ reviewStudentView() ? 'Match each item with the correct answer' : 'Matching Pairs' }}
             </p>
-            <ng-container *ngFor="let pair of getMatchPairs(cur)">
+            <ng-container *ngFor="let pair of getMatchPairs(cur); trackBy: trackByMatchPair">
               <!-- In Student View, skip empty-prompt distractor rows (they still appear in the dropdown) -->
               <div *ngIf="!reviewStudentView() || !pair.isDistractor"
                    class="grid grid-cols-1 sm:grid-cols-12 items-center gap-3 p-3 border border-[#cbd5e1] bg-[#f8fafc] text-sm">
@@ -565,7 +565,7 @@
                                   ? 'border-[#76bd22] bg-[#f3fae9]'
                                   : 'border-[#ff4539] bg-[#fff2f1]')">
                       <option value="">-- Choose answer --</option>
-                      <option *ngFor="let opt of getMatchDropdownOptions(cur)" [value]="opt">{{ opt }}</option>
+                      <option *ngFor="let opt of getMatchDropdownOptions(cur); trackBy: trackByIdx" [value]="opt">{{ opt }}</option>
                     </select>
                     <span *ngIf="adminStudentChecked()"
                           class="text-xs font-black shrink-0"
@@ -952,8 +952,56 @@
     <!-- SIDE LIST: TEACHER DRAFTS                                       -->
     <!-- =============================================================== -->
     <section *ngIf="!loading() && activeTab() === 'draft'" aria-label="Teacher drafts">
-      <h2 id="rr-table-top" class="rr-list-heading">Teacher drafts</h2>
-      <table *ngIf="teacherDraftQuestions().length > 0" class="rr-table">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+        <h2 id="rr-table-top" class="rr-list-heading" style="margin: 0">Teacher drafts</h2>
+        <span class="text-xs font-bold text-[#64748b]">
+          Showing {{ filteredTeacherDraftQuestions().length }} of {{ teacherDraftQuestions().length }} drafts
+        </span>
+      </div>
+
+      <!-- Teacher Drafts Filter Toolbar (Teacher, Question Type, Category) -->
+      <div class="rr-toolbar" style="margin-bottom: 14px">
+        <select aria-label="Filter drafts by teacher"
+          class="rr-select"
+          [ngModel]="draftFilterTeacher()"
+          (ngModelChange)="draftFilterTeacher.set($event); listPage.set(1)">
+          <option value="">All teachers</option>
+          <option *ngFor="let t of availableTeachers()" [value]="t.name">{{ t.name }}</option>
+        </select>
+
+        <select aria-label="Filter drafts by question type"
+          class="rr-select"
+          [ngModel]="draftFilterQtype()"
+          (ngModelChange)="draftFilterQtype.set($event); listPage.set(1)">
+          <option value="">All question types</option>
+          <option *ngFor="let qt of draftAvailableQtypes()" [value]="qt">{{ getQuestionTypeDisplay(qt) }}</option>
+        </select>
+
+        <p-select
+          ariaLabel="Filter drafts by category"
+          [options]="categoryFilterOptions()"
+          [ngModel]="draftFilterCategory()"
+          (ngModelChange)="draftFilterCategory.set($event || ''); listPage.set(1)"
+          optionLabel="fullPath"
+          optionValue="id"
+          [filter]="true"
+          filterBy="fullPath"
+          filterPlaceholder="Search category..."
+          placeholder="All categories"
+          appendTo="body"
+          styleClass="rr-cat-select"
+          panelStyleClass="rr-cat-panel">
+        </p-select>
+
+        <button *ngIf="draftFilterTeacher() || draftFilterQtype() || draftFilterCategory()"
+          type="button"
+          (click)="clearDraftFilters()"
+          class="rr-btn-outline">
+          Clear filters
+        </button>
+      </div>
+
+      <table *ngIf="filteredTeacherDraftQuestions().length > 0" class="rr-table">
         <thead>
           <tr>
             <th scope="col" style="width: 7%">No.</th>
@@ -971,6 +1019,12 @@
           </tr>
         </tbody>
       </table>
+
+      <p *ngIf="filteredTeacherDraftQuestions().length === 0"
+         style="margin: 0; padding: 28px 24px; background: var(--white); border: 1px solid var(--grey-300); color: var(--grey-600)">
+        No teacher drafts match the selected filters.
+      </p>
+
       <p class="rr-table-note">
         {{ teacherDraftQuestions().length }} {{ teacherDraftQuestions().length === 1 ? 'question is' : 'questions are' }} still being written by teachers. They come to step 1 when the teacher submits them.
       </p>

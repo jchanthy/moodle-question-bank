@@ -173,19 +173,110 @@ export class SupabaseService {
 
   private async syncProfile(user: any) {
     try {
-      // Try to update/insert the profile with the latest email from Auth
-      // We don't want this to block the UI or Auth flow
-      await this.supabase
+      const oauthName =
+        user.user_metadata?.['full_name'] ||
+        user.user_metadata?.['name'] ||
+        user.email?.split('@')[0] ||
+        '';
+      const oauthAvatar =
+        user.user_metadata?.['avatar_url'] ||
+        user.user_metadata?.['picture'] ||
+        '';
+
+      const { data: existing } = await this.supabase
         .from('profiles')
-        .upsert({
-          id: user.id,
+        .select('id, full_name, avatar_url')
+        .eq('id', user.id)
+        .maybeSingle();
+
+      if (existing) {
+        const patch: Record<string, any> = {
           email: user.email,
-          full_name: user.user_metadata?.full_name || user.email.split('@')[0],
           updated_at: new Date().toISOString()
-        }, { onConflict: 'id' });
+        };
+        if (!existing.full_name && oauthName) {
+          patch['full_name'] = oauthName;
+        }
+        if (!existing.avatar_url && oauthAvatar) {
+          patch['avatar_url'] = oauthAvatar;
+        }
+        await this.supabase.from('profiles').update(patch).eq('id', user.id);
+      } else {
+        await this.supabase
+          .from('profiles')
+          .upsert({
+            id: user.id,
+            email: user.email,
+            full_name: oauthName,
+            avatar_url: oauthAvatar || null,
+            updated_at: new Date().toISOString()
+          }, { onConflict: 'id' });
+      }
     } catch (err) {
       console.error('Profile sync failed silently:', err);
     }
+  }
+
+  async signInWithGoogle(redirectPath: string = '/auth') {
+    const redirectTo = `${window.location.origin}${redirectPath}`;
+    return this.supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo,
+        queryParams: {
+          prompt: 'select_account'
+        }
+      }
+    });
+  }
+
+  async linkGoogleIdentity(redirectPath: string = '/teacher/profile') {
+    const redirectTo = `${window.location.origin}${redirectPath}`;
+    return this.supabase.auth.linkIdentity({
+      provider: 'google',
+      options: {
+        redirectTo,
+        queryParams: {
+          prompt: 'select_account'
+        }
+      }
+    });
+  }
+
+  async unlinkIdentity(identity: any) {
+    return this.supabase.auth.unlinkIdentity(identity);
+  }
+
+  async getUserIdentities() {
+    return this.supabase.auth.getUserIdentities();
+  }
+
+  async sendPasswordResetEmail(email: string) {
+    return this.supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/auth`
+    });
+  }
+
+  async changePassword(newPassword: string, currentPassword?: string): Promise<{ error: Error | null }> {
+    const user = this.currentUser();
+    if (!user?.email) {
+      return { error: new Error('No active user email found.') };
+    }
+
+    if (currentPassword !== undefined) {
+      const { error: verifyErr } = await this.supabase.auth.signInWithPassword({
+        email: user.email,
+        password: currentPassword
+      });
+      if (verifyErr) {
+        return { error: new Error('Current password is incorrect.') };
+      }
+    }
+
+    const { error } = await this.supabase.auth.updateUser({
+      password: newPassword
+    });
+    return { error: error ? new Error(error.message) : null };
   }
 
   // Master System User Registry (stored in dedicated system_settings table, with read-only legacy fallback)

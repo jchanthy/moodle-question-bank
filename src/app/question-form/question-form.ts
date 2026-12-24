@@ -2372,8 +2372,18 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
     this.previewResult.set(null);
   }
 
+  private previewDdwtosCache: { raw: string; segments: Array<{ type: 'text'; text: string } | { type: 'slot'; slotNo: number }> } | null = null;
+  private previewMatchOptsCache: { key: string; options: string[] } | null = null;
+
+  trackByIdx(index: number): number {
+    return index;
+  }
+
   getPreviewDdwtosSegments(): Array<{ type: 'text'; text: string } | { type: 'slot'; slotNo: number }> {
     const raw = String(this.questionForm.get('question_text')?.value || '');
+    if (this.previewDdwtosCache && this.previewDdwtosCache.raw === raw) {
+      return this.previewDdwtosCache.segments;
+    }
     const segments: Array<{ type: 'text'; text: string } | { type: 'slot'; slotNo: number }> = [];
     const regex = /\[\[(\d+)\]\]/g;
     let lastIdx = 0;
@@ -2384,6 +2394,7 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
       lastIdx = regex.lastIndex;
     }
     if (lastIdx < raw.length) segments.push({ type: 'text', text: raw.slice(lastIdx) });
+    this.previewDdwtosCache = { raw, segments };
     return segments;
   }
 
@@ -2462,15 +2473,23 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
   }
 
   getPreviewMatchOptions(): string[] {
+    const rawVals: string[] = [];
+    for (let i = 0; i < this.answers.length; i++) {
+      rawVals.push(String(this.answers.at(i).get('match_answer')?.value || '').trim());
+    }
+    const key = rawVals.join('\u0000');
+    if (this.previewMatchOptsCache && this.previewMatchOptsCache.key === key) {
+      return this.previewMatchOptsCache.options;
+    }
     const seen = new Set<string>();
     const opts: string[] = [];
-    for (let i = 0; i < this.answers.length; i++) {
-      const val = String(this.answers.at(i).get('match_answer')?.value || '').trim();
+    for (const val of rawVals) {
       if (val && !seen.has(val)) {
         seen.add(val);
         opts.push(val);
       }
     }
+    this.previewMatchOptsCache = { key, options: opts };
     return opts;
   }
 

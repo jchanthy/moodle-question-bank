@@ -213,6 +213,178 @@
             </div>
           </div>
         </section>
+
+        <!-- Card 4: Sign-in & Security (Google Login + Change / Reset Password) -->
+        <section class="prof-card" aria-labelledby="prof-security-heading">
+          <h2 id="prof-security-heading" class="prof-card-title" style="margin-bottom: 6px">Sign-in &amp; security</h2>
+          <p class="prof-card-sub">
+            Connect your Google account for one-click sign-in, or update and reset your password.
+          </p>
+
+          <!-- Connected Accounts: Google -->
+          <div class="prof-sec-block">
+            <div class="prof-sec-label">Connected account</div>
+            <div class="prof-oauth-row">
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="prof-oauth-icon" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24">
+                    <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+                    <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
+                    <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/>
+                    <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+                  </svg>
+                </span>
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-bold text-[#12284c]">Google</span>
+                    <span *ngIf="googleIdentity" class="prof-status-badge prof-status-badge--connected">Connected</span>
+                    <span *ngIf="!googleIdentity && !identitiesLoading()" class="prof-status-badge">Not connected</span>
+                  </div>
+                  <div class="text-sm text-[#4d4d4d] truncate mt-0.5">
+                    <ng-container *ngIf="googleIdentity">
+                      Signed in with {{ linkedGoogleEmail }}
+                    </ng-container>
+                    <ng-container *ngIf="!googleIdentity">
+                      Link your Google account to sign in without typing a password.
+                    </ng-container>
+                  </div>
+                </div>
+              </div>
+
+              <div class="shrink-0">
+                <button *ngIf="!googleIdentity"
+                  type="button"
+                  (click)="onLinkGoogle()"
+                  [disabled]="googleLinking() || identitiesLoading()"
+                  class="rr-btn-outline">
+                  {{ googleLinking() ? 'Redirecting…' : 'Connect Google' }}
+                </button>
+                <button *ngIf="googleIdentity"
+                  type="button"
+                  (click)="onUnlinkGoogle()"
+                  [disabled]="googleUnlinking() || !canUnlinkGoogle"
+                  [title]="canUnlinkGoogle ? 'Disconnect Google account' : 'Set a password below before disconnecting Google'"
+                  class="rr-btn-outline">
+                  {{ googleUnlinking() ? 'Disconnecting…' : 'Disconnect' }}
+                </button>
+              </div>
+            </div>
+            <p *ngIf="googleIdentity && !canUnlinkGoogle" class="prof-email-note" style="margin-top: 8px">
+              Google is currently your only sign-in method. Set a password below before disconnecting it.
+            </p>
+          </div>
+
+          <hr class="prof-divider" style="margin: 22px 0" />
+
+          <!-- Change / Set Password -->
+          <div class="prof-sec-block">
+            <div class="prof-sec-label">
+              {{ hasEmailPasswordIdentity ? 'Change password' : 'Set a password' }}
+            </div>
+            <p class="prof-card-sub" style="margin-bottom: 14px">
+              {{ hasEmailPasswordIdentity
+                ? 'Choose a strong password with at least 6 characters.'
+                : 'Add a password so you can also sign in with your email and password.' }}
+            </p>
+
+            <form (ngSubmit)="onChangePassword()" class="space-y-4">
+              <div *ngIf="hasEmailPasswordIdentity" class="qf-label">
+                <label for="prof-current-pw">Current password</label>
+                <div class="prof-pw-wrap">
+                  <input
+                    id="prof-current-pw"
+                    name="currentPassword"
+                    [type]="showCurrentPassword() ? 'text' : 'password'"
+                    [(ngModel)]="currentPassword"
+                    autocomplete="current-password"
+                    placeholder="Enter your current password"
+                    class="qf-input prof-pw-input" />
+                  <button type="button"
+                    (click)="showCurrentPassword.set(!showCurrentPassword())"
+                    class="prof-pw-toggle"
+                    [attr.aria-label]="showCurrentPassword() ? 'Hide current password' : 'Show current password'">
+                    <i [class]="showCurrentPassword() ? 'pi pi-eye-slash' : 'pi pi-eye'"></i>
+                  </button>
+                </div>
+              </div>
+
+              <div class="qf-field-grid">
+                <div class="qf-label">
+                  <label for="prof-new-pw">New password</label>
+                  <div class="prof-pw-wrap">
+                    <input
+                      id="prof-new-pw"
+                      name="newPassword"
+                      [type]="showNewPassword() ? 'text' : 'password'"
+                      [(ngModel)]="newPassword"
+                      autocomplete="new-password"
+                      placeholder="At least 6 characters"
+                      class="qf-input prof-pw-input" />
+                    <button type="button"
+                      (click)="showNewPassword.set(!showNewPassword())"
+                      class="prof-pw-toggle"
+                      [attr.aria-label]="showNewPassword() ? 'Hide new password' : 'Show new password'">
+                      <i [class]="showNewPassword() ? 'pi pi-eye-slash' : 'pi pi-eye'"></i>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="qf-label">
+                  <label for="prof-confirm-pw">Confirm new password</label>
+                  <div class="prof-pw-wrap">
+                    <input
+                      id="prof-confirm-pw"
+                      name="confirmNewPassword"
+                      [type]="showConfirmPassword() ? 'text' : 'password'"
+                      [(ngModel)]="confirmNewPassword"
+                      autocomplete="new-password"
+                      placeholder="Re-enter new password"
+                      class="qf-input prof-pw-input" />
+                    <button type="button"
+                      (click)="showConfirmPassword.set(!showConfirmPassword())"
+                      class="prof-pw-toggle"
+                      [attr.aria-label]="showConfirmPassword() ? 'Hide confirm password' : 'Show confirm password'">
+                      <i [class]="showConfirmPassword() ? 'pi pi-eye-slash' : 'pi pi-eye'"></i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div *ngIf="passwordError()"
+                class="bg-[#fff2f1] border-l-4 border-[#ff4539] text-[#a01d15] px-4 py-3 text-sm font-bold flex items-start gap-2.5">
+                <i class="pi pi-exclamation-circle text-base mt-0.5 shrink-0 text-[#ff4539]"></i>
+                <span>{{ passwordError() }}</span>
+              </div>
+
+              <div *ngIf="passwordSuccess()"
+                class="bg-[#f3fae9] border-l-4 border-[#76bd22] text-[#3c6115] px-4 py-3 text-sm font-bold flex items-start gap-2.5">
+                <i class="pi pi-check-circle text-base mt-0.5 shrink-0 text-[#76bd22]"></i>
+                <span>{{ passwordSuccess() }}</span>
+              </div>
+
+              <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <button type="submit"
+                  [disabled]="passwordSaving() || !newPassword || !confirmNewPassword || (hasEmailPasswordIdentity && !currentPassword)"
+                  class="rr-btn-blue">
+                  {{ passwordSaving()
+                    ? 'Updating…'
+                    : (hasEmailPasswordIdentity ? 'Update password' : 'Set password') }}
+                </button>
+
+                <button type="button"
+                  (click)="onSendPasswordResetEmail()"
+                  [disabled]="resetEmailSending()"
+                  class="qf-link-btn">
+                  {{ resetEmailSending() ? 'Sending reset link…' : 'Forgot password? Send reset email' }}
+                </button>
+              </div>
+
+              <p *ngIf="resetEmailSent()" class="prof-email-note" style="color: #3c6115; font-weight: 600">
+                Reset link sent to {{ supabase.currentUser()?.email }}. Check your inbox to reset your password.
+              </p>
+            </form>
+          </div>
+        </section>
       </div>
 
       <!-- RIGHT SIDEBAR CARD -->
