@@ -213,13 +213,144 @@
           <p class="qf-step-desc" style="margin-bottom: 16px">
             This is how students will see the question during the exam.
           </p>
-          <h2 lang="km" class="qf-preview-question">
+
+          <!-- Standard Question Heading (all types except ddwtos / gapselect) -->
+          <h2 *ngIf="questionForm.get('qtype')?.value !== 'ddwtos' && questionForm.get('qtype')?.value !== 'gapselect'"
+              lang="km" class="qf-preview-question">
             {{ questionForm.get('question_text')?.value || '(No question text written yet)' }}
           </h2>
-          <div *ngIf="imagePreview() || questionForm.get('image_url')?.value" class="mb-5">
+
+          <!-- Interactive Sentence with Inline Drop Slots (ddwtos / gapselect) -->
+          <h2 *ngIf="questionForm.get('qtype')?.value === 'ddwtos' || questionForm.get('qtype')?.value === 'gapselect'"
+              lang="km" class="qf-preview-question leading-relaxed">
+            <ng-container *ngFor="let seg of getPreviewDdwtosSegments()">
+              <span *ngIf="seg.type === 'text'">{{ seg.text }}</span>
+              <span *ngIf="seg.type === 'slot'"
+                    (dragover)="$event.preventDefault()"
+                    (drop)="onPreviewDdwtosDrop(seg.slotNo, $event)"
+                    (click)="previewDdwtosSlots()[seg.slotNo] && clearPreviewDdwtosSlot(seg.slotNo)"
+                    class="inline-flex items-center gap-1.5 align-middle mx-1 px-3 py-0.5 min-w-[96px] justify-center border-2 text-base font-bold transition"
+                    [ngClass]="!previewDdwtosSlots()[seg.slotNo]
+                      ? 'border-dashed border-[#3db5e6] bg-[#eef9fe] text-[#64748b]'
+                      : (!previewResult()
+                          ? 'border-solid border-[#13284c] bg-[#eef9fe] text-[#13284c] cursor-pointer hover:bg-[#fee2e2]'
+                          : (previewDdwtosSlots()[seg.slotNo] === getPreviewDdwtosExpected(seg.slotNo)
+                              ? 'border-solid border-[#76bd22] bg-[#f3fae9] text-[#325115] cursor-pointer'
+                              : 'border-solid border-[#ff4539] bg-[#fff2f1] text-[#c22015] cursor-pointer'))">
+                <span>{{ previewDdwtosSlots()[seg.slotNo] || 'Drop here' }}</span>
+              </span>
+            </ng-container>
+          </h2>
+
+          <!-- Non-canvas Question Picture -->
+          <div *ngIf="(imagePreview() || questionForm.get('image_url')?.value) && questionForm.get('qtype')?.value !== 'ddimageortext' && questionForm.get('qtype')?.value !== 'ddmarker'" class="mb-5">
             <img [src]="imagePreview() || questionForm.get('image_url')?.value"
               alt="Question picture"
               class="max-h-72 border border-[#cccccc]" />
+          </div>
+
+          <!-- DRAG & DROP ONTO IMAGE / MARKERS STUDENT PREVIEW -->
+          <div *ngIf="questionForm.get('qtype')?.value === 'ddimageortext' || questionForm.get('qtype')?.value === 'ddmarker'" class="mb-5 space-y-4">
+            <div *ngIf="imagePreview() || questionForm.get('image_url')?.value"
+                 class="relative inline-block max-w-full border border-[#cccccc] bg-white">
+              <img [src]="imagePreview() || questionForm.get('image_url')?.value"
+                   alt="Question diagram"
+                   (load)="onDesignerImgLoad($event)"
+                   class="block max-h-80 max-w-full object-contain select-none" />
+
+              <div *ngFor="let ctrl of answers.controls; let i = index"
+                   [style.left.%]="questionForm.get('qtype')?.value === 'ddmarker' ? getDesignerMarkerLeftPct(i) : getDesignerPinLeftPct(i)"
+                   [style.top.%]="questionForm.get('qtype')?.value === 'ddmarker' ? getDesignerMarkerTopPct(i) : getDesignerPinTopPct(i)"
+                   (dragover)="$event.preventDefault()"
+                   (drop)="onPreviewDdImageDrop(i, $event)"
+                   (click)="previewDdImageZones()[i] && clearPreviewDdImageZone(i)"
+                   [title]="previewDdImageZones()[i] ? 'Click to remove' : 'Drag a label here or click a chip below'"
+                   class="absolute -translate-x-1/2 -translate-y-1/2 px-2.5 py-1.5 min-w-[92px] text-center border-2 text-xs font-bold shadow-sm whitespace-nowrap transition flex items-center justify-center gap-1"
+                   [ngClass]="!previewDdImageZones()[i]
+                     ? 'border-dashed border-[#3db5e6] bg-[#eef9fe]/95 text-[#1c75a6]'
+                     : (!previewResult()
+                         ? 'border-solid border-[#13284c] bg-white text-[#13284c] cursor-pointer hover:bg-[#fee2e2]'
+                         : (previewDdImageZones()[i] === (ctrl.get('answer_text')?.value || '').trim()
+                             ? 'border-solid border-[#76bd22] bg-[#f3fae9] text-[#325115] cursor-pointer'
+                             : 'border-solid border-[#ff4539] bg-[#fff2f1] text-[#c22015] cursor-pointer'))">
+                <span lang="km">{{ previewDdImageZones()[i] || ('Drop #' + (i + 1)) }}</span>
+              </div>
+            </div>
+
+            <div *ngIf="answers.length > 0">
+              <p class="text-[11px] font-black uppercase tracking-wider text-[#64748b] mb-2">
+                Drag a label onto a drop zone above (or click to fill next zone)
+              </p>
+              <div class="flex flex-wrap gap-2">
+                <button *ngFor="let ctrl of answers.controls; let i = index"
+                        type="button"
+                        draggable="true"
+                        (dragstart)="onPreviewDdImageDragStart((ctrl.get('answer_text')?.value || '').trim(), $event)"
+                        (click)="placePreviewDdImageLabel((ctrl.get('answer_text')?.value || '').trim())"
+                        [ngClass]="isPreviewDdImagePlaced((ctrl.get('answer_text')?.value || '').trim())
+                          ? 'opacity-45 border-[#cbd5e1] bg-[#f1f5f9] text-[#64748b]'
+                          : 'border-[#13284c] bg-white hover:bg-[#eef9fe] hover:border-[#3db5e6] text-[#13284c] shadow-xs'"
+                        class="inline-flex items-center gap-2 px-3.5 py-2 border text-sm font-bold transition cursor-grab active:cursor-grabbing">
+                  <span lang="km">{{ ctrl.get('answer_text')?.value || ('Item ' + (i + 1)) }}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- DRAG & DROP INTO TEXT WORD BANK -->
+          <div *ngIf="(questionForm.get('qtype')?.value === 'ddwtos' || questionForm.get('qtype')?.value === 'gapselect') && answers.length > 0" class="mb-5">
+            <p class="text-[11px] font-black uppercase tracking-wider text-[#64748b] mb-2">
+              Drag a choice into a blank above (or click to fill next blank)
+            </p>
+            <div class="flex flex-wrap gap-2">
+              <button *ngFor="let ctrl of answers.controls; let i = index"
+                      type="button"
+                      draggable="true"
+                      (dragstart)="onPreviewDdwtosDragStart((ctrl.get('answer_text')?.value || '').trim(), $event)"
+                      (click)="placePreviewDdwtosWord((ctrl.get('answer_text')?.value || '').trim())"
+                      [ngClass]="isPreviewDdwtosPlaced((ctrl.get('answer_text')?.value || '').trim())
+                        ? 'opacity-45 border-[#cbd5e1] bg-[#f1f5f9] text-[#64748b]'
+                        : 'border-[#13284c] bg-white hover:bg-[#eef9fe] hover:border-[#3db5e6] text-[#13284c] shadow-xs'"
+                      class="inline-flex items-center gap-2 px-3.5 py-2 border text-sm font-bold transition cursor-grab active:cursor-grabbing">
+                <span lang="km">{{ ctrl.get('answer_text')?.value || ('Choice ' + (i + 1)) }}</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- MATCHING STUDENT PREVIEW -->
+          <div *ngIf="(questionForm.get('qtype')?.value === 'match' || questionForm.get('qtype')?.value === 'matching') && answers.length > 0" class="mb-5 space-y-2">
+            <ng-container *ngFor="let ctrl of answers.controls; let i = index">
+              <div *ngIf="(ctrl.get('match_subquestion')?.value || '').trim()"
+                   class="grid grid-cols-1 sm:grid-cols-12 items-center gap-3 p-3 border border-[#cbd5e1] bg-[#f8fafc] text-sm">
+                <span lang="km" class="sm:col-span-6 font-semibold text-[#13284c]">
+                  {{ ctrl.get('match_subquestion')?.value }}
+                </span>
+                <div class="sm:col-span-6">
+                  <select [ngModel]="previewMatchPicks()[i] || ''"
+                          [ngModelOptions]="{ standalone: true }"
+                          (ngModelChange)="setPreviewMatchPick(i, $event)"
+                          class="w-full h-10 px-3 border border-[#cbd5e1] bg-white text-sm font-semibold text-[#13284c] outline-none">
+                    <option value="">-- Choose answer --</option>
+                    <option *ngFor="let opt of getPreviewMatchOptions()" [value]="opt">{{ opt }}</option>
+                  </select>
+                </div>
+              </div>
+            </ng-container>
+          </div>
+
+          <!-- SHORT ANSWER / NUMERICAL STUDENT PREVIEW -->
+          <div *ngIf="questionForm.get('qtype')?.value === 'shortanswer' || questionForm.get('qtype')?.value === 'numerical'" class="mb-5">
+            <input type="text"
+                   [ngModel]="previewShortText()"
+                   [ngModelOptions]="{ standalone: true }"
+                   (ngModelChange)="previewShortText.set($event); previewResult.set(null)"
+                   placeholder="Type your answer..."
+                   class="qf-input w-full" />
+          </div>
+
+          <!-- ESSAY STUDENT PREVIEW -->
+          <div *ngIf="questionForm.get('qtype')?.value === 'essay'" class="mb-5">
+            <textarea rows="4" placeholder="Student writes essay response here..." class="qf-input w-full"></textarea>
           </div>
 
           <ul *ngIf="questionForm.get('qtype')?.value === 'multichoice' || questionForm.get('qtype')?.value === 'truefalse'"
@@ -244,16 +375,16 @@
             </li>
           </ul>
 
-          <div *ngIf="questionForm.get('qtype')?.value === 'multichoice' || questionForm.get('qtype')?.value === 'truefalse'" class="rr-student-bar">
+          <div *ngIf="questionForm.get('qtype')?.value !== 'essay'" class="rr-student-bar">
             <button type="button"
-              (click)="checkPreviewAnswer()"
-              [disabled]="studentSelectedAnswers().length === 0"
+              (click)="checkWizardPreviewAnswer()"
+              [disabled]="!hasAnyPreviewInput()"
               class="rr-btn-blue">
               Check answer
             </button>
-            <button *ngIf="studentSelectedAnswers().length > 0 || previewResult()"
+            <button *ngIf="hasAnyPreviewInput() || previewResult()"
               type="button"
-              (click)="studentSelectedAnswers.set([]); previewResult.set(null)"
+              (click)="resetAllPreviewState()"
               class="rr-btn-outline">
               Try again
             </button>
@@ -286,7 +417,12 @@
                 <option value="multichoice">Multiple choice</option>
                 <option value="truefalse">True/False</option>
                 <option value="shortanswer">Short answer</option>
-                <option value="matching">Matching</option>
+                <option value="match">Matching</option>
+                <option value="ddwtos">Drag and drop into text</option>
+                <option value="ddimageortext">Drag and drop onto image</option>
+                <option value="ddmarker">Drag and drop markers</option>
+                <option value="gapselect">Select missing words</option>
+                <option value="gapfill">Gapfill</option>
                 <option value="numerical">Numerical</option>
                 <option value="essay">Essay</option>
               </select>
@@ -559,7 +695,7 @@
           </ng-container>
 
           <!-- MATCHING -->
-          <ng-container *ngIf="questionForm.get('qtype')?.value === 'matching'">
+          <ng-container *ngIf="questionForm.get('qtype')?.value === 'match' || questionForm.get('qtype')?.value === 'matching'">
             <p class="qf-step-desc">Write at least 2 matching pairs.</p>
             <div formArrayName="answers" class="qf-answers-list">
               <div *ngFor="let ans of answers.controls; let i = index" [formGroupName]="i" class="qf-answer-card">
@@ -574,6 +710,189 @@
             </div>
             <div class="qf-answers-toolbar">
               <button type="button" (click)="addAnswer()" class="qf-btn-outline">Add another pair</button>
+            </div>
+          </ng-container>
+
+          <!-- DRAG AND DROP INTO TEXT / SELECT MISSING WORDS / GAPFILL -->
+          <ng-container *ngIf="questionForm.get('qtype')?.value === 'ddwtos' || questionForm.get('qtype')?.value === 'gapselect' || questionForm.get('qtype')?.value === 'gapfill'">
+            <p class="qf-step-desc">
+              Use <strong>[[1]]</strong>, <strong>[[2]]</strong>, <strong>[[3]]</strong> in your question text to mark each blank, then enter the matching choice below. Extra items act as distractors.
+            </p>
+            <div formArrayName="answers" class="qf-answers-list">
+              <div *ngFor="let ans of answers.controls; let i = index" [formGroupName]="i" class="qf-answer-card">
+                <div class="qf-answer-top">
+                  <span class="px-2.5 py-1 rounded-full bg-[#13284c] text-white text-xs font-black shrink-0">
+                    [[{{ i + 1 }}]]
+                  </span>
+                  <input type="text"
+                    formControlName="answer_text"
+                    lang="km"
+                    [placeholder]="'Choice for [[' + (i + 1) + ']]'"
+                    class="qf-input flex-1" />
+                </div>
+                <div class="qf-answer-links" *ngIf="answers.length > 1">
+                  <button type="button" (click)="removeAnswer(i)" [disabled]="isLocked()" class="qf-link-btn">Remove</button>
+                </div>
+              </div>
+            </div>
+            <div class="qf-answers-toolbar">
+              <button type="button" (click)="addAnswer()" [disabled]="isLocked()" class="qf-btn-outline">Add another choice</button>
+            </div>
+          </ng-container>
+
+          <!-- DRAG AND DROP ONTO IMAGE -->
+          <ng-container *ngIf="questionForm.get('qtype')?.value === 'ddimageortext'">
+            <p class="qf-step-desc">
+              Drag any label pin directly onto the diagram below to place its drop zone — or select an item card and click anywhere on the image.
+            </p>
+
+            <!-- Interactive Diagram Canvas with Draggable Drop-Zone Pins -->
+            <div *ngIf="imagePreview() || questionForm.get('image_url')?.value; else noDdBgImg" class="mb-5">
+              <div class="relative inline-block max-w-full border-2 border-[#13284c] bg-white select-none"
+                   [class.cursor-crosshair]="selectedDropPinIndex() !== null && !isLocked()"
+                   (click)="onDesignerImageClick($event)">
+                <img id="previewImg"
+                     [src]="imagePreview() || questionForm.get('image_url')?.value"
+                     alt="Background diagram"
+                     (load)="onDesignerImgLoad($event)"
+                     draggable="false"
+                     class="block max-h-80 max-w-full object-contain select-none" />
+
+                <!-- Draggable Pins -->
+                <div *ngFor="let ans of answers.controls; let i = index"
+                     [style.left.%]="getDesignerPinLeftPct(i)"
+                     [style.top.%]="getDesignerPinTopPct(i)"
+                     (mousedown)="startDragging(i, $event)"
+                     (click)="$event.stopPropagation(); selectedDropPinIndex.set(i)"
+                     title="Drag to move this drop zone"
+                     class="absolute -translate-x-1/2 -translate-y-1/2 px-2.5 py-1 border-2 text-xs font-black shadow-md whitespace-nowrap flex items-center gap-1.5 select-none transition-shadow"
+                     [ngClass]="activeDraggingIndex() === i
+                       ? 'bg-[#3db5e6] border-[#13284c] text-white scale-105 cursor-grabbing z-30 shadow-lg'
+                       : (selectedDropPinIndex() === i
+                           ? 'bg-[#eef9fe] border-[#3db5e6] text-[#13284c] cursor-grab z-20 ring-2 ring-[#3db5e6]/40'
+                           : 'bg-white/95 border-[#13284c] text-[#13284c] hover:border-[#3db5e6] cursor-grab z-10')">
+                  <span class="px-1.5 py-0.5 rounded-full bg-[#13284c] text-white text-[10px]">#{{ i + 1 }}</span>
+                  <span lang="km">{{ ans.get('answer_text')?.value || ('Item ' + (i + 1)) }}</span>
+                </div>
+              </div>
+              <p class="text-[11px] font-semibold text-[#64748b] mt-1.5">
+                Tip: Drag any pin to position it, or click an item card below and click on the image to place it.
+              </p>
+            </div>
+            <ng-template #noDdBgImg>
+              <div class="mb-4 p-4 border border-dashed border-[#3db5e6] bg-[#eef9fe] text-xs font-bold text-[#13284c]">
+                No background image yet — go back to <strong>Step 1</strong> and click <strong>Add picture</strong> to upload your diagram.
+              </div>
+            </ng-template>
+
+            <div formArrayName="answers" class="qf-answers-list">
+              <div *ngFor="let ans of answers.controls; let i = index"
+                   [formGroupName]="i"
+                   (click)="selectedDropPinIndex.set(i)"
+                   [ngClass]="selectedDropPinIndex() === i ? 'border-[#3db5e6] bg-[#eef9fe]/40' : ''"
+                   class="qf-answer-card cursor-pointer transition-colors">
+                <div class="qf-answer-top">
+                  <span class="px-2.5 py-1 rounded-full bg-[#3db5e6] text-white text-xs font-black shrink-0">
+                    #{{ i + 1 }}
+                  </span>
+                  <input type="text"
+                    formControlName="answer_text"
+                    lang="km"
+                    [placeholder]="'Draggable label ' + (i + 1)"
+                    class="qf-input flex-1" />
+                  <span class="px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0"
+                        [ngClass]="selectedDropPinIndex() === i ? 'bg-[#13284c] text-white' : 'bg-[#eef9fe] text-[#1c75a6]'">
+                    {{ selectedDropPinIndex() === i ? 'Click image to place' : ('(' + (ans.get('x')?.value || 0) + ', ' + (ans.get('y')?.value || 0) + ')') }}
+                  </span>
+                </div>
+                <div class="qf-answer-links">
+                  <label class="qf-link-btn">
+                    <span>{{ ans.get('image_url')?.value ? 'Change drag image' : 'Add drag image' }}</span>
+                    <input type="file" accept="image/*" (change)="uploadAnswerImage(i, $event)" class="hidden" [disabled]="isLocked()" />
+                  </label>
+                  <button *ngIf="ans.get('image_url')?.value" type="button" (click)="removeAnswerImage(i)" class="qf-link-btn">Remove image</button>
+                  <button *ngIf="answers.length > 1" type="button" (click)="removeAnswer(i)" [disabled]="isLocked()" class="qf-link-btn">Remove</button>
+                </div>
+                <div *ngIf="ans.get('image_url')?.value" class="qf-answer-extra">
+                  <img [src]="ans.get('image_url')?.value" alt="Draggable item" class="max-h-20 border border-[#cccccc] bg-white" />
+                </div>
+              </div>
+            </div>
+            <div class="qf-answers-toolbar">
+              <button type="button" (click)="addAnswer()" [disabled]="isLocked()" class="qf-btn-outline">Add another item</button>
+            </div>
+          </ng-container>
+
+          <!-- DRAG AND DROP MARKERS -->
+          <ng-container *ngIf="questionForm.get('qtype')?.value === 'ddmarker'">
+            <p class="qf-step-desc">
+              Drag any marker pin directly onto the diagram below to place its target zone — or select a marker card and click anywhere on the image.
+            </p>
+
+            <!-- Interactive Marker Canvas -->
+            <div *ngIf="imagePreview() || questionForm.get('image_url')?.value; else noMarkerBgImg" class="mb-5">
+              <div class="relative inline-block max-w-full border-2 border-[#13284c] bg-white select-none"
+                   [class.cursor-crosshair]="selectedDropPinIndex() !== null && !isLocked()"
+                   (click)="onDesignerImageClick($event)">
+                <img id="previewImg"
+                     [src]="imagePreview() || questionForm.get('image_url')?.value"
+                     alt="Background diagram"
+                     (load)="onDesignerImgLoad($event)"
+                     draggable="false"
+                     class="block max-h-80 max-w-full object-contain select-none" />
+
+                <!-- Draggable Marker Pins -->
+                <div *ngFor="let ans of answers.controls; let i = index"
+                     [style.left.%]="getDesignerMarkerLeftPct(i)"
+                     [style.top.%]="getDesignerMarkerTopPct(i)"
+                     (mousedown)="startDragging(i, $event)"
+                     (click)="$event.stopPropagation(); selectedDropPinIndex.set(i)"
+                     title="Drag to move this marker target"
+                     class="absolute -translate-x-1/2 -translate-y-1/2 px-2.5 py-1 border-2 text-xs font-black shadow-md whitespace-nowrap flex items-center gap-1.5 select-none transition-shadow"
+                     [ngClass]="activeDraggingIndex() === i
+                       ? 'bg-[#3db5e6] border-[#13284c] text-white scale-105 cursor-grabbing z-30 shadow-lg'
+                       : (selectedDropPinIndex() === i
+                           ? 'bg-[#eef9fe] border-[#3db5e6] text-[#13284c] cursor-grab z-20 ring-2 ring-[#3db5e6]/40'
+                           : 'bg-white/95 border-[#13284c] text-[#13284c] hover:border-[#3db5e6] cursor-grab z-10')">
+                  <span class="w-3 h-3 rounded-full bg-[#ff4539] border border-white shrink-0"></span>
+                  <span lang="km">{{ ans.get('answer_text')?.value || ('Marker ' + (i + 1)) }}</span>
+                </div>
+              </div>
+              <p class="text-[11px] font-semibold text-[#64748b] mt-1.5">
+                Tip: Drag any red-dot marker pin onto the target area, or click a marker card below and click the image to place it.
+              </p>
+            </div>
+            <ng-template #noMarkerBgImg>
+              <div class="mb-4 p-4 border border-dashed border-[#3db5e6] bg-[#eef9fe] text-xs font-bold text-[#13284c]">
+                No background image yet — go back to <strong>Step 1</strong> and click <strong>Add picture</strong> to upload your diagram.
+              </div>
+            </ng-template>
+
+            <div formArrayName="answers" class="qf-answers-list">
+              <div *ngFor="let ans of answers.controls; let i = index"
+                   [formGroupName]="i"
+                   (click)="selectedDropPinIndex.set(i)"
+                   [ngClass]="selectedDropPinIndex() === i ? 'border-[#3db5e6] bg-[#eef9fe]/40' : ''"
+                   class="qf-answer-card cursor-pointer transition-colors">
+                <div class="qf-field-grid">
+                  <input type="text" formControlName="answer_text" lang="km" [placeholder]="'Marker ' + (i + 1)" class="qf-input" />
+                  <select formControlName="marker_shape" class="qf-select">
+                    <option value="circle">Circle</option>
+                    <option value="rectangle">Rectangle</option>
+                    <option value="polygon">Polygon</option>
+                  </select>
+                </div>
+                <div class="qf-answer-links flex items-center justify-between">
+                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold"
+                        [ngClass]="selectedDropPinIndex() === i ? 'bg-[#13284c] text-white' : 'bg-[#eef9fe] text-[#1c75a6]'">
+                    {{ selectedDropPinIndex() === i ? 'Click image to place' : (ans.get('marker_coords')?.value || 'Drag marker on image') }}
+                  </span>
+                  <button *ngIf="answers.length > 1" type="button" (click)="removeAnswer(i)" [disabled]="isLocked()" class="qf-link-btn">Remove</button>
+                </div>
+              </div>
+            </div>
+            <div class="qf-answers-toolbar">
+              <button type="button" (click)="addAnswer()" [disabled]="isLocked()" class="qf-btn-outline">Add another marker</button>
             </div>
           </ng-container>
 

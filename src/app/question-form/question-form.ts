@@ -154,6 +154,14 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
   availableVersions = signal<any[]>([]); // To store all versions of this question family
   showImageUpload = signal(false);
   activeDraggingIndex = signal<number | null>(null);
+  selectedDropPinIndex = signal<number | null>(null);
+  designerImgDims = signal<{ w: number; h: number }>({ w: 0, h: 0 });
+  previewDdImageZones = signal<Record<number, string>>({});
+  previewDraggingDdImage = signal<string | null>(null);
+  previewDdwtosSlots = signal<Record<number, string>>({});
+  previewDraggingDdwtos = signal<string | null>(null);
+  previewMatchPicks = signal<Record<number, string>>({});
+  previewShortText = signal<string>('');
   isPreviewMode = signal(false);
   studentPlacement = signal<Record<number, { x: number, y: number } | null>>({});
   questionId = signal<string | null>(null);
@@ -232,7 +240,7 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
     } else if (qtype === 'shortanswer' || qtype === 'numerical') {
       hasAnswers = answers.some(a => this.stripWizardHtml(a?.answer_text).length > 0);
       hasCorrect = answers.some(a => Number(a?.fraction || 0) > 0 && this.stripWizardHtml(a?.answer_text).length > 0);
-    } else if (qtype === 'matching') {
+    } else if (qtype === 'match' || qtype === 'matching') {
       const pairs = answers.filter(a => this.stripWizardHtml(a?.match_subquestion).length > 0 && this.stripWizardHtml(a?.match_answer).length > 0);
       hasAnswers = pairs.length >= 2;
       hasCorrect = pairs.length >= 2;
@@ -1797,11 +1805,11 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
         const { text, imageUrl } = this.parseAnswerTextAndImage(ans.answer_text);
         let subQ = '';
         let matchA = '';
-        if (question.qtype === 'match') {
-          const parts = text.split(' | ');
-          if (parts.length > 1) {
-            subQ = parts[0];
-            matchA = parts.slice(1).join(' | ');
+        if (question.qtype === 'match' || question.qtype === 'matching') {
+          const sepIdx = text.lastIndexOf(' | ');
+          if (sepIdx !== -1) {
+            subQ = text.slice(0, sepIdx);
+            matchA = text.slice(sepIdx + 3);
           } else {
             subQ = '';
             matchA = text;
@@ -2353,9 +2361,317 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
     return best;
   }
 
+  resetAllPreviewState() {
+    this.studentSelectedAnswers.set([]);
+    this.previewDdImageZones.set({});
+    this.previewDraggingDdImage.set(null);
+    this.previewDdwtosSlots.set({});
+    this.previewDraggingDdwtos.set(null);
+    this.previewMatchPicks.set({});
+    this.previewShortText.set('');
+    this.previewResult.set(null);
+  }
+
+  getPreviewDdwtosSegments(): Array<{ type: 'text'; text: string } | { type: 'slot'; slotNo: number }> {
+    const raw = String(this.questionForm.get('question_text')?.value || '');
+    const segments: Array<{ type: 'text'; text: string } | { type: 'slot'; slotNo: number }> = [];
+    const regex = /\[\[(\d+)\]\]/g;
+    let lastIdx = 0;
+    let match: RegExpExecArray | null;
+    while ((match = regex.exec(raw)) !== null) {
+      if (match.index > lastIdx) segments.push({ type: 'text', text: raw.slice(lastIdx, match.index) });
+      segments.push({ type: 'slot', slotNo: parseInt(match[1], 10) });
+      lastIdx = regex.lastIndex;
+    }
+    if (lastIdx < raw.length) segments.push({ type: 'text', text: raw.slice(lastIdx) });
+    return segments;
+  }
+
+  getPreviewDdwtosExpected(slotNo: number): string {
+    return String(this.answers.at(slotNo - 1)?.get('answer_text')?.value || '').trim();
+  }
+
+  isPreviewDdwtosPlaced(word: string): boolean {
+    return Object.values(this.previewDdwtosSlots()).includes(word);
+  }
+
+  onPreviewDdwtosDragStart(word: string, evt: DragEvent) {
+    this.previewDraggingDdwtos.set(word);
+    evt.dataTransfer?.setData('text/plain', word);
+  }
+
+  onPreviewDdwtosDrop(slotNo: number, evt: DragEvent) {
+    evt.preventDefault();
+    const word = evt.dataTransfer?.getData('text/plain') || this.previewDraggingDdwtos();
+    this.previewDraggingDdwtos.set(null);
+    if (!word) return;
+    this.previewResult.set(null);
+    this.previewDdwtosSlots.set({ ...this.previewDdwtosSlots(), [slotNo]: word });
+  }
+
+  placePreviewDdwtosWord(word: string) {
+    this.previewResult.set(null);
+    const slots = this.getPreviewDdwtosSegments().filter((s): s is { type: 'slot'; slotNo: number } => s.type === 'slot');
+    const cur = this.previewDdwtosSlots();
+    const empty = slots.find(s => !cur[s.slotNo]);
+    if (!empty) return;
+    this.previewDdwtosSlots.set({ ...cur, [empty.slotNo]: word });
+  }
+
+  clearPreviewDdwtosSlot(slotNo: number) {
+    this.previewResult.set(null);
+    const next = { ...this.previewDdwtosSlots() };
+    delete next[slotNo];
+    this.previewDdwtosSlots.set(next);
+  }
+
+  isPreviewDdImagePlaced(label: string): boolean {
+    return Object.values(this.previewDdImageZones()).includes(label);
+  }
+
+  onPreviewDdImageDragStart(label: string, evt: DragEvent) {
+    this.previewDraggingDdImage.set(label);
+    evt.dataTransfer?.setData('text/plain', label);
+  }
+
+  onPreviewDdImageDrop(zoneIdx: number, evt: DragEvent) {
+    evt.preventDefault();
+    const label = evt.dataTransfer?.getData('text/plain') || this.previewDraggingDdImage();
+    this.previewDraggingDdImage.set(null);
+    if (!label) return;
+    this.previewResult.set(null);
+    this.previewDdImageZones.set({ ...this.previewDdImageZones(), [zoneIdx]: label });
+  }
+
+  placePreviewDdImageLabel(label: string) {
+    this.previewResult.set(null);
+    const cur = this.previewDdImageZones();
+    for (let i = 0; i < this.answers.length; i++) {
+      if (!cur[i]) {
+        this.previewDdImageZones.set({ ...cur, [i]: label });
+        return;
+      }
+    }
+  }
+
+  clearPreviewDdImageZone(zoneIdx: number) {
+    this.previewResult.set(null);
+    const next = { ...this.previewDdImageZones() };
+    delete next[zoneIdx];
+    this.previewDdImageZones.set(next);
+  }
+
+  getPreviewMatchOptions(): string[] {
+    const seen = new Set<string>();
+    const opts: string[] = [];
+    for (let i = 0; i < this.answers.length; i++) {
+      const val = String(this.answers.at(i).get('match_answer')?.value || '').trim();
+      if (val && !seen.has(val)) {
+        seen.add(val);
+        opts.push(val);
+      }
+    }
+    return opts;
+  }
+
+  setPreviewMatchPick(idx: number, val: string) {
+    this.previewResult.set(null);
+    this.previewMatchPicks.set({ ...this.previewMatchPicks(), [idx]: val || '' });
+  }
+
+  hasAnyPreviewInput(): boolean {
+    const qtype = this.questionForm.get('qtype')?.value;
+    if (qtype === 'ddimageortext' || qtype === 'ddmarker') {
+      return Object.values(this.previewDdImageZones()).some(Boolean);
+    }
+    if (qtype === 'ddwtos' || qtype === 'gapselect') {
+      return Object.values(this.previewDdwtosSlots()).some(Boolean);
+    }
+    if (qtype === 'match' || qtype === 'matching') {
+      return Object.values(this.previewMatchPicks()).some(Boolean);
+    }
+    if (qtype === 'shortanswer' || qtype === 'numerical') {
+      return this.previewShortText().trim().length > 0;
+    }
+    return this.studentSelectedAnswers().length > 0;
+  }
+
+  checkWizardPreviewAnswer() {
+    const qtype = this.questionForm.get('qtype')?.value;
+    if (qtype === 'multichoice' || qtype === 'truefalse') {
+      this.checkPreviewAnswer();
+      return;
+    }
+    if (qtype === 'ddimageortext' || qtype === 'ddmarker') {
+      const total = this.answers.length;
+      if (total === 0) return;
+      const placed = this.previewDdImageZones();
+      let correct = 0;
+      for (let i = 0; i < total; i++) {
+        const expected = String(this.answers.at(i).get('answer_text')?.value || '').trim();
+        if ((placed[i] || '').trim() === expected) correct++;
+      }
+      const grade = Math.round((correct / total) * 100);
+      this.previewResult.set({
+        isCorrect: grade >= 99,
+        grade,
+        feedback: grade >= 99 ? 'Perfect! All items are placed correctly.' : `${correct} of ${total} placed correctly.`
+      });
+      return;
+    }
+    if (qtype === 'ddwtos' || qtype === 'gapselect') {
+      const slots = this.getPreviewDdwtosSegments().filter((s): s is { type: 'slot'; slotNo: number } => s.type === 'slot');
+      if (slots.length === 0) return;
+      const placed = this.previewDdwtosSlots();
+      let correct = 0;
+      for (const s of slots) {
+        if ((placed[s.slotNo] || '').trim() === this.getPreviewDdwtosExpected(s.slotNo)) correct++;
+      }
+      const grade = Math.round((correct / slots.length) * 100);
+      this.previewResult.set({
+        isCorrect: grade >= 99,
+        grade,
+        feedback: grade >= 99 ? 'Correct!' : `${correct} of ${slots.length} blanks correct.`
+      });
+      return;
+    }
+    if (qtype === 'match' || qtype === 'matching') {
+      const picks = this.previewMatchPicks();
+      let total = 0;
+      let correct = 0;
+      for (let i = 0; i < this.answers.length; i++) {
+        const subQ = String(this.answers.at(i).get('match_subquestion')?.value || '').trim();
+        const ans = String(this.answers.at(i).get('match_answer')?.value || '').trim();
+        if (!subQ) continue;
+        total++;
+        if ((picks[i] || '') === ans) correct++;
+      }
+      if (total === 0) return;
+      const grade = Math.round((correct / total) * 100);
+      this.previewResult.set({
+        isCorrect: grade >= 99,
+        grade,
+        feedback: grade >= 99 ? 'All matches correct!' : `${correct} of ${total} matches correct.`
+      });
+      return;
+    }
+    if (qtype === 'shortanswer' || qtype === 'numerical') {
+      const typed = this.previewShortText().trim().toLowerCase();
+      let best = 0;
+      for (let i = 0; i < this.answers.length; i++) {
+        const expected = String(this.answers.at(i).get('answer_text')?.value || '').trim().toLowerCase();
+        const frac = Number(this.answers.at(i).get('fraction')?.value || 0);
+        if (expected && typed === expected && frac > best) best = frac;
+      }
+      this.previewResult.set({
+        isCorrect: best >= 99,
+        grade: Math.round(best),
+        feedback: best >= 99 ? 'Correct!' : best > 0 ? 'Partially correct.' : 'Incorrect answer.'
+      });
+    }
+  }
+
+  onDesignerImgLoad(evt: Event) {
+    const img = evt.target as HTMLImageElement | null;
+    if (!img || !img.naturalWidth || !img.naturalHeight) return;
+    this.designerImgDims.set({ w: img.naturalWidth, h: img.naturalHeight });
+  }
+
+  getDesignerPinLeftPct(index: number): number {
+    const x = Number(this.answers.at(index)?.get('x')?.value ?? 0);
+    const dims = this.designerImgDims();
+    const hasPixelDrops = Array.isArray(this.questionMetadata()?.ddimageortext_drops) || x > 100 || Number(this.answers.at(index)?.get('y')?.value ?? 0) > 100;
+    const pct = (hasPixelDrops || dims.w > 0) && dims.w > 0 && x > 0
+      ? (x <= 100 && !hasPixelDrops ? x : (x / dims.w) * 100)
+      : (x || 20 + ((index * 22) % 60));
+    return Math.max(4, Math.min(96, pct));
+  }
+
+  getDesignerPinTopPct(index: number): number {
+    const y = Number(this.answers.at(index)?.get('y')?.value ?? 0);
+    const dims = this.designerImgDims();
+    const hasPixelDrops = Array.isArray(this.questionMetadata()?.ddimageortext_drops) || Number(this.answers.at(index)?.get('x')?.value ?? 0) > 100 || y > 100;
+    const pct = (hasPixelDrops || dims.h > 0) && dims.h > 0 && y > 0
+      ? (y <= 100 && !hasPixelDrops ? y : (y / dims.h) * 100)
+      : (y || 50);
+    return Math.max(6, Math.min(94, pct));
+  }
+
+  getMarkerCenterCoords(index: number): { x: number; y: number } {
+    const raw = String(this.answers.at(index)?.get('marker_coords')?.value || '').trim();
+    if (raw) {
+      const firstPair = raw.split(';')[0] || '';
+      const parts = firstPair.split(',').map(n => parseFloat(n.trim()));
+      if (parts.length >= 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
+        return { x: parts[0], y: parts[1] };
+      }
+    }
+    const x = Number(this.answers.at(index)?.get('x')?.value ?? 0);
+    const y = Number(this.answers.at(index)?.get('y')?.value ?? 0);
+    return { x, y };
+  }
+
+  getDesignerMarkerLeftPct(index: number): number {
+    const { x, y } = this.getMarkerCenterCoords(index);
+    const dims = this.designerImgDims();
+    const usesPixels = dims.w > 0 && (x > 100 || y > 100 || String(this.answers.at(index)?.get('marker_coords')?.value || '').includes(';'));
+    const pct = usesPixels && dims.w > 0 && x > 0
+      ? (x / dims.w) * 100
+      : (x || 20 + ((index * 24) % 60));
+    return Math.max(4, Math.min(96, pct));
+  }
+
+  getDesignerMarkerTopPct(index: number): number {
+    const { x, y } = this.getMarkerCenterCoords(index);
+    const dims = this.designerImgDims();
+    const usesPixels = dims.h > 0 && (x > 100 || y > 100 || String(this.answers.at(index)?.get('marker_coords')?.value || '').includes(';'));
+    const pct = usesPixels && dims.h > 0 && y > 0
+      ? (y / dims.h) * 100
+      : (y || 50);
+    return Math.max(6, Math.min(94, pct));
+  }
+
+  private updateDesignerMarkerPosition(index: number, finalX: number, finalY: number) {
+    const answer = this.answers.at(index);
+    if (!answer) return;
+    const shape = String(answer.get('marker_shape')?.value || 'circle');
+    const prevCoords = String(answer.get('marker_coords')?.value || '');
+    const rest = prevCoords.includes(';') ? prevCoords.split(';').slice(1).join(';') : (shape === 'rectangle' ? '80,40' : '25');
+    const newCoords = `${finalX},${finalY};${rest}`;
+    answer.patchValue({
+      x: finalX,
+      y: finalY,
+      marker_coords: newCoords
+    });
+  }
+
+  onDesignerImageClick(event: MouseEvent) {
+    if (this.isLocked()) return;
+    const targetIdx = this.selectedDropPinIndex();
+    if (targetIdx === null || targetIdx < 0 || targetIdx >= this.answers.length) return;
+    const img = document.querySelector('#previewImg') as HTMLImageElement;
+    if (!img) return;
+    const rect = img.getBoundingClientRect();
+    const pctX = Math.max(0, Math.min(100, ((event.clientX - rect.left) / rect.width) * 100));
+    const pctY = Math.max(0, Math.min(100, ((event.clientY - rect.top) / rect.height) * 100));
+    const dims = this.designerImgDims();
+    const natW = dims.w || img.naturalWidth || 0;
+    const natH = dims.h || img.naturalHeight || 0;
+    const finalX = natW > 0 ? Math.round((pctX / 100) * natW) : Math.round(pctX);
+    const finalY = natH > 0 ? Math.round((pctY / 100) * natH) : Math.round(pctY);
+    if (this.questionForm.get('qtype')?.value === 'ddmarker') {
+      this.updateDesignerMarkerPosition(targetIdx, finalX, finalY);
+    } else {
+      this.answers.at(targetIdx).patchValue({ x: finalX, y: finalY });
+    }
+  }
+
   // Start dragging a marker
   startDragging(index: number, event: MouseEvent) {
+    if (!this.isPreviewMode() && this.isLocked()) return;
     event.preventDefault();
+    event.stopPropagation();
+    this.selectedDropPinIndex.set(index);
     this.activeDraggingIndex.set(index);
   }
 
@@ -2374,22 +2690,30 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
     const boundedX = Math.max(0, Math.min(100, x));
     const boundedY = Math.max(0, Math.min(100, y));
 
-    const finalX = Math.round(boundedX * 100) / 100;
-    const finalY = Math.round(boundedY * 100) / 100;
-
     if (this.isPreviewMode()) {
       // Update student preview state
+      const finalX = Math.round(boundedX * 100) / 100;
+      const finalY = Math.round(boundedY * 100) / 100;
       this.studentPlacement.update(prev => ({
         ...prev,
         [index]: { x: finalX, y: finalY }
       }));
     } else {
-      // Update form state (Designer mode)
-      const answer = this.answers.at(index);
-      answer.patchValue({
-        x: finalX,
-        y: finalY
-      });
+      // Update form state (Designer mode) in exact image pixels for Moodle 5.0+ accuracy
+      const dims = this.designerImgDims();
+      const natW = dims.w || img.naturalWidth || 0;
+      const natH = dims.h || img.naturalHeight || 0;
+      const finalX = natW > 0 ? Math.round((boundedX / 100) * natW) : Math.round(boundedX);
+      const finalY = natH > 0 ? Math.round((boundedY / 100) * natH) : Math.round(boundedY);
+      if (this.questionForm.get('qtype')?.value === 'ddmarker') {
+        this.updateDesignerMarkerPosition(index, finalX, finalY);
+      } else {
+        const answer = this.answers.at(index);
+        answer.patchValue({
+          x: finalX,
+          y: finalY
+        });
+      }
     }
   }
 
@@ -3159,6 +3483,18 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
           gapfill_delimiters: formValue.gapfill_delimiters || '[]',
           gapfill_casesensitive: formValue.gapfill_casesensitive === true,
           gapfill_fixedgapsize: formValue.gapfill_fixedgapsize === true,
+          ...(formValue.qtype === 'ddimageortext' ? {
+            ddimageortext_drops: (formValue.answers || []).map((a: any, idx: number) => {
+              const prev = Array.isArray(currentMetadata.ddimageortext_drops) ? currentMetadata.ddimageortext_drops[idx] : null;
+              return {
+                draggroup: prev?.draggroup ?? 1,
+                infinite: prev?.infinite ?? false,
+                xleft: Math.round(Number(a.x) || 0),
+                ytop: Math.round(Number(a.y) || 0),
+                hasDrop: true,
+              };
+            })
+          } : {}),
           // Ownership tracking
           author_id: currentMetadata.author_id || originalCreator,
           author_name: currentMetadata.author_name || this.currentTeacher,
@@ -3292,7 +3628,7 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
       // 2. Save Answers
       const answersToInsert = (formValue.answers as any[])?.map(ans => {
         let finalText = ans.answer_text || '';
-        if (formValue.qtype === 'match') {
+        if (formValue.qtype === 'match' || formValue.qtype === 'matching') {
           let subText = ans.match_subquestion || '';
           if (ans.image_url) {
             subText = `${subText} <img src="${ans.image_url}" style="max-height: 120px; display: block; margin-top: 8px;" />`;

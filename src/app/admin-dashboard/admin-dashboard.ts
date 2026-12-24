@@ -965,11 +965,242 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   // --- REDESIGNED REVIEW & RELEASE WORKFLOW STATE ---
   reviewStudentView = signal(false);
   adminStudentPicked = signal<Set<number>>(new Set());
+  adminStudentMatchPicks = signal<Record<number, string>>({});
+  adminStudentDdwtosSlots = signal<Record<number, string>>({});
+  adminDraggingDdwtosWord = signal<string | null>(null);
+  adminStudentDdImageZones = signal<Record<number, string>>({});
+  adminDraggingDdImageItem = signal<string | null>(null);
+  ddImageDims = signal<Record<string, { w: number; h: number }>>({});
   adminStudentChecked = signal(false);
 
   resetAdminStudentTry() {
     this.adminStudentPicked.set(new Set());
+    this.adminStudentMatchPicks.set({});
+    this.adminStudentDdwtosSlots.set({});
+    this.adminDraggingDdwtosWord.set(null);
+    this.adminStudentDdImageZones.set({});
+    this.adminDraggingDdImageItem.set(null);
     this.adminStudentChecked.set(false);
+  }
+
+  onDdImageLoaded(qId: string, evt: Event) {
+    const img = evt.target as HTMLImageElement | null;
+    if (!img || !img.naturalWidth || !img.naturalHeight) return;
+    this.ddImageDims.set({
+      ...this.ddImageDims(),
+      [qId]: { w: img.naturalWidth, h: img.naturalHeight }
+    });
+  }
+
+  getDdImageDropZones(q: Question | null | undefined): Array<{ idx: number; label: string; rawHtml: string; x: number; y: number }> {
+    const answers = q?.answers || [];
+    const savedDrops: any[] = Array.isArray((q?.metadata as any)?.ddimageortext_drops)
+      ? (q!.metadata as any).ddimageortext_drops
+      : [];
+    const zones: Array<{ idx: number; label: string; rawHtml: string; x: number; y: number }> = [];
+    answers.forEach((ans: any, idx: number) => {
+      if (q?.qtype === 'ddmarker') {
+        const fbParts = String(ans?.feedback || '').split(' | ');
+        const coordsStr = (fbParts[1] || '').trim();
+        let mx = Number(ans?.x || 0);
+        let my = Number(ans?.y || 0);
+        if (coordsStr) {
+          const firstPair = coordsStr.split(';')[0] || '';
+          const xy = firstPair.split(',').map((n: string) => parseFloat(n.trim()));
+          if (xy.length >= 2 && !isNaN(xy[0]) && !isNaN(xy[1])) {
+            mx = xy[0];
+            my = xy[1];
+          }
+        }
+        zones.push({
+          idx,
+          label: this.stripHtmlTags(ans?.answer_text || '').trim(),
+          rawHtml: String(ans?.answer_text || ''),
+          x: mx || (20 + ((idx * 24) % 60)),
+          y: my || 50,
+        });
+        return;
+      }
+      const saved = savedDrops[idx];
+      const hasDrop = saved ? saved.hasDrop !== false : (Number(ans?.fraction ?? 100) > 0 || Number(ans?.x || 0) > 0 || Number(ans?.y || 0) > 0);
+      if (!hasDrop) return;
+      zones.push({
+        idx,
+        label: this.stripHtmlTags(ans?.answer_text || '').trim(),
+        rawHtml: String(ans?.answer_text || ''),
+        x: Number(saved?.xleft ?? ans?.x ?? 0),
+        y: Number(saved?.ytop ?? ans?.y ?? 0),
+      });
+    });
+    return zones;
+  }
+
+  getDdImageZoneLeftPct(q: Question, zone: { x: number; y: number }): number {
+    const dims = this.ddImageDims()[q.id];
+    const usesPixels = Array.isArray((q.metadata as any)?.ddimageortext_drops) || zone.x > 100 || zone.y > 100;
+    const pct = usesPixels && dims?.w ? (zone.x / dims.w) * 100 : zone.x;
+    return Math.max(8, Math.min(92, pct || 50));
+  }
+
+  getDdImageZoneTopPct(q: Question, zone: { x: number; y: number }): number {
+    const dims = this.ddImageDims()[q.id];
+    const usesPixels = Array.isArray((q.metadata as any)?.ddimageortext_drops) || zone.x > 100 || zone.y > 100;
+    const pct = usesPixels && dims?.h ? (zone.y / dims.h) * 100 : zone.y;
+    return Math.max(10, Math.min(90, pct || 50));
+  }
+
+  isAdminDdImageItemPlaced(label: string): boolean {
+    return Object.values(this.adminStudentDdImageZones()).includes(label);
+  }
+
+  onAdminDdImageDragStart(label: string, evt: DragEvent) {
+    this.adminDraggingDdImageItem.set(label);
+    evt.dataTransfer?.setData('text/plain', label);
+  }
+
+  onAdminDdImageDrop(zoneIdx: number, evt: DragEvent) {
+    evt.preventDefault();
+    const label = evt.dataTransfer?.getData('text/plain') || this.adminDraggingDdImageItem();
+    this.adminDraggingDdImageItem.set(null);
+    if (!label) return;
+    this.adminStudentChecked.set(false);
+    this.adminStudentDdImageZones.set({
+      ...this.adminStudentDdImageZones(),
+      [zoneIdx]: label
+    });
+  }
+
+  placeAdminDdImageItem(q: Question, label: string) {
+    this.adminStudentChecked.set(false);
+    const zones = this.getDdImageDropZones(q);
+    const current = this.adminStudentDdImageZones();
+    const emptyZone = zones.find(z => !current[z.idx]);
+    if (!emptyZone) return;
+    this.adminStudentDdImageZones.set({
+      ...current,
+      [emptyZone.idx]: label
+    });
+  }
+
+  clearAdminDdImageZone(zoneIdx: number) {
+    this.adminStudentChecked.set(false);
+    const next = { ...this.adminStudentDdImageZones() };
+    delete next[zoneIdx];
+    this.adminStudentDdImageZones.set(next);
+  }
+
+  getDdwtosSegments(q: Question | null | undefined): Array<{ type: 'text'; text: string } | { type: 'slot'; slotNo: number }> {
+    const raw = this.stripHtmlTags(q?.question_text || q?.name || '');
+    const segments: Array<{ type: 'text'; text: string } | { type: 'slot'; slotNo: number }> = [];
+    const regex = /\[\[(\d+)\]\]/g;
+    let lastIdx = 0;
+    let match: RegExpExecArray | null;
+    while ((match = regex.exec(raw)) !== null) {
+      if (match.index > lastIdx) {
+        segments.push({ type: 'text', text: raw.slice(lastIdx, match.index) });
+      }
+      segments.push({ type: 'slot', slotNo: parseInt(match[1], 10) });
+      lastIdx = regex.lastIndex;
+    }
+    if (lastIdx < raw.length) {
+      segments.push({ type: 'text', text: raw.slice(lastIdx) });
+    }
+    return segments;
+  }
+
+  getDdwtosSlotExpectedText(q: Question | null | undefined, slotNo: number): string {
+    const ans = (q?.answers || [])[slotNo - 1];
+    return this.stripHtmlTags(ans?.answer_text || '').trim();
+  }
+
+  isDdwtosWordPlaced(word: string): boolean {
+    return Object.values(this.adminStudentDdwtosSlots()).includes(word);
+  }
+
+  onAdminDdwtosDragStart(word: string, evt: DragEvent) {
+    this.adminDraggingDdwtosWord.set(word);
+    evt.dataTransfer?.setData('text/plain', word);
+  }
+
+  onAdminDdwtosDrop(slotNo: number, evt: DragEvent) {
+    evt.preventDefault();
+    const word = evt.dataTransfer?.getData('text/plain') || this.adminDraggingDdwtosWord();
+    this.adminDraggingDdwtosWord.set(null);
+    if (!word) return;
+    this.adminStudentChecked.set(false);
+    this.adminStudentDdwtosSlots.set({
+      ...this.adminStudentDdwtosSlots(),
+      [slotNo]: word
+    });
+  }
+
+  placeAdminDdwtosWord(q: Question, word: string) {
+    this.adminStudentChecked.set(false);
+    const slots = this.getDdwtosSegments(q).filter((s): s is { type: 'slot'; slotNo: number } => s.type === 'slot');
+    const current = this.adminStudentDdwtosSlots();
+    const emptySlot = slots.find(s => !current[s.slotNo]);
+    if (!emptySlot) return;
+    this.adminStudentDdwtosSlots.set({
+      ...current,
+      [emptySlot.slotNo]: word
+    });
+  }
+
+  clearAdminDdwtosSlot(slotNo: number) {
+    this.adminStudentChecked.set(false);
+    const next = { ...this.adminStudentDdwtosSlots() };
+    delete next[slotNo];
+    this.adminStudentDdwtosSlots.set(next);
+  }
+
+  getMatchPairs(q: Question | null | undefined): Array<{ idx: number; promptHtml: string; answerText: string; isDistractor: boolean }> {
+    const answers = q?.answers || [];
+    return answers.map((ans: any, idx: number) => {
+      const raw = String(ans?.answer_text || '');
+      const sepIdx = raw.lastIndexOf(' | ');
+      if (sepIdx !== -1) {
+        const promptHtml = raw.slice(0, sepIdx).trim();
+        const answerText = raw.slice(sepIdx + 3).trim();
+        return { idx, promptHtml, answerText, isDistractor: !promptHtml };
+      }
+      return { idx, promptHtml: '', answerText: raw.trim(), isDistractor: true };
+    });
+  }
+
+  getMatchDropdownOptions(q: Question | null | undefined): string[] {
+    const seen = new Set<string>();
+    const opts: string[] = [];
+    for (const p of this.getMatchPairs(q)) {
+      if (p.answerText && !seen.has(p.answerText)) {
+        seen.add(p.answerText);
+        opts.push(p.answerText);
+      }
+    }
+    return opts;
+  }
+
+  setAdminStudentMatchPick(idx: number, val: string) {
+    this.adminStudentChecked.set(false);
+    this.adminStudentMatchPicks.set({
+      ...this.adminStudentMatchPicks(),
+      [idx]: val || ''
+    });
+  }
+
+  hasAdminStudentInput(q: Question): boolean {
+    if (q.qtype === 'match' || q.qtype === 'matching') {
+      const picks = this.adminStudentMatchPicks();
+      return Object.values(picks).some(v => !!v);
+    }
+    if (q.qtype === 'ddwtos' || q.qtype === 'gapselect') {
+      const slots = this.adminStudentDdwtosSlots();
+      return Object.values(slots).some(v => !!v);
+    }
+    if (q.qtype === 'ddimageortext' || q.qtype === 'ddmarker') {
+      const zones = this.adminStudentDdImageZones();
+      return Object.values(zones).some(v => !!v);
+    }
+    return this.adminStudentPicked().size > 0;
   }
 
   isAdminMultiAnswer(q: Question): boolean {
@@ -994,6 +1225,38 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   }
 
   getAdminStudentScore(q: Question): number {
+    if (q.qtype === 'ddimageortext' || q.qtype === 'ddmarker') {
+      const zones = this.getDdImageDropZones(q);
+      if (zones.length === 0) return 0;
+      const placed = this.adminStudentDdImageZones();
+      let correct = 0;
+      for (const z of zones) {
+        if ((placed[z.idx] || '').trim() === z.label) correct++;
+      }
+      return Math.round((correct / zones.length) * 100);
+    }
+    if (q.qtype === 'ddwtos' || q.qtype === 'gapselect') {
+      const slots = this.getDdwtosSegments(q).filter((s): s is { type: 'slot'; slotNo: number } => s.type === 'slot');
+      if (slots.length === 0) return 0;
+      const placed = this.adminStudentDdwtosSlots();
+      let correct = 0;
+      for (const s of slots) {
+        if ((placed[s.slotNo] || '').trim() === this.getDdwtosSlotExpectedText(q, s.slotNo)) {
+          correct++;
+        }
+      }
+      return Math.round((correct / slots.length) * 100);
+    }
+    if (q.qtype === 'match' || q.qtype === 'matching') {
+      const pairs = this.getMatchPairs(q).filter(p => !p.isDistractor);
+      if (pairs.length === 0) return 0;
+      const picks = this.adminStudentMatchPicks();
+      let correct = 0;
+      for (const p of pairs) {
+        if ((picks[p.idx] || '') === p.answerText) correct++;
+      }
+      return Math.round((correct / pairs.length) * 100);
+    }
     const answers = q.answers || [];
     let total = 0;
     for (const idx of this.adminStudentPicked()) {
@@ -1242,11 +1505,16 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
       truefalse: 'True/False',
       shortanswer: 'Short answer',
       essay: 'Essay',
+      match: 'Matching',
       matching: 'Matching',
       numerical: 'Numerical',
       cloze: 'Cloze',
-      ddwtos: 'Drag and drop',
-      gapselect: 'Select missing words'
+      multianswer: 'Embedded answers (Cloze)',
+      ddwtos: 'Drag and drop into text',
+      ddimageortext: 'Drag and drop onto image',
+      ddmarker: 'Drag and drop markers',
+      gapselect: 'Select missing words',
+      gapfill: 'Gapfill'
     };
     return map[qtype] || this.typeLabels[qtype]?.label || qtype;
   }

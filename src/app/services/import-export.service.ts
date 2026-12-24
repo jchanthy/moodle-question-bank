@@ -18,6 +18,8 @@ export interface ParsedAnswer {
   answer_text: string;
   fraction: number;
   feedback: string;
+  x?: number;
+  y?: number;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -96,10 +98,109 @@ export class ImportExportService {
     return best;
   }
 
+  private mimeFromFilename(filename: string): string {
+    const ext = (filename || '').split('.').pop()?.toLowerCase() || '';
+    const map: Record<string, string> = {
+      png: 'image/png',
+      jpg: 'image/jpeg',
+      jpeg: 'image/jpeg',
+      gif: 'image/gif',
+      webp: 'image/webp',
+      svg: 'image/svg+xml',
+      bmp: 'image/bmp',
+    };
+    return map[ext] || 'image/png';
+  }
+
+  private extFromMime(mime: string): string {
+    const map: Record<string, string> = {
+      'image/png': 'png',
+      'image/jpeg': 'jpg',
+      'image/gif': 'gif',
+      'image/webp': 'webp',
+      'image/svg+xml': 'svg',
+      'image/bmp': 'bmp',
+    };
+    return map[mime.toLowerCase()] || 'png';
+  }
+
+  private fileElementToDataUri(fileEl: Element | null | undefined): { filename: string; dataUri: string } | null {
+    if (!fileEl) return null;
+    const rawB64 = (fileEl.textContent || '').replace(/\s+/g, '');
+    if (!rawB64) return null;
+    const filename = fileEl.getAttribute('name') || 'image.png';
+    const mime = this.mimeFromFilename(filename);
+    return { filename, dataUri: `data:${mime};base64,${rawB64}` };
+  }
+
+  private parseDataUri(dataUri: string, fallbackName = 'image'): { filename: string; base64: string } | null {
+    const match = (dataUri || '').match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=\s]+)$/);
+    if (!match) return null;
+    const mime = match[1];
+    const base64 = match[2].replace(/\s+/g, '');
+    const ext = this.extFromMime(mime);
+    const filename = fallbackName.includes('.') ? fallbackName : `${fallbackName}.${ext}`;
+    return { filename, base64 };
+  }
+
+  private collectEmbeddedFiles(container: Element | null): Map<string, { filename: string; dataUri: string }> {
+    const map = new Map<string, { filename: string; dataUri: string }>();
+    if (!container) return map;
+    container.querySelectorAll(':scope > file').forEach(fileEl => {
+      const parsed = this.fileElementToDataUri(fileEl);
+      if (!parsed) return;
+      map.set(parsed.filename, parsed);
+      map.set(encodeURIComponent(parsed.filename), parsed);
+      map.set(parsed.filename.toLowerCase(), parsed);
+    });
+    return map;
+  }
+
+  private resolveHtmlImageSrc(rawHtml: string, fileMap: Map<string, { filename: string; dataUri: string }>): { imageUrl: string; filename: string } {
+    const imgRegex = /<img[^>]+src=["']([^"']+)["'][^>]*>/i;
+    const match = (rawHtml || '').match(imgRegex);
+    if (match) {
+      const src = match[1];
+      if (src.includes('@@PLUGINFILE@@/')) {
+        const rawName = src.split('@@PLUGINFILE@@/').pop() || '';
+        const decodedName = (() => { try { return decodeURIComponent(rawName); } catch { return rawName; } })();
+        const found = fileMap.get(decodedName) || fileMap.get(rawName) || fileMap.get(decodedName.toLowerCase());
+        if (found) return { imageUrl: found.dataUri, filename: found.filename };
+      } else if (/^(https?:\/\/|data:image\/)/i.test(src)) {
+        return { imageUrl: src, filename: '' };
+      }
+    }
+    // Fallback: if <file> exists in the container even without an <img> tag
+    for (const val of fileMap.values()) {
+      return { imageUrl: val.dataUri, filename: val.filename };
+    }
+    return { imageUrl: '', filename: '' };
+  }
+
+  private buildQuestionTextBlock(q: any, includeIllustration = true): string {
+    let qtext = q.question_text || '';
+    let embeddedFileXml = '';
+    if (includeIllustration) {
+      const imageUrl = q.metadata?.image_url || q.image_url || '';
+      if (imageUrl) {
+        const parsedData = this.parseDataUri(imageUrl, q.metadata?.image_filename || 'question_image');
+        if (parsedData) {
+          qtext += `<p><img src="@@PLUGINFILE@@/${this.escapeXML(parsedData.filename)}" alt="" class="img-fluid atto_image_button_text-bottom" /></p>`;
+          embeddedFileXml = `\n      <file name="${this.escapeXML(parsedData.filename)}" path="/" encoding="base64">${parsedData.base64}</file>`;
+        } else {
+          qtext += `<p><img src="${imageUrl}" style="max-height: 300px; display: block; margin-top: 12px;" /></p>`;
+        }
+      }
+    }
+    return `<questiontext format="html">
+      <text><![CDATA[${qtext}]]></text>${embeddedFileXml}
+    </questiontext>`;
+  }
+
   private getQuestionTextWithIllustration(q: any): string {
     let qtext = q.question_text || '';
     const imageUrl = q.metadata?.image_url || q.image_url;
-    if (imageUrl) {
+    if (imageUrl && !imageUrl.startsWith('data:image/')) {
       qtext += `<p><img src="${imageUrl}" style="max-height: 300px; display: block; margin-top: 12px;" /></p>`;
     }
     return qtext;
@@ -110,8 +211,10 @@ export class ImportExportService {
     let xml: string;
     if (q.qtype === 'truefalse') {
       xml = this.trueFalseToMoodleXML(q, answers);
-    } else if (q.qtype === 'match') {
+    } else if (q.qtype === 'match' || q.qtype === 'matching') {
       xml = this.matchToMoodleXML(q, answers);
+    } else if (q.qtype === 'ddimageortext') {
+      xml = this.ddImageOrTextToMoodleXML(q, answers);
     } else if (q.qtype === 'ddmarker') {
       xml = this.ddMarkerToMoodleXML(q, answers);
     } else if (q.qtype === 'ddwtos') {
@@ -137,14 +240,16 @@ export class ImportExportService {
     const partiallyCorrectFeedback = q.metadata?.partially_correct_feedback || 'Your answer is partially correct.';
     const incorrectFeedback = q.metadata?.incorrect_feedback || 'Your answer is incorrect.';
     const showNumCorrect = q.metadata?.show_num_correct !== false ? '\n    <shownumcorrect/>' : '';
+    const ddwtosOpts = Array.isArray(q.metadata?.ddwtos_options) ? q.metadata.ddwtos_options : [];
 
     const dragboxesXml = answers.map((a, idx) => {
-      const group = a.group || 1;
-      const infinite = a.infinite ? 1 : 0;
+      const opt = ddwtosOpts[idx] || {};
+      const group = a.group ?? opt.group ?? 1;
+      const infinite = Boolean(a.infinite ?? opt.infinite ?? false);
+      const infiniteTag = infinite ? '\n      <infinite/>' : '';
       return `    <dragbox>
       <text><![CDATA[${a.answer_text || ''}]]></text>
-      <group>${group}</group>
-      <infinite>${infinite}</infinite>
+      <group>${group}</group>${infiniteTag}
     </dragbox>`;
     }).join('\n');
 
@@ -153,9 +258,7 @@ export class ImportExportService {
 
     return `  <question type="ddwtos">
     <name><text>${this.escapeXML(q.name)}</text></name>
-    <questiontext format="html">
-      <text><![CDATA[${this.getQuestionTextWithIllustration(q)}]]></text>
-    </questiontext>
+    ${this.buildQuestionTextBlock(q, true)}
     <generalfeedback format="html">
       <text><![CDATA[${q.general_feedback || ''}]]></text>
     </generalfeedback>
@@ -176,6 +279,82 @@ export class ImportExportService {
       ${tags}
     </tags>
 ${dragboxesXml}
+  </question>\n\n`;
+  }
+
+  private ddImageOrTextToMoodleXML(q: any, answers: any[]): string {
+    const shuffleanswers = q.metadata?.shuffleanswers ? 1 : 0;
+    const correctFeedback = q.metadata?.correct_feedback || 'Your answer is correct.';
+    const partiallyCorrectFeedback = q.metadata?.partially_correct_feedback || 'Your answer is partially correct.';
+    const incorrectFeedback = q.metadata?.incorrect_feedback || 'Your answer is incorrect.';
+    const showNumCorrect = q.metadata?.show_num_correct !== false ? '\n    <shownumcorrect/>' : '';
+    const bgParsed = this.parseDataUri(q.metadata?.image_url || '', q.metadata?.bg_filename || 'background.png');
+    const bgFileXml = bgParsed
+      ? `    <file name="${this.escapeXML(bgParsed.filename)}" path="/" encoding="base64">${bgParsed.base64}</file>\n`
+      : '';
+
+    const savedDrops = Array.isArray(q.metadata?.ddimageortext_drops) ? q.metadata.ddimageortext_drops : [];
+    let dragsXml = '';
+    let dropsXml = '';
+
+    answers.forEach((ans: any, idx: number) => {
+      const no = idx + 1;
+      const { text, imageUrl } = this.parseAnswerTextAndImage(ans.answer_text || '');
+      const saved = savedDrops[idx] || {};
+      const fbParts = String(ans.feedback || '').split(' | ');
+      const draggroup = Number(saved.draggroup || fbParts[0]) || 1;
+      const infinite = saved.infinite !== undefined ? Boolean(saved.infinite) : fbParts[1] === 'true';
+      const infiniteTag = infinite ? '\n      <infinite/>' : '';
+      const dragFile = imageUrl ? this.parseDataUri(imageUrl, saved.drag_filename || `drag_${no}.png`) : null;
+      const dragFileXml = dragFile
+        ? `\n      <file name="${this.escapeXML(dragFile.filename)}" path="/" encoding="base64">${dragFile.base64}</file>`
+        : '';
+
+      dragsXml += `    <drag>
+      <no>${no}</no>
+      <text>${this.escapeXML(text)}</text>
+      <draggroup>${draggroup}</draggroup>${infiniteTag}${dragFileXml}
+    </drag>\n`;
+
+      const hasCoords = saved.hasDrop !== false && (saved.xleft !== undefined || ans.x !== undefined || ans.y !== undefined);
+      if (hasCoords) {
+        const xleft = saved.xleft !== undefined ? saved.xleft : Math.round(Number(ans.x) || 0);
+        const ytop = saved.ytop !== undefined ? saved.ytop : Math.round(Number(ans.y) || 0);
+        dropsXml += `    <drop>
+      <text></text>
+      <no>${no}</no>
+      <choice>${no}</choice>
+      <xleft>${xleft}</xleft>
+      <ytop>${ytop}</ytop>
+    </drop>\n`;
+      }
+    });
+
+    const tags = (q.metadata?.tags || [])
+      .map((t: string) => `      <tag><text>${this.escapeXML(t)}</text></tag>`).join('\n');
+
+    return `  <question type="ddimageortext">
+    <name><text>${this.escapeXML(q.name)}</text></name>
+    ${this.buildQuestionTextBlock(q, false)}
+    <generalfeedback format="html">
+      <text><![CDATA[${q.general_feedback || ''}]]></text>
+    </generalfeedback>
+    <defaultgrade>${q.default_grade ?? 1}</defaultgrade>
+    <penalty>${q.penalty ?? 0.3333333}</penalty>
+    <hidden>0</hidden>
+    <shuffleanswers>${shuffleanswers}</shuffleanswers>
+    <correctfeedback format="html">
+      <text><![CDATA[${correctFeedback}]]></text>
+    </correctfeedback>
+    <partiallycorrectfeedback format="html">
+      <text><![CDATA[${partiallyCorrectFeedback}]]></text>
+    </partiallycorrectfeedback>
+    <incorrectfeedback format="html">
+      <text><![CDATA[${incorrectFeedback}]]></text>
+    </incorrectfeedback>${showNumCorrect}
+${bgFileXml}${dragsXml}${dropsXml}    <tags>
+      ${tags}
+    </tags>
   </question>\n\n`;
   }
 
@@ -366,9 +545,7 @@ ${selectoptionsXml}
 
     return `  <question type="${q.qtype}">
     <name><text>${this.escapeXML(q.name)}</text></name>
-    <questiontext format="html">
-      <text><![CDATA[${this.getQuestionTextWithIllustration(q)}]]></text>
-    </questiontext>
+    ${this.buildQuestionTextBlock(q, true)}
     <generalfeedback format="html">
       <text><![CDATA[${q.general_feedback || ''}]]></text>
     </generalfeedback>
@@ -384,20 +561,30 @@ ${answersXml}
 
   private matchToMoodleXML(q: any, answers: any[]): string {
     const shuffleAnswers = q.metadata?.shuffleanswers ? 1 : 0;
-    const subquestionsXml = answers.map(a => {
-      const { text } = this.parseAnswerTextAndImage(a.answer_text);
+    const subquestionsXml = answers.map((a, idx) => {
+      const { text, imageUrl } = this.parseAnswerTextAndImage(a.answer_text);
       let subQ = '';
       let matchA = '';
-      const parts = text.split(' | ');
-      if (parts.length > 1) {
-        subQ = parts[0];
-        matchA = parts.slice(1).join(' | ');
+      const sepIdx = text.lastIndexOf(' | ');
+      if (sepIdx !== -1) {
+        subQ = text.slice(0, sepIdx);
+        matchA = text.slice(sepIdx + 3);
       } else {
         subQ = '';
         matchA = text;
       }
+      let subFileXml = '';
+      if (imageUrl) {
+        const parsedData = this.parseDataUri(imageUrl, `match_${idx + 1}.png`);
+        if (parsedData) {
+          subQ = `${subQ}<p><img src="@@PLUGINFILE@@/${this.escapeXML(parsedData.filename)}" alt="" /></p>`;
+          subFileXml = `\n      <file name="${this.escapeXML(parsedData.filename)}" path="/" encoding="base64">${parsedData.base64}</file>`;
+        } else {
+          subQ = `${subQ}<p><img src="${imageUrl}" style="max-height: 120px; display: block; margin-top: 8px;" /></p>`;
+        }
+      }
       return `    <subquestion format="html">
-      <text><![CDATA[${subQ}]]></text>
+      <text><![CDATA[${subQ}]]></text>${subFileXml}
       <answer><text><![CDATA[${matchA}]]></text></answer>
     </subquestion>`;
     }).join('\n');
@@ -407,9 +594,7 @@ ${answersXml}
 
     return `  <question type="match">
     <name><text>${this.escapeXML(q.name)}</text></name>
-    <questiontext format="html">
-      <text><![CDATA[${this.getQuestionTextWithIllustration(q)}]]></text>
-    </questiontext>
+    ${this.buildQuestionTextBlock(q, true)}
     <generalfeedback format="html">
       <text><![CDATA[${q.general_feedback || ''}]]></text>
     </generalfeedback>
@@ -466,14 +651,17 @@ ${subquestionsXml}
       }
     });
 
+    const bgParsed = this.parseDataUri(q.metadata?.image_url || '', q.metadata?.bg_filename || 'background.png');
+    const bgFileXml = bgParsed
+      ? `    <file name="${this.escapeXML(bgParsed.filename)}" path="/" encoding="base64">${bgParsed.base64}</file>\n`
+      : '';
+
     const tags = (q.metadata?.tags || [])
       .map((t: string) => `      <tag><text>${this.escapeXML(t)}</text></tag>`).join('\n');
 
     return `  <question type="ddmarker">
     <name><text>${this.escapeXML(q.name)}</text></name>
-    <questiontext format="html">
-      <text><![CDATA[${this.getQuestionTextWithIllustration(q)}]]></text>
-    </questiontext>
+    ${this.buildQuestionTextBlock(q, false)}
     <generalfeedback format="html">
       <text><![CDATA[${q.general_feedback || ''}]]></text>
     </generalfeedback>
@@ -481,7 +669,7 @@ ${subquestionsXml}
     <penalty>${q.penalty ?? 0.3333333}</penalty>
     <hidden>0</hidden>
     <shuffleanswers>${shuffleAnswers}</shuffleanswers>
-    <tags>
+${bgFileXml}    <tags>
       ${tags}
     </tags>
 ${dragsXml}
@@ -605,42 +793,126 @@ ${dropsXml}
         return el?.textContent?.trim() || '';
       };
 
+      // Extract embedded questiontext image (base64 <file> or direct <img src>)
+      const qTextEl = qEl.querySelector(':scope > questiontext');
+      const rawQText = getText('questiontext');
+      const qTextFiles = this.collectEmbeddedFiles(qTextEl);
+      let resolvedImage = this.resolveHtmlImageSrc(rawQText, qTextFiles);
+
+      // For canvas drag-drop types (ddimageortext / ddmarker), background image is a direct child <file> on <question>
+      const directBgFile = this.fileElementToDataUri(qEl.querySelector(':scope > file'));
+      let bgFilename = '';
+      if (directBgFile) {
+        resolvedImage = { imageUrl: directBgFile.dataUri, filename: directBgFile.filename };
+        bgFilename = directBgFile.filename;
+      }
+
       const answers: ParsedAnswer[] = [];
+      const ddwtosOptions: Array<{ group: number; infinite: boolean }> = [];
+      const ddImageDropsMeta: Array<{ draggroup: number; infinite: boolean; xleft?: number; ytop?: number; hasDrop: boolean; drag_filename?: string }> = [];
+
       if (type === 'match') {
         qEl.querySelectorAll('subquestion').forEach(subEl => {
           const rawSubText = subEl.querySelector('text')?.textContent?.trim() || '';
           const ansText = this.cleanHtml(subEl.querySelector('answer > text')?.textContent?.trim() || '');
-          
-          // Extract image tag if any
-          const imgRegex = /<img[^>]+src=["']([^"']+)["'][^>]*>/i;
-          const match = rawSubText.match(imgRegex);
-          const imageUrl = match ? match[1] : '';
-          
+          const subFiles = this.collectEmbeddedFiles(subEl);
+          const { imageUrl } = this.resolveHtmlImageSrc(rawSubText, subFiles);
+
           const cleanSubText = this.cleanHtml(rawSubText);
           let combinedText = cleanSubText;
           if (imageUrl) {
             combinedText = `${cleanSubText} <img src="${imageUrl}" style="max-height: 120px; display: block; margin-top: 8px;" />`;
           }
           combinedText = `${combinedText} | ${ansText}`;
-          
+
           answers.push({
             answer_text: combinedText,
             fraction: 0,
             feedback: ''
           });
         });
+      } else if (type === 'ddimageortext') {
+        const dragMap = new Map<string, { text: string; draggroup: number; infinite: boolean; imageUrl: string; filename: string }>();
+        qEl.querySelectorAll(':scope > drag').forEach(dEl => {
+          const no = dEl.querySelector('no')?.textContent?.trim() || '';
+          const text = this.cleanHtml(dEl.querySelector('text')?.textContent?.trim() || '');
+          const draggroup = parseInt(dEl.querySelector('draggroup')?.textContent?.trim() || '1', 10) || 1;
+          const infEl = dEl.querySelector('infinite');
+          const infinite = infEl !== null && infEl.textContent?.trim() !== '0';
+          const dragFile = this.fileElementToDataUri(dEl.querySelector(':scope > file'));
+          dragMap.set(no, {
+            text,
+            draggroup,
+            infinite,
+            imageUrl: dragFile?.dataUri || '',
+            filename: dragFile?.filename || '',
+          });
+        });
+
+        const usedDragNos = new Set<string>();
+        qEl.querySelectorAll(':scope > drop').forEach(drEl => {
+          const choice = drEl.querySelector('choice')?.textContent?.trim() || '';
+          const xleft = Math.round(parseFloat(drEl.querySelector('xleft')?.textContent?.trim() || '0') || 0);
+          const ytop = Math.round(parseFloat(drEl.querySelector('ytop')?.textContent?.trim() || '0') || 0);
+          const drag = dragMap.get(choice);
+          if (drag) {
+            usedDragNos.add(choice);
+            let answerText = drag.text;
+            if (drag.imageUrl) {
+              answerText = `${answerText} <img src="${drag.imageUrl}" style="max-height: 120px; display: block; margin-top: 8px;" />`.trim();
+            }
+            answers.push({
+              answer_text: answerText,
+              fraction: 100,
+              feedback: `${drag.draggroup} | ${drag.infinite}`,
+              x: xleft,
+              y: ytop,
+            });
+            ddImageDropsMeta.push({
+              draggroup: drag.draggroup,
+              infinite: drag.infinite,
+              xleft,
+              ytop,
+              hasDrop: true,
+              drag_filename: drag.filename || undefined,
+            });
+          }
+        });
+
+        // Include any distractor drags not placed in a drop zone
+        dragMap.forEach((drag, no) => {
+          if (usedDragNos.has(no)) return;
+          let answerText = drag.text;
+          if (drag.imageUrl) {
+            answerText = `${answerText} <img src="${drag.imageUrl}" style="max-height: 120px; display: block; margin-top: 8px;" />`.trim();
+          }
+          answers.push({
+            answer_text: answerText,
+            fraction: 0,
+            feedback: `${drag.draggroup} | ${drag.infinite}`,
+            x: 0,
+            y: 0,
+          });
+          ddImageDropsMeta.push({
+            draggroup: drag.draggroup,
+            infinite: drag.infinite,
+            hasDrop: false,
+            drag_filename: drag.filename || undefined,
+          });
+        });
       } else if (type === 'ddmarker') {
         const markerMap = new Map<string, { text: string; infinite: boolean }>();
         qEl.querySelectorAll('drag').forEach(dEl => {
           const no = dEl.querySelector('no')?.textContent?.trim() || '';
-          const text = dEl.querySelector('text')?.textContent?.trim() || '';
-          const value = dEl.querySelector('value')?.textContent?.trim() || '0';
-          const infinite = value === '1';
+          const text = this.cleanHtml(dEl.querySelector('text')?.textContent?.trim() || '');
+          const noofdrags = dEl.querySelector('noofdrags')?.textContent?.trim();
+          const infEl = dEl.querySelector('infinite');
+          const value = dEl.querySelector('value')?.textContent?.trim();
+          const infinite = (infEl !== null && infEl.textContent?.trim() !== '0') || noofdrags === '0' || value === '1';
           markerMap.set(no, { text, infinite });
         });
 
         qEl.querySelectorAll('drop').forEach(drEl => {
-          const no = drEl.querySelector('no')?.textContent?.trim() || '';
           const shape = drEl.querySelector('shape')?.textContent?.trim() || 'circle';
           const coords = drEl.querySelector('coords')?.textContent?.trim() || '';
           const choice = drEl.querySelector('choice')?.textContent?.trim() || '';
@@ -649,7 +921,7 @@ ${dropsXml}
           if (marker) {
             answers.push({
               answer_text: marker.text,
-              fraction: 0,
+              fraction: 100,
               feedback: `${shape} | ${coords} | ${marker.infinite}`
             });
             markerMap.delete(choice);
@@ -666,8 +938,10 @@ ${dropsXml}
       } else if (type === 'ddwtos') {
         qEl.querySelectorAll('dragbox').forEach(dbEl => {
           const text = this.cleanHtml(dbEl.querySelector('text')?.textContent?.trim() || '');
-          const group = parseInt(dbEl.querySelector('group')?.textContent?.trim() || '1', 10);
-          const infinite = dbEl.querySelector('infinite')?.textContent?.trim() === '1';
+          const group = parseInt(dbEl.querySelector('group')?.textContent?.trim() || '1', 10) || 1;
+          const infEl = dbEl.querySelector('infinite');
+          const infinite = infEl !== null && infEl.textContent?.trim() !== '0';
+          ddwtosOptions.push({ group, infinite });
           answers.push({
             answer_text: text,
             fraction: 100,
@@ -677,7 +951,6 @@ ${dropsXml}
       } else if (type === 'gapselect') {
         qEl.querySelectorAll('selectoption').forEach(soEl => {
           const text = this.cleanHtml(soEl.querySelector('text')?.textContent?.trim() || '');
-          const group = parseInt(soEl.querySelector('group')?.textContent?.trim() || '1', 10);
           answers.push({
             answer_text: text,
             fraction: 100,
@@ -686,7 +959,13 @@ ${dropsXml}
         });
       } else {
         qEl.querySelectorAll('answer').forEach(aEl => {
-          const text = this.cleanHtml(aEl.querySelector('text')?.textContent?.trim() || '');
+          const rawAnsText = aEl.querySelector('text')?.textContent?.trim() || '';
+          const ansFiles = this.collectEmbeddedFiles(aEl);
+          const { imageUrl } = this.resolveHtmlImageSrc(rawAnsText, ansFiles);
+          let text = this.cleanHtml(rawAnsText);
+          if (imageUrl) {
+            text = `${text} <img src="${imageUrl}" style="max-height: 120px; display: block; margin-top: 8px;" />`.trim();
+          }
           const feedback = this.cleanHtml(aEl.querySelector('feedback > text')?.textContent?.trim() || '');
           const fraction = parseFloat(aEl.getAttribute('fraction') || '0');
           answers.push({ answer_text: text, fraction, feedback });
@@ -695,7 +974,7 @@ ${dropsXml}
 
       questions.push({
         name: this.cleanHtml(getText('name')),
-        question_text: this.cleanHtml(getText('questiontext')),
+        question_text: this.cleanHtml(rawQText),
         qtype: type,
         default_grade: parseFloat(qEl.querySelector('defaultgrade')?.textContent || '1'),
         penalty: parseFloat(qEl.querySelector('penalty')?.textContent || '0'),
@@ -710,6 +989,19 @@ ${dropsXml}
             show_num_correct: qEl.querySelector('shownumcorrect') !== null,
             tags: Array.from(qEl.querySelectorAll('tags > tag > text')).map(t => t.textContent?.trim() || '').filter(Boolean)
           };
+          if (resolvedImage.imageUrl) {
+            meta['image_url'] = resolvedImage.imageUrl;
+            if (resolvedImage.filename) meta['image_filename'] = resolvedImage.filename;
+          }
+          if (bgFilename) {
+            meta['bg_filename'] = bgFilename;
+          }
+          if (type === 'ddwtos' && ddwtosOptions.length > 0) {
+            meta['ddwtos_options'] = ddwtosOptions;
+          }
+          if (type === 'ddimageortext' && ddImageDropsMeta.length > 0) {
+            meta['ddimageortext_drops'] = ddImageDropsMeta;
+          }
           if (type === 'gapfill') {
             const display = qEl.querySelector('answerdisplay')?.textContent?.trim() || 'dragdrop';
             meta['gapfill_mode'] = display === 'gapfill' ? 'text' : display;

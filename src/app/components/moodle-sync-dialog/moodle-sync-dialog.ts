@@ -874,6 +874,8 @@ export class MoodleSyncDialogComponent implements OnChanges {
               answer_text: a.answer_text,
               fraction: a.fraction, // Preserves exact percentage e.g. 33.33333
               feedback: a.feedback || '',
+              x: Math.round(Number(a.x) || 0),
+              y: Math.round(Number(a.y) || 0),
             }))
           );
           if (aErr) {

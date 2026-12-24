@@ -381,7 +381,7 @@ export class QuestionReviewDrawerComponent implements OnChanges {
     if (qtype === 'truefalse') return 'True or false';
     if (qtype === 'shortanswer') return 'Short answer';
     if (qtype === 'essay') return 'Essay';
-    if (qtype === 'matching') return 'Matching';
+    if (qtype === 'match' || qtype === 'matching') return 'Matching';
     return qtype || 'Question';
   }
 

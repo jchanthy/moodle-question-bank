@@ -37,6 +37,18 @@ DECLARE
   v_q6 UUID := 'cccc6666-6666-4666-8666-666666666666'; -- Teacher Review (Submitted by TA)
   v_q7 UUID := 'cccc7777-7777-4777-8777-777777777777'; -- Draft (Teacher 2)
   v_q8 UUID := 'cccc8888-8888-4888-8888-888888888888'; -- Admin Review (Teacher 2)
+  v_q9 UUID := 'cccc9999-9999-4999-8999-999999999999'; -- MCQ with Image (Admin Review, Teacher)
+  v_q10 UUID := 'ccccaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'; -- Drag & Drop onto Image (Admin Review, Teacher)
+  v_q11 UUID := 'ccccbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'; -- Drag & Drop into Text (Draft, Teacher)
+  v_q12 UUID := 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'; -- Matching Pairs (Admin Review, Teacher)
+  v_q13 UUID := 'ccccdddd-dddd-4ddd-8ddd-dddddddddddd'; -- Cloud Service Layers (Drag & Drop onto Image, Draft, Teacher)
+  v_q14 UUID := 'cccceeee-eeee-4eee-8eee-eeeeeeeeeeee'; -- Server Rack Hardware (Drag & Drop Markers, Draft, Teacher)
+
+  v_img_cloud    TEXT := 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2MDAiIGhlaWdodD0iMjcwIiB2aWV3Qm94PSIwIDAgNjAwIDI3MCI+PHJlY3Qgd2lkdGg9IjYwMCIgaGVpZ2h0PSIyNzAiIGZpbGw9IiNmOGZhZmMiLz48dGV4dCB4PSIzMDAiIHk9IjI4IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LWZhbWlseT0iQXJpYWwsc2Fucy1zZXJpZiIgZm9udC1zaXplPSIxNiIgZm9udC13ZWlnaHQ9ImJvbGQiIGZpbGw9IiMxMzI4NGMiPkNsb3VkIENvbXB1dGluZyBTZXJ2aWNlIE1vZGVsIExheWVyczwvdGV4dD48cmVjdCB4PSI2MCIgeT0iNDgiIHdpZHRoPSI0ODAiIGhlaWdodD0iNTgiIGZpbGw9IiNmZmZmZmYiIHN0cm9rZT0iIzNkYjVlNiIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtZGFzaGFycmF5PSI2LDQiLz48dGV4dCB4PSIxNTAiIHk9IjgyIiBmb250LWZhbWlseT0iQXJpYWwsc2Fucy1zZXJpZiIgZm9udC1zaXplPSIxMiIgZmlsbD0iIzY0NzQ4YiI+RW5kLVVzZXIgQXBwcyAoR21haWwsIERvY3MpPC90ZXh0PjxyZWN0IHg9IjYwIiB5PSIxMTgiIHdpZHRoPSI0ODAiIGhlaWdodD0iNTgiIGZpbGw9IiNmZmZmZmYiIHN0cm9rZT0iIzNkYjVlNiIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtZGFzaGFycmF5PSI2LDQiLz48dGV4dCB4PSIxNTAiIHk9IjE1MiIgZm9udC1mYW1pbHk9IkFyaWFsLHNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iMTIiIGZpbGw9IiM2NDc0OGIiPkFwcCBSdW50aW1lICZhbXA7IE1hbmFnZWQgREI8L3RleHQ+PHJlY3QgeD0iNjAiIHk9IjE4OCIgd2lkdGg9IjQ4MCIgaGVpZ2h0PSI1OCIgZmlsbD0iI2ZmZmZmZiIgc3Ryb2tlPSIjM2RiNWU2IiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1kYXNoYXJyYXk9IjYsNCIvPjx0ZXh0IHg9IjE1MCIgeT0iMjIyIiBmb250LWZhbWlseT0iQXJpYWwsc2Fucy1zZXJpZiIgZm9udC1zaXplPSIxMiIgZmlsbD0iIzY0NzQ4YiI+VmlydHVhbCBTZXJ2ZXJzLCBTdG9yYWdlICZhbXA7IE5ldHdvcms8L3RleHQ+PC9zdmc+';
+  v_img_rack     TEXT := 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2MDAiIGhlaWdodD0iMjQwIiB2aWV3Qm94PSIwIDAgNjAwIDI0MCI+PHJlY3Qgd2lkdGg9IjYwMCIgaGVpZ2h0PSIyNDAiIGZpbGw9IiNmOGZhZmMiLz48dGV4dCB4PSIzMDAiIHk9IjI4IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LWZhbWlseT0iQXJpYWwsc2Fucy1zZXJpZiIgZm9udC1zaXplPSIxNiIgZm9udC13ZWlnaHQ9ImJvbGQiIGZpbGw9IiMxMzI4NGMiPkRhdGEgQ2VudGVyIFNlcnZlciBSYWNrIE92ZXJ2aWV3PC90ZXh0PjxyZWN0IHg9IjQ1IiB5PSI1NSIgd2lkdGg9IjE1MCIgaGVpZ2h0PSIxNDUiIGZpbGw9IiNlZWY5ZmUiIHN0cm9rZT0iIzEzMjg0YyIgc3Ryb2tlLXdpZHRoPSIyIi8+PGNpcmNsZSBjeD0iMTIwIiBjeT0iMTI4IiByPSIyOCIgZmlsbD0iI2ZmZmZmZiIgc3Ryb2tlPSIjZmY0NTM5IiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1kYXNoYXJyYXk9IjUsNCIvPjx0ZXh0IHg9IjEyMCIgeT0iMTg1IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LWZhbWlseT0iQXJpYWwsc2Fucy1zZXJpZiIgZm9udC1zaXplPSIxMSIgZmlsbD0iIzY0NzQ4YiI+VGFyZ2V0IEFyZWEgQTwvdGV4dD48cmVjdCB4PSIyMjUiIHk9IjU1IiB3aWR0aD0iMTUwIiBoZWlnaHQ9IjE0NSIgZmlsbD0iI2VlZjlmZSIgc3Ryb2tlPSIjMTMyODRjIiBzdHJva2Utd2lkdGg9IjIiLz48Y2lyY2xlIGN4PSIzMDAiIGN5PSIxMjgiIHI9IjI4IiBmaWxsPSIjZmZmZmZmIiBzdHJva2U9IiNmZjQ1MzkiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWRhc2hhcnJheT0iNSw0Ii8+PHRleHQgeD0iMzAwIiB5PSIxODUiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJBcmlhbCxzYW5zLXNlcmlmIiBmb250LXNpemU9IjExIiBmaWxsPSIjNjQ3NDhiIj5UYXJnZXQgQXJlYSBCPC90ZXh0PjxyZWN0IHg9IjQwNSIgeT0iNTUiIHdpZHRoPSIxNTAiIGhlaWdodD0iMTQ1IiBmaWxsPSIjZWVmOWZlIiBzdHJva2U9IiMxMzI4NGMiIHN0cm9rZS13aWR0aD0iMiIvPjxjaXJjbGUgY3g9IjQ4MCIgY3k9IjEyOCIgcj0iMjgiIGZpbGw9IiNmZmZmZmYiIHN0cm9rZT0iI2ZmNDUzOSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtZGFzaGFycmF5PSI1LDQiLz48dGV4dCB4PSI0ODAiIHk9IjE4NSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1mYW1pbHk9IkFyaWFsLHNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iMTEiIGZpbGw9IiM2NDc0OGIiPlRhcmdldCBBcmVhIEM8L3RleHQ+PC9zdmc+';
+
+  v_img_security TEXT := 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2MDAiIGhlaWdodD0iMjIwIiB2aWV3Qm94PSIwIDAgNjAwIDIyMCI+PHJlY3Qgd2lkdGg9IjYwMCIgaGVpZ2h0PSIyMjAiIGZpbGw9IiNmOGZhZmMiLz48dGV4dCB4PSIzMDAiIHk9IjMwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LWZhbWlseT0iQXJpYWwsc2Fucy1zZXJpZiIgZm9udC1zaXplPSIxNiIgZm9udC13ZWlnaHQ9ImJvbGQiIGZpbGw9IiMxMzI4NGMiPldlYiBBcHBsaWNhdGlvbiBTZWN1cml0eSBBcmNoaXRlY3R1cmU8L3RleHQ+PHJlY3QgeD0iMjUiIHk9Ijc1IiB3aWR0aD0iMTEwIiBoZWlnaHQ9IjcwIiBmaWxsPSIjZWVmOWZlIiBzdHJva2U9IiMxMzI4NGMiIHN0cm9rZS13aWR0aD0iMiIvPjx0ZXh0IHg9IjgwIiB5PSIxMTUiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJBcmlhbCxzYW5zLXNlcmlmIiBmb250LXNpemU9IjEzIiBmb250LXdlaWdodD0iYm9sZCIgZmlsbD0iIzEzMjg0YyI+QnJvd3NlcjwvdGV4dD48bGluZSB4MT0iMTM1IiB5MT0iMTEwIiB4Mj0iMTc1IiB5Mj0iMTEwIiBzdHJva2U9IiMzZGI1ZTYiIHN0cm9rZS13aWR0aD0iMyIvPjxyZWN0IHg9IjE3NSIgeT0iNzUiIHdpZHRoPSIxMTAiIGhlaWdodD0iNzAiIGZpbGw9IiMxMzI4NGMiIHN0cm9rZT0iIzNkYjVlNiIgc3Ryb2tlLXdpZHRoPSIzIi8+PHRleHQgeD0iMjMwIiB5PSIxMDgiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJBcmlhbCxzYW5zLXNlcmlmIiBmb250LXNpemU9IjE0IiBmb250LXdlaWdodD0iYm9sZCIgZmlsbD0iI2ZmZmZmZiI+Wm9uZSBbP108L3RleHQ+PHRleHQgeD0iMjMwIiB5PSIxMjgiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJBcmlhbCxzYW5zLXNlcmlmIiBmb250LXNpemU9IjExIiBmaWxsPSIjM2RiNWU2Ij5UcmFmZmljIEZpbHRlcjwvdGV4dD48bGluZSB4MT0iMjg1IiB5MT0iMTEwIiB4Mj0iMzI1IiB5Mj0iMTEwIiBzdHJva2U9IiMzZGI1ZTYiIHN0cm9rZS13aWR0aD0iMyIvPjxyZWN0IHg9IjMyNSIgeT0iNzUiIHdpZHRoPSIxMTAiIGhlaWdodD0iNzAiIGZpbGw9IiNlZWY5ZmUiIHN0cm9rZT0iIzEzMjg0YyIgc3Ryb2tlLXdpZHRoPSIyIi8+PHRleHQgeD0iMzgwIiB5PSIxMTUiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJBcmlhbCxzYW5zLXNlcmlmIiBmb250LXNpemU9IjEzIiBmb250LXdlaWdodD0iYm9sZCIgZmlsbD0iIzEzMjg0YyI+V2ViIFNlcnZlcjwvdGV4dD48bGluZSB4MT0iNDM1IiB5MT0iMTEwIiB4Mj0iNDcwIiB5Mj0iMTEwIiBzdHJva2U9IiMzZGI1ZTYiIHN0cm9rZS13aWR0aD0iMyIvPjxyZWN0IHg9IjQ3MCIgeT0iNzUiIHdpZHRoPSIxMDUiIGhlaWdodD0iNzAiIGZpbGw9IiNlZWY5ZmUiIHN0cm9rZT0iIzEzMjg0YyIgc3Ryb2tlLXdpZHRoPSIyIi8+PHRleHQgeD0iNTIyIiB5PSIxMTUiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJBcmlhbCxzYW5zLXNlcmlmIiBmb250LXNpemU9IjEzIiBmb250LXdlaWdodD0iYm9sZCIgZmlsbD0iIzEzMjg0YyI+RGF0YWJhc2U8L3RleHQ+PC9zdmc+';
+  v_img_arch     TEXT := 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2MDAiIGhlaWdodD0iMjQwIiB2aWV3Qm94PSIwIDAgNjAwIDI0MCI+PHJlY3Qgd2lkdGg9IjYwMCIgaGVpZ2h0PSIyNDAiIGZpbGw9IiNmOGZhZmMiLz48dGV4dCB4PSIzMDAiIHk9IjMwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LWZhbWlseT0iQXJpYWwsc2Fucy1zZXJpZiIgZm9udC1zaXplPSIxNiIgZm9udC13ZWlnaHQ9ImJvbGQiIGZpbGw9IiMxMzI4NGMiPkJhc2ljIENvbXB1dGVyIEFyY2hpdGVjdHVyZSBEaWFncmFtPC90ZXh0PjxyZWN0IHg9IjM1IiB5PSI3NSIgd2lkdGg9IjE0MCIgaGVpZ2h0PSIxMDAiIGZpbGw9IiNmZmZmZmYiIHN0cm9rZT0iIzNkYjVlNiIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtZGFzaGFycmF5PSI2LDQiLz48dGV4dCB4PSIxMDUiIHk9IjEzMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1mYW1pbHk9IkFyaWFsLHNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iMTQiIGZvbnQtd2VpZ2h0PSJib2xkIiBmaWxsPSIjM2RiNWU2Ij5Ecm9wIFpvbmUgMTwvdGV4dD48bGluZSB4MT0iMTc1IiB5MT0iMTI1IiB4Mj0iMjMwIiB5Mj0iMTI1IiBzdHJva2U9IiMxMzI4NGMiIHN0cm9rZS13aWR0aD0iMyIvPjxyZWN0IHg9IjIzMCIgeT0iNzUiIHdpZHRoPSIxNDAiIGhlaWdodD0iMTAwIiBmaWxsPSIjZmZmZmZmIiBzdHJva2U9IiMzZGI1ZTYiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWRhc2hhcnJheT0iNiw0Ii8+PHRleHQgeD0iMzAwIiB5PSIxMzAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJBcmlhbCxzYW5zLXNlcmlmIiBmb250LXNpemU9IjE0IiBmb250LXdlaWdodD0iYm9sZCIgZmlsbD0iIzNkYjVlNiI+RHJvcCBab25lIDI8L3RleHQ+PGxpbmUgeDE9IjM3MCIgeTE9IjEyNSIgeDI9IjQyNSIgeTI9IjEyNSIgc3Ryb2tlPSIjMTMyODRjIiBzdHJva2Utd2lkdGg9IjMiLz48cmVjdCB4PSI0MjUiIHk9Ijc1IiB3aWR0aD0iMTQwIiBoZWlnaHQ9IjEwMCIgZmlsbD0iI2ZmZmZmZiIgc3Ryb2tlPSIjM2RiNWU2IiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1kYXNoYXJyYXk9IjYsNCIvPjx0ZXh0IHg9IjQ5NSIgeT0iMTMwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LWZhbWlseT0iQXJpYWwsc2Fucy1zZXJpZiIgZm9udC1zaXplPSIxNCIgZm9udC13ZWlnaHQ9ImJvbGQiIGZpbGw9IiMzZGI1ZTYiPkRyb3AgWm9uZSAzPC90ZXh0Pjwvc3ZnPg==';
 
   v_pw_hash TEXT := crypt('password123', gen_salt('bf'));
 BEGIN
@@ -186,49 +198,180 @@ BEGIN
       'Parameterized queries separate SQL code from user input.',
       'multichoice', 'pending_review', 1, v_cat_cyber, v_teacher2_id, 'apply', 'hard',
       jsonb_build_object('author_id', v_teacher2_id, 'author_name', 'Dara Reviewer', 'author_email', 'teacher2@local.test', 'single', true, 'tags', jsonb_build_array('l3', 'owasp'))
+    ),
+    (
+      v_q9, 'Network Security Diagram (With Image)', 'Based on the architecture diagram below, which security component sits in Zone [?] to filter malicious HTTP traffic before it reaches the Web Server?',
+      'A Web Application Firewall (WAF) inspects and filters incoming HTTP/HTTPS traffic.',
+      'multichoice', 'pending_review', 1, v_cat_cyber, v_teacher_id, 'understand', 'medium',
+      jsonb_build_object(
+        'author_id', v_teacher_id,
+        'author_name', 'Sokha Teacher',
+        'author_email', 'teacher@local.test',
+        'single', true,
+        'image_url', v_img_security,
+        'image_filename', 'security_architecture.svg',
+        'tags', jsonb_build_array('l2', 'security', 'image')
+      )
+    ),
+    (
+      v_q10, 'Computer Architecture (Drag & Drop onto Image)', 'Drag each hardware component label onto the correct drop zone in the computer architecture diagram.',
+      'Data flows from Input Devices -> CPU (Processor) -> Storage / Output.',
+      'ddimageortext', 'pending_review', 1, v_cat_ict, v_teacher_id, 'apply', 'medium',
+      jsonb_build_object(
+        'author_id', v_teacher_id,
+        'author_name', 'Sokha Teacher',
+        'author_email', 'teacher@local.test',
+        'shuffleanswers', true,
+        'image_url', v_img_arch,
+        'bg_filename', 'computer_architecture.svg',
+        'ddimageortext_drops', jsonb_build_array(
+          jsonb_build_object('draggroup', 1, 'infinite', false, 'xleft', 105, 'ytop', 125, 'hasDrop', true),
+          jsonb_build_object('draggroup', 1, 'infinite', false, 'xleft', 300, 'ytop', 125, 'hasDrop', true),
+          jsonb_build_object('draggroup', 1, 'infinite', false, 'xleft', 495, 'ytop', 125, 'hasDrop', true)
+        ),
+        'tags', jsonb_build_array('l1', 'hardware', 'ddimageortext')
+      )
+    ),
+    (
+      v_q11, 'HTTPS Encryption (Drag & Drop into Text)', 'In HTTPS, the [[1]] protocol encrypts web traffic using [[2]] certificates to protect [[3]] between the browser and server.',
+      'TLS and X.509 digital certificates protect communication in transit.',
+      'ddwtos', 'draft', 1, v_cat_cyber_l1, v_teacher_id, 'understand', 'easy',
+      jsonb_build_object(
+        'author_id', v_teacher_id,
+        'author_name', 'Sokha Teacher',
+        'author_email', 'teacher@local.test',
+        'shuffleanswers', true,
+        'ddwtos_options', jsonb_build_array(
+          jsonb_build_object('group', 1, 'infinite', false),
+          jsonb_build_object('group', 1, 'infinite', false),
+          jsonb_build_object('group', 1, 'infinite', false),
+          jsonb_build_object('group', 1, 'infinite', false)
+        ),
+        'tags', jsonb_build_array('l2', 'security', 'ddwtos')
+      )
+    ),
+    (
+      v_q12, 'Network Protocols (Matching)', 'Match each network protocol on the left with its primary purpose on the right.',
+      'HTTPS secures web traffic, DNS resolves domain names, and SSH provides encrypted remote shell access.',
+      'match', 'pending_review', 1, v_cat_cyber, v_teacher_id, 'remember', 'easy',
+      jsonb_build_object(
+        'author_id', v_teacher_id,
+        'author_name', 'Sokha Teacher',
+        'author_email', 'teacher@local.test',
+        'shuffleanswers', true,
+        'tags', jsonb_build_array('l1', 'networking', 'match')
+      )
+    ),
+    (
+      v_q13, 'Cloud Service Layers (Drag & Drop onto Image)', 'Drag each cloud service model (SaaS, PaaS, IaaS) onto the matching layer in the diagram.',
+      'SaaS provides end-user apps, PaaS provides managed runtimes/databases, and IaaS provides virtualized servers and networking.',
+      'ddimageortext', 'draft', 1, v_cat_ict, v_teacher_id, 'understand', 'easy',
+      jsonb_build_object(
+        'author_id', v_teacher_id,
+        'author_name', 'Sokha Teacher',
+        'author_email', 'teacher@local.test',
+        'shuffleanswers', true,
+        'image_url', v_img_cloud,
+        'bg_filename', 'cloud_layers.svg',
+        'ddimageortext_drops', jsonb_build_array(
+          jsonb_build_object('draggroup', 1, 'infinite', false, 'xleft', 460, 'ytop', 77, 'hasDrop', true),
+          jsonb_build_object('draggroup', 1, 'infinite', false, 'xleft', 460, 'ytop', 147, 'hasDrop', true),
+          jsonb_build_object('draggroup', 1, 'infinite', false, 'xleft', 460, 'ytop', 217, 'hasDrop', true),
+          jsonb_build_object('draggroup', 1, 'infinite', false, 'hasDrop', false)
+        ),
+        'tags', jsonb_build_array('l1', 'cloud', 'ddimageortext')
+      )
+    ),
+    (
+      v_q14, 'Server Rack Hardware (Drag & Drop Markers)', 'Place each hardware marker (Power Supply, Network Switch, Storage Array) onto the matching target circle on the server rack diagram.',
+      'Target Area A is Power Supply, Target Area B is Network Switch, and Target Area C is Storage Array.',
+      'ddmarker', 'draft', 1, v_cat_ict, v_teacher_id, 'apply', 'medium',
+      jsonb_build_object(
+        'author_id', v_teacher_id,
+        'author_name', 'Sokha Teacher',
+        'author_email', 'teacher@local.test',
+        'shuffleanswers', true,
+        'image_url', v_img_rack,
+        'bg_filename', 'server_rack.svg',
+        'tags', jsonb_build_array('l2', 'hardware', 'ddmarker')
+      )
     )
   ON CONFLICT (id) DO NOTHING;
 
   -- 6. Answers for Sample Questions
-  INSERT INTO public.answers (question_id, answer_text, fraction)
+  INSERT INTO public.answers (question_id, answer_text, fraction, feedback, x, y)
   VALUES
-    (v_q1, 'បញ្ជាក់ពីតួនាទី បរិបទ និងទម្រង់លទ្ធផលដែលចង់បាន', 100),
-    (v_q1, 'ប្រើប្រាស់ពាក្យបច្ចេកទេសស្មុគស្មាញ', 0),
-    (v_q1, 'សុំឱ្យ AI ទាយពីអ្វីដែលអ្នកចង់បាន', 0),
-    (v_q1, 'ធ្វើការណែនាំឱ្យបានទូលំទូលាយបំផុតតាមដែលអាចធ្វើទៅបាន', 0),
+    (v_q1, 'បញ្ជាក់ពីតួនាទី បរិបទ និងទម្រង់លទ្ធផលដែលចង់បាន', 100, '', 0, 0),
+    (v_q1, 'ប្រើប្រាស់ពាក្យបច្ចេកទេសស្មុគស្មាញ', 0, '', 0, 0),
+    (v_q1, 'សុំឱ្យ AI ទាយពីអ្វីដែលអ្នកចង់បាន', 0, '', 0, 0),
+    (v_q1, 'ធ្វើការណែនាំឱ្យបានទូលំទូលាយបំផុតតាមដែលអាចធ្វើទៅបាន', 0, '', 0, 0),
 
-    (v_q2, 'Cross-check AI-generated facts against authoritative primary sources', 100),
-    (v_q2, 'Increase the model temperature to maximum', 0),
-    (v_q2, 'Copy and paste the first answer without reading', 0),
-    (v_q2, 'Disable all citations', 0),
+    (v_q2, 'Cross-check AI-generated facts against authoritative primary sources', 100, '', 0, 0),
+    (v_q2, 'Increase the model temperature to maximum', 0, '', 0, 0),
+    (v_q2, 'Copy and paste the first answer without reading', 0, '', 0, 0),
+    (v_q2, 'Disable all citations', 0, '', 0, 0),
 
-    (v_q3, 'True', 100),
-    (v_q3, 'False', 0),
+    (v_q3, 'True', 100, '', 0, 0),
+    (v_q3, 'False', 0, '', 0, 0),
 
-    (v_q4, 'Long unique passphrases (12+ characters) paired with MFA', 100),
-    (v_q4, 'Reusing a short 6-character password everywhere', 0),
-    (v_q4, 'Using your birthday with a single capital letter', 0),
-    (v_q4, 'Writing the password on a public sticky note', 0),
+    (v_q4, 'Long unique passphrases (12+ characters) paired with MFA', 100, '', 0, 0),
+    (v_q4, 'Reusing a short 6-character password everywhere', 0, '', 0, 0),
+    (v_q4, 'Using your birthday with a single capital letter', 0, '', 0, 0),
+    (v_q4, 'Writing the password on a public sticky note', 0, '', 0, 0),
 
-    (v_q5, 'Multi-Factor Authentication', 100),
-    (v_q5, 'Managed File Archive', 0),
-    (v_q5, 'Main Firewall Access', 0),
-    (v_q5, 'Manual Format Audit', 0),
+    (v_q5, 'Multi-Factor Authentication', 100, '', 0, 0),
+    (v_q5, 'Managed File Archive', 0, '', 0, 0),
+    (v_q5, 'Main Firewall Access', 0, '', 0, 0),
+    (v_q5, 'Manual Format Audit', 0, '', 0, 0),
 
-    (v_q6, 'Urgent demand for your password from a spoofed lookalike domain', 100),
-    (v_q6, 'An internal meeting invite from your known calendar', 0),
-    (v_q6, 'A newsletter you subscribed to with an unsubscribe link', 0),
-    (v_q6, 'A PDF syllabus posted on the official LMS', 0),
+    (v_q6, 'Urgent demand for your password from a spoofed lookalike domain', 100, '', 0, 0),
+    (v_q6, 'An internal meeting invite from your known calendar', 0, '', 0, 0),
+    (v_q6, 'A newsletter you subscribed to with an unsubscribe link', 0, '', 0, 0),
+    (v_q6, 'A PDF syllabus posted on the official LMS', 0, '', 0, 0),
 
-    (v_q7, '3 total copies on 2 different media with 1 stored offsite', 100),
-    (v_q7, '3 folders on the same USB drive', 0),
-    (v_q7, '2 copies deleted after 1 day', 0),
-    (v_q7, '1 copy emailed to yourself', 0),
+    (v_q7, '3 total copies on 2 different media with 1 stored offsite', 100, '', 0, 0),
+    (v_q7, '3 folders on the same USB drive', 0, '', 0, 0),
+    (v_q7, '2 copies deleted after 1 day', 0, '', 0, 0),
+    (v_q7, '1 copy emailed to yourself', 0, '', 0, 0),
 
-    (v_q8, 'Parameterized queries / prepared statements', 100),
-    (v_q8, 'String concatenation of raw user input', 0),
-    (v_q8, 'Hiding the database table name in client JavaScript', 0),
-    (v_q8, 'Disabling HTTPS on the login page', 0);
+    (v_q8, 'Parameterized queries / prepared statements', 100, '', 0, 0),
+    (v_q8, 'String concatenation of raw user input', 0, '', 0, 0),
+    (v_q8, 'Hiding the database table name in client JavaScript', 0, '', 0, 0),
+    (v_q8, 'Disabling HTTPS on the login page', 0, '', 0, 0),
+
+    -- v_q9: MCQ with image
+    (v_q9, 'Web Application Firewall (WAF)', 100, 'Correct! WAF filters malicious HTTP traffic.', 0, 0),
+    (v_q9, 'DNS Resolver', 0, '', 0, 0),
+    (v_q9, 'SMTP Mail Relay', 0, '', 0, 0),
+    (v_q9, 'Local Cache File', 0, '', 0, 0),
+
+    -- v_q10: Drag & Drop onto Image (ddimageortext)
+    (v_q10, 'Input Devices', 100, '1 | false', 105, 125),
+    (v_q10, 'CPU (Processor)', 100, '1 | false', 300, 125),
+    (v_q10, 'Storage & Output', 100, '1 | false', 495, 125),
+
+    -- v_q11: Drag & Drop into Text (ddwtos)
+    (v_q11, 'TLS', 100, '', 0, 0),
+    (v_q11, 'X.509', 100, '', 0, 0),
+    (v_q11, 'communication', 100, '', 0, 0),
+    (v_q11, 'HTML', 0, '', 0, 0),
+
+    -- v_q12: Matching (match)
+    (v_q12, 'HTTPS | Encrypted web browsing (Port 443)', 0, '', 0, 0),
+    (v_q12, 'DNS | Translates domain names to IP addresses', 0, '', 0, 0),
+    (v_q12, 'SSH | Secure remote terminal access (Port 22)', 0, '', 0, 0),
+    (v_q12, ' | File compression archive format', 0, '', 0, 0),
+
+    -- v_q13: Cloud Service Layers (ddimageortext)
+    (v_q13, 'SaaS', 100, '1 | false', 460, 77),
+    (v_q13, 'PaaS', 100, '1 | false', 460, 147),
+    (v_q13, 'IaaS', 100, '1 | false', 460, 217),
+    (v_q13, 'BIOS', 0, '1 | false', 0, 0),
+
+    -- v_q14: Server Rack Hardware (ddmarker)
+    (v_q14, 'Power Supply', 100, 'circle | 120,128;28 | false', 120, 128),
+    (v_q14, 'Network Switch', 100, 'circle | 300,128;28 | false', 300, 128),
+    (v_q14, 'Storage Array', 100, 'circle | 480,128;28 | false', 480, 128);
 
   -- 7. Sample Tags
   INSERT INTO public.tags (name)

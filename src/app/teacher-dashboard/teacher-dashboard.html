@@ -312,7 +312,7 @@
             <option value="multichoice">Multiple choice</option>
             <option value="truefalse">True/False</option>
             <option value="shortanswer">Short answer</option>
-            <option value="matching">Matching</option>
+            <option value="match">Matching</option>
             <option value="essay">Essay</option>
             <option value="numerical">Numerical</option>
             <option value="cloze">Cloze</option>
@@ -511,15 +511,213 @@
             </div>
           </div>
 
-          <h2 lang="km" class="rr-question-title"
+          <h2 *ngIf="!teacherStudentView() || (cur.qtype !== 'ddwtos' && cur.qtype !== 'gapselect')"
+            lang="km" class="rr-question-title"
             [innerHTML]="teacherStudentView() ? (cur.question_text || cur.name) : teacherHighlightSpellHtml(cur.question_text || cur.name)">
           </h2>
 
-          <div *ngIf="cur.metadata?.image_url" class="mb-6">
-            <img [src]="cur.metadata?.image_url" alt="Question illustration" class="max-h-72 border border-[#cccccc]" />
+          <!-- Interactive Student View Sentence with Inline Drop Slots (ddwtos / gapselect) -->
+          <h2 *ngIf="teacherStudentView() && (cur.qtype === 'ddwtos' || cur.qtype === 'gapselect')"
+            lang="km" class="rr-question-title leading-relaxed">
+            <ng-container *ngFor="let seg of getDdwtosSegments(cur)">
+              <span *ngIf="seg.type === 'text'">{{ seg.text }}</span>
+              <span *ngIf="seg.type === 'slot'"
+                    (dragover)="$event.preventDefault()"
+                    (drop)="onTeacherDdwtosDrop(seg.slotNo, $event)"
+                    (click)="teacherStudentDdwtosSlots()[seg.slotNo] && clearTeacherDdwtosSlot(seg.slotNo)"
+                    [title]="teacherStudentDdwtosSlots()[seg.slotNo] ? 'Click to remove' : 'Drag a word here or click a choice below'"
+                    class="inline-flex items-center gap-1.5 align-middle mx-1 px-3 py-0.5 min-w-[96px] justify-center border-2 text-base font-bold transition"
+                    [ngClass]="!teacherStudentDdwtosSlots()[seg.slotNo]
+                      ? 'border-dashed border-[#3db5e6] bg-[#eef9fe] text-[#64748b]'
+                      : (!teacherStudentChecked()
+                          ? 'border-solid border-[#13284c] bg-[#eef9fe] text-[#13284c] cursor-pointer hover:bg-[#fee2e2]'
+                          : (teacherStudentDdwtosSlots()[seg.slotNo] === getDdwtosSlotExpectedText(cur, seg.slotNo)
+                              ? 'border-solid border-[#76bd22] bg-[#f3fae9] text-[#325115] cursor-pointer'
+                              : 'border-solid border-[#ff4539] bg-[#fff2f1] text-[#c22015] cursor-pointer'))">
+                <span>{{ teacherStudentDdwtosSlots()[seg.slotNo] || 'Drop here' }}</span>
+                <span *ngIf="teacherStudentChecked() && teacherStudentDdwtosSlots()[seg.slotNo]" class="text-xs font-black">
+                  {{ teacherStudentDdwtosSlots()[seg.slotNo] === getDdwtosSlotExpectedText(cur, seg.slotNo) ? '✓' : '✕' }}
+                </span>
+              </span>
+            </ng-container>
+          </h2>
+
+          <!-- Non-canvas Question Illustration -->
+          <div *ngIf="cur.metadata?.image_url && cur.qtype !== 'ddimageortext' && cur.qtype !== 'ddmarker'" class="mb-6">
+            <img [src]="cur.metadata?.image_url" alt="Question illustration" class="max-h-80 max-w-full object-contain border border-[#cccccc] bg-white p-1" />
           </div>
 
-          <ul *ngIf="cur.answers && cur.answers.length > 0" class="rr-choices">
+          <!-- Dedicated Drag & Drop into Text (ddwtos / gapselect) Chips Preview & Interactive Word Bank -->
+          <div *ngIf="(cur.qtype === 'ddwtos' || cur.qtype === 'gapselect') && cur.answers && cur.answers.length > 0" class="mb-4">
+            <p class="text-[11px] font-black uppercase tracking-wider text-[#64748b] mb-2">
+              {{ teacherStudentView()
+                ? 'Drag a choice into a blank above (or click to fill next blank)'
+                : (cur.qtype === 'ddwtos' ? 'Draggable Choices ([[1]], [[2]], ...)' : 'Missing Word Choices') }}
+            </p>
+            <div class="flex flex-wrap gap-2">
+              <ng-container *ngIf="!teacherStudentView()">
+                <div *ngFor="let ans of cur.answers; let idx = index"
+                     class="inline-flex items-center gap-2 px-3 py-1.5 border border-[#cbd5e1] bg-[#f8fafc] text-sm font-semibold text-[#13284c]">
+                  <span class="px-1.5 py-0.5 rounded-full bg-[#13284c] text-white text-[10px] font-black">
+                    [[{{ idx + 1 }}]]
+                  </span>
+                  <span lang="km" [innerHTML]="teacherHighlightSpellHtml(ans.answer_text)"></span>
+                </div>
+              </ng-container>
+
+              <ng-container *ngIf="teacherStudentView()">
+                <button *ngFor="let ans of cur.answers"
+                        type="button"
+                        draggable="true"
+                        (dragstart)="onTeacherDdwtosDragStart(teacherStripHtml(ans.answer_text).trim(), $event)"
+                        (click)="placeTeacherDdwtosWord(cur, teacherStripHtml(ans.answer_text).trim())"
+                        [ngClass]="isDdwtosWordPlaced(teacherStripHtml(ans.answer_text).trim())
+                          ? 'opacity-45 border-[#cbd5e1] bg-[#f1f5f9] text-[#64748b]'
+                          : 'border-[#13284c] bg-white hover:bg-[#eef9fe] hover:border-[#3db5e6] text-[#13284c] shadow-xs'"
+                        class="inline-flex items-center gap-2 px-3.5 py-2 border text-sm font-bold transition cursor-grab active:cursor-grabbing">
+                  <span lang="km">{{ teacherStripHtml(ans.answer_text).trim() }}</span>
+                </button>
+              </ng-container>
+            </div>
+          </div>
+
+          <!-- Dedicated Drag & Drop onto Image / Markers (ddimageortext & ddmarker) Interactive Canvas & Answer Key -->
+          <div *ngIf="cur.qtype === 'ddimageortext' || cur.qtype === 'ddmarker'" class="mb-4 space-y-3">
+            <!-- Canvas Image with Positioned Drop Zones -->
+            <div *ngIf="cur.metadata?.image_url" class="relative inline-block max-w-full border border-[#cccccc] bg-white">
+              <img [src]="cur.metadata?.image_url"
+                   alt="Drag and drop diagram"
+                   (load)="onDdImageLoaded(cur.id, $event)"
+                   class="block max-h-80 max-w-full object-contain select-none" />
+
+              <!-- With Answers View: Show Correct Labels on Zones -->
+              <ng-container *ngIf="!teacherStudentView()">
+                <div *ngFor="let zone of getDdImageDropZones(cur); let zIdx = index"
+                     [style.left.%]="getDdImageZoneLeftPct(cur, zone)"
+                     [style.top.%]="getDdImageZoneTopPct(cur, zone)"
+                     class="absolute -translate-x-1/2 -translate-y-1/2 px-2.5 py-1 bg-[#f3fae9]/95 border-2 border-[#76bd22] text-[#13284c] text-xs font-black shadow-sm whitespace-nowrap flex items-center gap-1.5">
+                  <span class="px-1.5 py-0.5 rounded-full bg-[#13284c] text-white text-[10px]">#{{ zIdx + 1 }}</span>
+                  <span lang="km">{{ zone.label }}</span>
+                </div>
+              </ng-container>
+
+              <!-- Student View: Interactive Drop Zones on Image -->
+              <ng-container *ngIf="teacherStudentView()">
+                <div *ngFor="let zone of getDdImageDropZones(cur); let zIdx = index"
+                     [style.left.%]="getDdImageZoneLeftPct(cur, zone)"
+                     [style.top.%]="getDdImageZoneTopPct(cur, zone)"
+                     (dragover)="$event.preventDefault()"
+                     (drop)="onTeacherDdImageDrop(zone.idx, $event)"
+                     (click)="teacherStudentDdImageZones()[zone.idx] && clearTeacherDdImageZone(zone.idx)"
+                     [title]="teacherStudentDdImageZones()[zone.idx] ? 'Click to remove' : 'Drag a label here or click a chip below'"
+                     class="absolute -translate-x-1/2 -translate-y-1/2 px-2.5 py-1.5 min-w-[92px] text-center border-2 text-xs font-bold shadow-sm whitespace-nowrap transition flex items-center justify-center gap-1"
+                     [ngClass]="!teacherStudentDdImageZones()[zone.idx]
+                       ? 'border-dashed border-[#3db5e6] bg-[#eef9fe]/95 text-[#1c75a6]'
+                       : (!teacherStudentChecked()
+                           ? 'border-solid border-[#13284c] bg-white text-[#13284c] cursor-pointer hover:bg-[#fee2e2]'
+                           : (teacherStudentDdImageZones()[zone.idx] === zone.label
+                               ? 'border-solid border-[#76bd22] bg-[#f3fae9] text-[#325115] cursor-pointer'
+                               : 'border-solid border-[#ff4539] bg-[#fff2f1] text-[#c22015] cursor-pointer'))">
+                  <span lang="km">{{ teacherStudentDdImageZones()[zone.idx] || ('Drop #' + (zIdx + 1)) }}</span>
+                  <span *ngIf="teacherStudentChecked() && teacherStudentDdImageZones()[zone.idx]" class="font-black">
+                    {{ teacherStudentDdImageZones()[zone.idx] === zone.label ? '✓' : '✕' }}
+                  </span>
+                </div>
+              </ng-container>
+            </div>
+
+            <!-- Draggable Word Bank (Student View) or Summary Chips (With Answers View) -->
+            <div *ngIf="cur.answers && cur.answers.length > 0">
+              <p class="text-[11px] font-black uppercase tracking-wider text-[#64748b] mb-2">
+                {{ teacherStudentView()
+                  ? 'Drag a label onto a drop zone above (or click to fill next zone)'
+                  : 'Draggable Items & Drop Zones' }}
+              </p>
+
+              <div *ngIf="!teacherStudentView()" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div *ngFor="let ans of cur.answers; let idx = index"
+                     class="flex items-start justify-between gap-2 p-2.5 border border-[#cbd5e1] bg-[#f8fafc] text-sm">
+                  <div class="flex items-start gap-2 min-w-0">
+                    <span class="px-2 py-0.5 rounded-full bg-[#3db5e6] text-white text-[10px] font-black shrink-0">
+                      #{{ idx + 1 }}
+                    </span>
+                    <span lang="km" class="font-semibold text-[#13284c] break-words"
+                          [innerHTML]="teacherHighlightSpellHtml(ans.answer_text)"></span>
+                  </div>
+                  <span *ngIf="ans.x || ans.y"
+                        class="px-2 py-0.5 rounded-full bg-[#eef9fe] text-[#1c75a6] text-[10px] font-bold shrink-0">
+                    ({{ ans.x }}, {{ ans.y }})
+                  </span>
+                </div>
+              </div>
+
+              <div *ngIf="teacherStudentView()" class="flex flex-wrap gap-2">
+                <button *ngFor="let ans of cur.answers"
+                        type="button"
+                        draggable="true"
+                        (dragstart)="onTeacherDdImageDragStart(teacherStripHtml(ans.answer_text).trim(), $event)"
+                        (click)="placeTeacherDdImageItem(cur, teacherStripHtml(ans.answer_text).trim())"
+                        [ngClass]="isTeacherDdImageItemPlaced(teacherStripHtml(ans.answer_text).trim())
+                          ? 'opacity-45 border-[#cbd5e1] bg-[#f1f5f9] text-[#64748b]'
+                          : 'border-[#13284c] bg-white hover:bg-[#eef9fe] hover:border-[#3db5e6] text-[#13284c] shadow-xs'"
+                        class="inline-flex items-center gap-2 px-3.5 py-2 border text-sm font-bold transition cursor-grab active:cursor-grabbing">
+                  <span lang="km">{{ teacherStripHtml(ans.answer_text).trim() }}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Dedicated Matching (match / matching) Pairs Preview & Interactive Student View -->
+          <div *ngIf="(cur.qtype === 'match' || cur.qtype === 'matching') && cur.answers && cur.answers.length > 0" class="mb-4 space-y-2">
+            <p class="text-[11px] font-black uppercase tracking-wider text-[#64748b] mb-2">
+              {{ teacherStudentView() ? 'Match each item with the correct answer' : 'Matching Pairs' }}
+            </p>
+            <ng-container *ngFor="let pair of getMatchPairs(cur)">
+              <div *ngIf="!teacherStudentView() || !pair.isDistractor"
+                   class="grid grid-cols-1 sm:grid-cols-12 items-center gap-3 p-3 border border-[#cbd5e1] bg-[#f8fafc] text-sm">
+                <!-- Left: Prompt -->
+                <div class="sm:col-span-6 min-w-0">
+                  <span *ngIf="!pair.isDistractor" lang="km" class="font-semibold text-[#13284c] break-words"
+                        [innerHTML]="teacherStudentView() ? pair.promptHtml : teacherHighlightSpellHtml(pair.promptHtml)"></span>
+                  <span *ngIf="pair.isDistractor" class="text-xs italic font-semibold text-[#64748b]">
+                    Distractor answer (no prompt)
+                  </span>
+                </div>
+
+                <!-- Right: Answer Key (Review) OR Interactive Dropdown (Student View) -->
+                <div class="sm:col-span-6 flex items-center justify-between gap-2 min-w-0">
+                  <ng-container *ngIf="!teacherStudentView()">
+                    <span class="text-[#3db5e6] font-black shrink-0">→</span>
+                    <span lang="km"
+                          class="flex-1 px-3 py-1.5 border font-bold text-[#13284c] break-words"
+                          [ngClass]="pair.isDistractor ? 'bg-[#f1f5f9] border-[#cbd5e1] text-[#64748b]' : 'bg-[#f3fae9] border-[#76bd22]/60 text-[#325115]'"
+                          [innerHTML]="teacherHighlightSpellHtml(pair.answerText)"></span>
+                  </ng-container>
+
+                  <ng-container *ngIf="teacherStudentView()">
+                    <select [ngModel]="teacherStudentMatchPicks()[pair.idx] || ''"
+                            (ngModelChange)="setTeacherStudentMatchPick(pair.idx, $event)"
+                            class="flex-1 h-10 px-3 border bg-white text-sm font-semibold text-[#13284c] outline-none"
+                            [ngClass]="!teacherStudentChecked()
+                              ? 'border-[#cbd5e1] focus:border-[#3db5e6]'
+                              : ((teacherStudentMatchPicks()[pair.idx] || '') === pair.answerText
+                                  ? 'border-[#76bd22] bg-[#f3fae9]'
+                                  : 'border-[#ff4539] bg-[#fff2f1]')">
+                      <option value="">-- Choose answer --</option>
+                      <option *ngFor="let opt of getMatchDropdownOptions(cur)" [value]="opt">{{ opt }}</option>
+                    </select>
+                    <span *ngIf="teacherStudentChecked()"
+                          class="text-xs font-black shrink-0"
+                          [ngClass]="(teacherStudentMatchPicks()[pair.idx] || '') === pair.answerText ? 'text-[#325115]' : 'text-[#c22015]'">
+                      {{ (teacherStudentMatchPicks()[pair.idx] || '') === pair.answerText ? '✓' : '✕' }}
+                    </span>
+                  </ng-container>
+                </div>
+              </div>
+            </ng-container>
+          </div>
+
+          <ul *ngIf="cur.qtype !== 'match' && cur.qtype !== 'matching' && cur.qtype !== 'ddwtos' && cur.qtype !== 'gapselect' && cur.qtype !== 'ddimageortext' && cur.qtype !== 'ddmarker' && cur.answers && cur.answers.length > 0" class="rr-choices">
             <li *ngFor="let ans of cur.answers; let idx = index"
               class="rr-choice-item"
               [class.cursor-pointer]="teacherStudentView()"
@@ -558,11 +756,11 @@
           <div *ngIf="teacherStudentView() && cur.answers && cur.answers.length > 0" class="rr-student-bar">
             <button type="button"
               (click)="teacherStudentChecked.set(true)"
-              [disabled]="teacherStudentPicked().size === 0"
+              [disabled]="!hasTeacherStudentInput(cur)"
               class="rr-btn-blue">
               Check answer
             </button>
-            <button *ngIf="teacherStudentPicked().size > 0 || teacherStudentChecked()"
+            <button *ngIf="hasTeacherStudentInput(cur) || teacherStudentChecked()"
               type="button"
               (click)="resetTeacherStudentTry()"
               class="rr-btn-outline">
