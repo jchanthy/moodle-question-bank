@@ -120,7 +120,7 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   );
 
   onMoodleSyncCompleted(evt: { direction: 'push' | 'pull'; count: number }) {
-    if (evt.direction === 'pull' && evt.count > 0) {
+    if (evt.count > 0) {
       this.loadAllQuestionsData();
     }
   }
@@ -1323,6 +1323,10 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   releaseSelectedExam = signal<string>('');
   releaseExamOptions = signal<{ value: string; label: string; courseId?: number }[]>([]);
   releaseLoadingExams = signal(false);
+  releaseMoodleCmid = signal<number>(0);
+  releaseMoodleCategories = signal<{ id: number; name: string; questioncount: number }[]>([]);
+  releaseSelectedCategoryId = signal<number>(0);
+  releaseLoadingCategories = signal(false);
   releaseBusy = signal(false);
   showPretestRoomsPanel = signal(false);
 
@@ -1500,7 +1504,12 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   });
 
   canReleaseToMoodle = computed(() =>
-    this.chosenReleaseQuestions().length > 0 && !!this.releaseSelectedExam() && !this.releaseBusy()
+    this.chosenReleaseQuestions().length > 0 &&
+    !!this.releaseSelectedExam() &&
+    this.releaseMoodleCmid() > 0 &&
+    this.releaseSelectedCategoryId() > 0 &&
+    !this.releaseLoadingCategories() &&
+    !this.releaseBusy()
   );
 
   /** Step 3: Released to Moodle */
@@ -2071,18 +2080,49 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
           }))
         );
       } else {
-        this.releaseExamOptions.set([
-          { value: 'IDG Final Exam', label: 'IDG Final Exam' },
-          { value: 'IDG Midterm Exam', label: 'IDG Midterm Exam' }
-        ]);
+        this.releaseExamOptions.set([]);
       }
-    } catch {
-      this.releaseExamOptions.set([
-        { value: 'IDG Final Exam', label: 'IDG Final Exam' },
-        { value: 'IDG Midterm Exam', label: 'IDG Midterm Exam' }
-      ]);
+    } catch (err: any) {
+      this.releaseExamOptions.set([]);
+      this.messageService.add({
+        severity: 'error',
+        summary: 'Could not load Moodle courses',
+        detail: err?.message || 'Check your Moodle connection.'
+      });
     } finally {
       this.releaseLoadingExams.set(false);
+    }
+  }
+
+  async onReleaseExamSelected(examValue: string) {
+    this.releaseSelectedExam.set(examValue);
+    this.releaseMoodleCmid.set(0);
+    this.releaseMoodleCategories.set([]);
+    this.releaseSelectedCategoryId.set(0);
+
+    const opt = this.releaseExamOptions().find(e => e.value === examValue);
+    if (!opt?.courseId) return;
+
+    this.releaseLoadingCategories.set(true);
+    try {
+      const qbanks = await this.moodleSyncService.listQbanks(opt.courseId);
+      const firstCmid = qbanks?.[0]?.cmid || 0;
+      this.releaseMoodleCmid.set(firstCmid);
+      if (firstCmid > 0) {
+        const cats = await this.moodleSyncService.listCategories(firstCmid);
+        this.releaseMoodleCategories.set(cats || []);
+        if (cats && cats.length > 0) {
+          this.releaseSelectedCategoryId.set(cats[0].id);
+        }
+      }
+    } catch (err: any) {
+      this.messageService.add({
+        severity: 'error',
+        summary: 'Could not load Moodle categories',
+        detail: err?.message || 'Unable to fetch categories from Moodle.'
+      });
+    } finally {
+      this.releaseLoadingCategories.set(false);
     }
   }
 
@@ -2094,57 +2134,112 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
       return 'Approve questions in step 1 first. They will wait here until you release them.';
     }
     if (!exam) {
-      return 'Choose the exam, then release the ticked questions.';
+      return 'Choose a Moodle course, then release the ticked questions.';
+    }
+    if (this.releaseLoadingCategories()) {
+      return 'Loading Moodle question bank categories…';
+    }
+    if (!this.releaseSelectedCategoryId()) {
+      return 'Choose a Moodle question category for this course.';
     }
     if (!chosen.length) {
       return 'Tick at least one question.';
     }
-    return `The ticked questions will be added to ${exam}.`;
+    const catName = this.releaseMoodleCategories().find(c => c.id === this.releaseSelectedCategoryId())?.name;
+    return catName
+      ? `The ticked questions will be uploaded to ${exam} (${catName}).`
+      : `The ticked questions will be uploaded to ${exam}.`;
   }
 
   async releaseChosenToMoodle() {
     if (!this.canReleaseToMoodle()) return;
     const chosen = this.chosenReleaseQuestions();
     const exam = this.releaseSelectedExam();
+    const examOpt = this.releaseExamOptions().find(e => e.value === exam);
+    const courseid = examOpt?.courseId || 0;
+    const cmid = this.releaseMoodleCmid();
+    const categoryid = this.releaseSelectedCategoryId();
+    const localCats = this.categories();
+
     this.releaseBusy.set(true);
 
     try {
+      // 1. Export each ticked question to Moodle XML and push directly to Moodle
+      const items = chosen.map(q => {
+        const answersMap = new Map<string, any[]>();
+        answersMap.set(q.id, q.answers || []);
+        const xml = this.importExportService.exportMoodleXML([q], answersMap, localCats);
+        return {
+          id: q.id,
+          name: this.stripHtmlTags(q.question_text || q.name) || q.id,
+          xml,
+        };
+      });
+
+      const pushRes = await this.moodleSyncService.pushItems({
+        courseid,
+        cmid,
+        categoryid,
+        items,
+      });
+
+      // 2. Mark ONLY succeeded questions as released ("In Moodle") in Supabase
       const nowIso = new Date().toISOString();
+      const catName = pushRes.categoryname || this.releaseMoodleCategories().find(c => c.id === categoryid)?.name || '';
+      const examLabel = catName ? `${exam} — ${catName}` : exam;
+      const chosenById = new Map(chosen.map(q => [q.id, q]));
       const updatedMap = new Map<string, any>();
 
-      for (const q of chosen) {
+      for (const okItem of pushRes.succeeded) {
+        const orig = chosenById.get(okItem.id);
         const nextMeta = {
-          ...(q.metadata || {}),
-          moodle_released_exam: exam,
-          moodle_released_at: nowIso
+          ...(orig?.metadata || {}),
+          moodle_released_exam: examLabel,
+          moodle_released_at: nowIso,
+          moodle_released_course_id: courseid,
+          moodle_released_cmid: cmid,
+          moodle_released_category_id: pushRes.categoryid || categoryid,
         };
         const { error } = await this.supabaseService.db
           .from('questions')
           .update({ metadata: nextMeta })
-          .eq('id', q.id);
+          .eq('id', okItem.id);
         if (error) throw error;
-        updatedMap.set(q.id, nextMeta);
+        updatedMap.set(okItem.id, nextMeta);
       }
 
-      this.allQuestions.update(items =>
-        items.map(item =>
-          updatedMap.has(item.id) ? { ...item, metadata: updatedMap.get(item.id) } : item
-        )
-      );
+      if (updatedMap.size > 0) {
+        this.allQuestions.update(itemsList =>
+          itemsList.map(item =>
+            updatedMap.has(item.id) ? { ...item, metadata: updatedMap.get(item.id) } : item
+          )
+        );
+      }
 
-      const count = chosen.length;
-      const word = `${count} ${count === 1 ? 'question' : 'questions'}`;
-      this.activeTab.set('moodle');
-      this.reviewActionBanner.set({
-        message: `${word} released to ${exam}.`,
-        undoQuestionId: null,
-        previousStatus: null
-      });
+      if (pushRes.failed.length > 0) {
+        this.messageService.add({
+          severity: pushRes.succeeded.length > 0 ? 'warn' : 'error',
+          summary: `${pushRes.succeeded.length} sent, ${pushRes.failed.length} failed`,
+          detail: pushRes.failed.map(f => `${f.name}: ${f.reason}`).slice(0, 3).join(' | '),
+          life: 6000
+        });
+      }
+
+      if (pushRes.succeeded.length > 0) {
+        const count = pushRes.succeeded.length;
+        const word = `${count} ${count === 1 ? 'question' : 'questions'}`;
+        this.activeTab.set('moodle');
+        this.reviewActionBanner.set({
+          message: `${word} uploaded and released to ${examLabel}.`,
+          undoQuestionId: null,
+          previousStatus: null
+        });
+      }
     } catch (err: any) {
       this.messageService.add({
         severity: 'error',
-        summary: 'Release failed',
-        detail: err?.message || 'Could not release questions to Moodle.'
+        summary: 'Release to Moodle failed',
+        detail: err?.details || err?.message || 'Could not upload questions to Moodle.'
       });
     } finally {
       this.releaseBusy.set(false);

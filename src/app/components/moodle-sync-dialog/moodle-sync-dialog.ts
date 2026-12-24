@@ -931,6 +931,33 @@ export class MoodleSyncDialogComponent implements OnChanges {
         items,
       });
 
+      // Automatically mark succeeded questions as released ("In Moodle") in Supabase
+      if (res.succeeded.length > 0) {
+        const nowIso = new Date().toISOString();
+        const courseObj = this.courses().find((c) => c.id === this.selectedCourseId());
+        const courseLabel = courseObj?.fullname || courseObj?.shortname || `Course #${this.selectedCourseId()}`;
+        const catObj = this.moodleCategories().find((c) => c.id === this.selectedMoodleCategoryId());
+        const catLabel = res.categoryname || catObj?.name || '';
+        const examLabel = catLabel ? `${courseLabel} — ${catLabel}` : courseLabel;
+
+        const chosenById = new Map(chosen.map((q) => [q.id, q]));
+        for (const okItem of res.succeeded) {
+          const orig = chosenById.get(okItem.id);
+          const nextMeta = {
+            ...(orig?.metadata || {}),
+            moodle_released_exam: examLabel,
+            moodle_released_at: nowIso,
+            moodle_released_course_id: this.selectedCourseId(),
+            moodle_released_cmid: this.selectedCmid(),
+            moodle_released_category_id: res.categoryid || this.selectedMoodleCategoryId(),
+          };
+          await this.supabase.db
+            .from('questions')
+            .update({ metadata: nextMeta })
+            .eq('id', okItem.id);
+        }
+      }
+
       this.finishSummary.set({
         direction: 'send',
         succeededCount: res.succeeded.length,

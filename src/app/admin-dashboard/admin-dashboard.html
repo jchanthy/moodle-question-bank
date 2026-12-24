@@ -759,12 +759,25 @@
     <section *ngIf="!loading() && activeTab() === 'approved'" aria-label="Step 2, release">
       <div class="rr-release-bar">
         <label class="rr-release-field">
-          Which Moodle exam?
+          Which Moodle course?
           <select class="rr-select" style="max-width: none"
             [ngModel]="releaseSelectedExam()"
-            (ngModelChange)="releaseSelectedExam.set($event)">
-            <option value="">{{ releaseLoadingExams() ? 'Loading exams...' : 'Choose an exam' }}</option>
+            (ngModelChange)="onReleaseExamSelected($event)">
+            <option value="">{{ releaseLoadingExams() ? 'Loading courses...' : 'Choose a course' }}</option>
             <option *ngFor="let ex of releaseExamOptions()" [value]="ex.value">{{ ex.label }}</option>
+          </select>
+        </label>
+
+        <label *ngIf="releaseSelectedExam()" class="rr-release-field">
+          Moodle category
+          <select class="rr-select" style="max-width: none"
+            [disabled]="releaseLoadingCategories() || releaseMoodleCategories().length === 0"
+            [ngModel]="releaseSelectedCategoryId()"
+            (ngModelChange)="releaseSelectedCategoryId.set(+$event)">
+            <option [value]="0">{{ releaseLoadingCategories() ? 'Loading categories...' : 'Choose a category' }}</option>
+            <option *ngFor="let cat of releaseMoodleCategories()" [value]="cat.id">
+              {{ cat.name }} ({{ cat.questioncount }})
+            </option>
           </select>
         </label>
 
@@ -773,7 +786,9 @@
           [disabled]="!canReleaseToMoodle()"
           class="rr-release-btn"
           [class.is-ready]="canReleaseToMoodle()">
-          Release {{ chosenReleaseQuestions().length }} {{ chosenReleaseQuestions().length === 1 ? 'question' : 'questions' }} to Moodle
+          {{ releaseBusy()
+            ? 'Sending to Moodle…'
+            : ('Release ' + chosenReleaseQuestions().length + ' ' + (chosenReleaseQuestions().length === 1 ? 'question' : 'questions') + ' to Moodle') }}
         </button>
 
         <p style="flex: 1 1 100%; margin: 0; line-height: 1.4; color: var(--grey-700)">
