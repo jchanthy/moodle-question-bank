@@ -127,6 +127,7 @@ class import_xml extends external_api {
         $importedcount = 0;
         $updatedcount = 0;
         $createdcount = 0;
+        $skippedcount = 0;
         ob_start();
         try {
             $qformat = new qformat_xml();
@@ -153,8 +154,44 @@ class import_xml extends external_api {
                 : [];
             $importedcount = count($newqids);
 
+            // Helper to compare two imported questions for identical content (so unchanged re-uploads do not bump version).
+            $normalize = function (?string $s): string {
+                return trim(preg_replace('/\s+/', ' ', (string) $s));
+            };
+            $isSameContent = function (int $qidA, int $qidB) use ($DB, $normalize): bool {
+                $qa = $DB->get_record('question', ['id' => $qidA], 'id, name, questiontext, generalfeedback, qtype, defaultmark');
+                $qb = $DB->get_record('question', ['id' => $qidB], 'id, name, questiontext, generalfeedback, qtype, defaultmark');
+                if (!$qa || !$qb) {
+                    return false;
+                }
+                if (
+                    $qa->qtype !== $qb->qtype ||
+                    $normalize($qa->name) !== $normalize($qb->name) ||
+                    $normalize($qa->questiontext) !== $normalize($qb->questiontext) ||
+                    $normalize($qa->generalfeedback) !== $normalize($qb->generalfeedback) ||
+                    abs((float) $qa->defaultmark - (float) $qb->defaultmark) > 0.0001
+                ) {
+                    return false;
+                }
+                $ansa = array_values($DB->get_records('question_answers', ['question' => $qidA], 'id ASC', 'answer, fraction, feedback'));
+                $ansb = array_values($DB->get_records('question_answers', ['question' => $qidB], 'id ASC', 'answer, fraction, feedback'));
+                if (count($ansa) !== count($ansb)) {
+                    return false;
+                }
+                for ($i = 0; $i < count($ansa); $i++) {
+                    if (
+                        $normalize($ansa[$i]->answer) !== $normalize($ansb[$i]->answer) ||
+                        abs((float) $ansa[$i]->fraction - (float) $ansb[$i]->fraction) > 0.0001 ||
+                        $normalize($ansa[$i]->feedback) !== $normalize($ansb[$i]->feedback)
+                    ) {
+                        return false;
+                    }
+                }
+                return true;
+            };
+
             // Re-attach matched questions as new versions on their existing question_bank_entries,
-            // persist <idnumber> on brand-new entries, and attribute authorship to the uploader.
+            // skip unchanged re-uploads, persist <idnumber> on brand-new entries, and attribute authorship.
             $now = time();
             foreach ($newqids as $idx => $newqid) {
                 $idnum = $orderedidnumbers[$idx] ?? '';
@@ -174,10 +211,25 @@ class import_xml extends external_api {
                     $targetentry = $existingbyidnumber[$idnum];
                     if ($tempqv && (int) $tempqv->questionbankentryid !== (int) $targetentry->id) {
                         $tempentryid = (int) $tempqv->questionbankentryid;
-                        $maxver = (int) $DB->get_field_sql(
-                            'SELECT COALESCE(MAX(version), 0) FROM {question_versions} WHERE questionbankentryid = :entryid',
-                            ['entryid' => $targetentry->id]
+                        $latestqv = $DB->get_record_sql(
+                            'SELECT id, questionid, version FROM {question_versions}
+                              WHERE questionbankentryid = :entryid
+                           ORDER BY version DESC',
+                            ['entryid' => $targetentry->id],
+                            IGNORE_MULTIPLE
                         );
+
+                        // If content is identical to the latest version in Moodle, delete temporary copy and skip version bump.
+                        if ($latestqv && $isSameContent((int) $newqid, (int) $latestqv->questionid)) {
+                            question_delete_question((int) $newqid);
+                            if (!$DB->record_exists('question_versions', ['questionbankentryid' => $tempentryid])) {
+                                $DB->delete_records('question_bank_entries', ['id' => $tempentryid]);
+                            }
+                            $skippedcount++;
+                            continue;
+                        }
+
+                        $maxver = $latestqv ? (int) $latestqv->version : 0;
                         $tempqv->questionbankentryid = $targetentry->id;
                         $tempqv->version = $maxver + 1;
                         $tempqv->status = 'ready';
@@ -230,9 +282,10 @@ class import_xml extends external_api {
             'cmid' => (int) $cm->id,
             'categoryid' => (int) $category->id,
             'categoryname' => format_string($category->name, true, ['context' => $modcontext]),
-            'importedcount' => (int) $importedcount,
+            'importedcount' => (int) ($createdcount + $updatedcount),
             'updatedcount' => (int) $updatedcount,
             'createdcount' => (int) $createdcount,
+            'skippedcount' => (int) $skippedcount,
         ];
     }
 
@@ -242,9 +295,10 @@ class import_xml extends external_api {
             'cmid' => new external_value(PARAM_INT, 'mod_qbank course module ID'),
             'categoryid' => new external_value(PARAM_INT, 'Target question category ID'),
             'categoryname' => new external_value(PARAM_TEXT, 'Target question category name'),
-            'importedcount' => new external_value(PARAM_INT, 'Total number of questions processed'),
+            'importedcount' => new external_value(PARAM_INT, 'Total number of questions created or updated'),
             'updatedcount' => new external_value(PARAM_INT, 'Number of existing questions updated in place (new version)'),
             'createdcount' => new external_value(PARAM_INT, 'Number of brand-new questions created'),
+            'skippedcount' => new external_value(PARAM_INT, 'Number of unchanged questions skipped without bumping version'),
         ]);
     }
 }

@@ -504,7 +504,13 @@ export class MoodleSyncDialogComponent implements OnChanges {
     this.selectedMoodleCategoryId.set(0);
     this.incomingQuestions.set([]);
     this.selectedIncomingKeys.set(new Set());
-    this.selectedSendIds.set(new Set(this.readyQuestions.map((q) => q.id)));
+    this.selectedSendIds.set(
+      new Set(
+        this.readyQuestions
+          .filter((q) => !this.isQuestionUnchangedInMoodle(q))
+          .map((q) => q.id)
+      )
+    );
     this.targetLocalCategoryId.set(
       this.defaultLocalCategoryId || this.localCategories[0]?.id || null
     );
@@ -570,7 +576,13 @@ export class MoodleSyncDialogComponent implements OnChanges {
     this.mode.set(next);
     this.connectionError.set(null);
     if (next === 'send' && this.selectedSendIds().size === 0 && this.readyQuestions.length > 0) {
-      this.selectedSendIds.set(new Set(this.readyQuestions.map((q) => q.id)));
+      this.selectedSendIds.set(
+      new Set(
+        this.readyQuestions
+          .filter((q) => !this.isQuestionUnchangedInMoodle(q))
+          .map((q) => q.id)
+      )
+    );
     }
   }
 
@@ -791,7 +803,13 @@ export class MoodleSyncDialogComponent implements OnChanges {
     if (this.isAllSendSelected()) {
       this.selectedSendIds.set(new Set());
     } else {
-      this.selectedSendIds.set(new Set(this.readyQuestions.map((q) => q.id)));
+      this.selectedSendIds.set(
+      new Set(
+        this.readyQuestions
+          .filter((q) => !this.isQuestionUnchangedInMoodle(q))
+          .map((q) => q.id)
+      )
+    );
     }
   }
 
@@ -903,6 +921,27 @@ export class MoodleSyncDialogComponent implements OnChanges {
     }
   }
 
+  private computeQuestionFingerprint(q: any): string {
+    const answers = (q?.answers || []).map((a: any) => ({
+      t: String(a?.answer_text || '').trim(),
+      f: Number(a?.fraction ?? 0),
+      fb: String(a?.feedback || '').trim(),
+    }));
+    return JSON.stringify({
+      n: String(q?.name || '').trim(),
+      qt: String(q?.question_text || '').trim(),
+      gf: String(q?.general_feedback || '').trim(),
+      tp: String(q?.qtype || ''),
+      a: answers,
+    });
+  }
+
+  isQuestionUnchangedInMoodle(q: any): boolean {
+    const syncedHash = q?.metadata?.moodle_synced_hash;
+    if (!syncedHash) return false;
+    return syncedHash === this.computeQuestionFingerprint(q);
+  }
+
   private async executeSend() {
     const pickedIds = this.selectedSendIds();
     const chosen = this.readyQuestions.filter((q) => pickedIds.has(q.id));
@@ -950,6 +989,7 @@ export class MoodleSyncDialogComponent implements OnChanges {
             moodle_released_course_id: this.selectedCourseId(),
             moodle_released_cmid: this.selectedCmid(),
             moodle_released_category_id: res.categoryid || this.selectedMoodleCategoryId(),
+            moodle_synced_hash: orig ? this.computeQuestionFingerprint(orig) : undefined,
           };
           await this.supabase.db
             .from('questions')
