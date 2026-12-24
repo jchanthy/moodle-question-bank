@@ -188,8 +188,9 @@ Deno.serve(async (req) => {
     }
 
     // 1. Authenticate caller via Supabase JWT
-    const authHeader = req.headers.get('Authorization');
-    if (!authHeader) {
+    const authHeader = req.headers.get('Authorization') || '';
+    const jwt = authHeader.replace(/^Bearer\s+/i, '').trim();
+    if (!jwt) {
       return jsonResponse(
         {
           ok: false,
@@ -201,10 +202,8 @@ Deno.serve(async (req) => {
       );
     }
 
-    const userClient = createClient(supabaseUrl, anonKey, {
-      global: { headers: { Authorization: authHeader } },
-    });
-    const { data: userData, error: userErr } = await userClient.auth.getUser();
+    const adminClient = createClient(supabaseUrl, serviceRoleKey);
+    const { data: userData, error: userErr } = await adminClient.auth.getUser(jwt);
     if (userErr || !userData?.user) {
       return jsonResponse(
         {
@@ -218,7 +217,6 @@ Deno.serve(async (req) => {
     }
 
     const user = userData.user;
-    const adminClient = createClient(supabaseUrl, serviceRoleKey);
 
     // Verify role & active account
     const { data: roleRow } = await adminClient

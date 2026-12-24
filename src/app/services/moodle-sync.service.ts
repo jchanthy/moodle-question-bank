@@ -100,18 +100,34 @@ export class MoodleSyncService {
       let details = error.message || 'Edge Function invocation failed.';
 
       const ctx = (error as any)?.context;
-      if (ctx && typeof ctx.json === 'function') {
+      const status = typeof ctx?.status === 'number' ? ctx.status : null;
+      if (ctx && typeof ctx.text === 'function') {
         try {
-          const parsed = await ctx.json();
-          if (parsed?.code) code = String(parsed.code);
-          if (parsed?.error) message = String(parsed.error);
-          if (parsed?.details) details = String(parsed.details);
+          const rawText = await ctx.text();
+          if (rawText) {
+            try {
+              const parsed = JSON.parse(rawText);
+              if (parsed?.code) code = String(parsed.code);
+              if (parsed?.error || parsed?.message) {
+                message = String(parsed.error || parsed.message);
+              }
+              if (parsed?.details) {
+                details = String(parsed.details);
+              } else if (parsed?.error || parsed?.message) {
+                details = String(parsed.error || parsed.message);
+              } else {
+                details = rawText.slice(0, 500);
+              }
+            } catch {
+              details = rawText.slice(0, 500);
+            }
+          }
         } catch {
-          try {
-            const text = await ctx.text();
-            if (text) details = text.slice(0, 500);
-          } catch {}
+          // Response body could not be read; keep fallback details
         }
+      }
+      if (status && !details.includes(`HTTP ${status}`)) {
+        details = `HTTP ${status}: ${details}`;
       }
       throw new MoodleSyncError(code, message, details);
     }
