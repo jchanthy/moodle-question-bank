@@ -50,11 +50,8 @@ export class TeacherProfileComponent implements OnInit {
 
   isAdjusting = signal(false);
 
-  // Sign-in & Security state (Google OAuth linking & Password management)
+  // Password & Security state
   identities = signal<any[]>([]);
-  identitiesLoading = signal(false);
-  googleLinking = signal(false);
-  googleUnlinking = signal(false);
 
   currentPassword = '';
   newPassword = '';
@@ -118,28 +115,14 @@ export class TeacherProfileComponent implements OnInit {
     return r === 'admin' || r === 'super_admin';
   }
 
-  get googleIdentity(): any | null {
-    return this.identities().find(i => i.provider === 'google') || null;
-  }
-
   get hasEmailPasswordIdentity(): boolean {
     const list = this.identities();
     if (list.length === 0) return true;
     return list.some(i => i.provider === 'email');
   }
 
-  get canUnlinkGoogle(): boolean {
-    return !!this.googleIdentity && this.identities().length > 1;
-  }
-
-  get linkedGoogleEmail(): string {
-    const g = this.googleIdentity;
-    return g?.identity_data?.['email'] || this.supabase.currentUser()?.email || '';
-  }
-
   async ngOnInit() {
     this.loading.set(true);
-    this.parseUrlLinkFeedback();
     try {
       await Promise.all([
         this.loadRootCategories(),
@@ -154,23 +137,7 @@ export class TeacherProfileComponent implements OnInit {
     }
   }
 
-  private parseUrlLinkFeedback() {
-    if (typeof window === 'undefined') return;
-    const searchParams = new URLSearchParams(window.location.search);
-    const hashRaw = window.location.hash.startsWith('#') ? window.location.hash.slice(1) : window.location.hash;
-    const hashParams = new URLSearchParams(hashRaw.includes('?') ? hashRaw.split('?')[1] : hashRaw);
-
-    const errDesc = searchParams.get('error_description') || hashParams.get('error_description');
-    const errCode = searchParams.get('error') || hashParams.get('error');
-    if (errDesc || errCode) {
-      const msg = decodeURIComponent((errDesc || errCode || '').replace(/\+/g, ' '));
-      this.showToast('Google link failed', msg, 'error');
-      window.history.replaceState({}, document.title, window.location.pathname);
-    }
-  }
-
   async loadIdentities() {
-    this.identitiesLoading.set(true);
     try {
       const { data, error } = await this.supabase.getUserIdentities();
       if (!error && data?.identities) {
@@ -183,47 +150,6 @@ export class TeacherProfileComponent implements OnInit {
       console.warn('Could not load user identities:', err);
       const user = this.supabase.currentUser();
       this.identities.set(user?.identities || []);
-    } finally {
-      this.identitiesLoading.set(false);
-    }
-  }
-
-  async onLinkGoogle() {
-    this.googleLinking.set(true);
-    try {
-      const { error } = await this.supabase.linkGoogleIdentity('/teacher/profile');
-      if (error) {
-        this.showToast('Could not connect Google', error.message, 'error');
-        this.googleLinking.set(false);
-      }
-    } catch (err: any) {
-      this.showToast('Could not connect Google', err?.message || 'Unexpected error.', 'error');
-      this.googleLinking.set(false);
-    }
-  }
-
-  async onUnlinkGoogle() {
-    const identity = this.googleIdentity;
-    if (!identity) return;
-    if (!this.canUnlinkGoogle) {
-      this.showToast(
-        'Cannot disconnect Google',
-        'Set a password first so you have another way to sign in.',
-        'info'
-      );
-      return;
-    }
-
-    this.googleUnlinking.set(true);
-    try {
-      const { error } = await this.supabase.unlinkIdentity(identity);
-      if (error) throw error;
-      await this.loadIdentities();
-      this.showToast('Google disconnected', 'Your Google account has been unlinked.', 'success');
-    } catch (err: any) {
-      this.showToast('Disconnect failed', err?.message || 'Could not unlink Google account.', 'error');
-    } finally {
-      this.googleUnlinking.set(false);
     }
   }
 

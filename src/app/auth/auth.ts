@@ -21,7 +21,6 @@ export class AuthComponent implements OnInit {
   email = '';
   password = '';
   loading = signal(false);
-  googleLoading = signal(false);
   errorMessage = signal('');
   successMessage = signal('');
 
@@ -90,22 +89,6 @@ export class AuthComponent implements OnInit {
       this.errorMessage.set(decodeURIComponent((errDesc || errCode || '').replace(/\+/g, ' ')));
       // Clean error params from URL so refresh doesn't re-show stale errors
       window.history.replaceState({}, document.title, window.location.pathname);
-    }
-  }
-
-  async onSignInWithGoogle() {
-    this.googleLoading.set(true);
-    this.errorMessage.set('');
-    this.successMessage.set('');
-    try {
-      const { error } = await this.supabaseService.signInWithGoogle('/auth');
-      if (error) {
-        this.errorMessage.set(error.message || 'Could not start Google sign-in. Please try again.');
-        this.googleLoading.set(false);
-      }
-    } catch (err: any) {
-      this.errorMessage.set(err?.message || 'Could not start Google sign-in.');
-      this.googleLoading.set(false);
     }
   }
 
