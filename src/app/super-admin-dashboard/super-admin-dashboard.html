@@ -1,640 +1,771 @@
-<div class="super-admin-container flex flex-col min-h-screen pb-12">
-  <p-toast></p-toast>
-  <div class="idg-brand-strip w-full"></div>
+<p-toast />
 
-  <!-- Brand Header -->
-  <header class="glass-header shadow-sm border-b px-8 py-4 flex items-center justify-between">
-    <div class="flex items-center gap-4">
-      <div class="pr-4 border-r border-slate-200 shrink-0">
-        <a routerLink="/super-admin" (click)="currentView.set('users')" title="Go to Home" class="inline-block hover:opacity-85 transition cursor-pointer">
-          <img src="images/cadt-idg-logo.png" alt="CADT - Institute of Digital Governance" class="h-10 w-auto object-contain select-none" />
+<div class="sa-shell">
+  <!-- CADT IDG Header -->
+  <header class="sa-header">
+    <div class="sa-hd">
+      <a routerLink="/super-admin" (click)="switchTab('users')" title="Super Admin" class="sa-logo-link">
+        <img src="images/cadt-idg-logo.svg" alt="CADT Institute of Digital Governance" class="sa-logo" />
+      </a>
+
+      <nav class="sa-hn" aria-label="Admin">
+        <a routerLink="/super-admin" aria-current="page" class="sa-nav-active">Super Admin</a>
+      </nav>
+
+      <div class="sa-header-actions">
+        <!-- Notifications -->
+        <a routerLink="/admin" class="sa-hm sa-icon-btn" aria-label="Notifications" title="Notifications">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#12284c" stroke-width="2.2" stroke-linejoin="miter" aria-hidden="true">
+            <path d="M3 18H21L18 15V8L14 4H10L6 8V15ZM9.500 21.500H14.500M12 4V1.500"></path>
+          </svg>
+          <span *ngIf="notificationService.unreadCount() > 0" class="sa-unread-badge">
+            {{ notificationService.unreadCount() }}
+          </span>
         </a>
+
+        <!-- 9-Dots All Pages Launcher -->
+        <div class="sa-menu-wrap">
+          <button
+            type="button"
+            (click)="toggleAppsMenu()"
+            aria-label="All pages"
+            [attr.aria-expanded]="showAppsMenu()"
+            class="sa-icon-btn"
+            [class.is-open]="showAppsMenu()">
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="#12284c" aria-hidden="true">
+              <rect x="0" y="0" width="4" height="4"></rect>
+              <rect x="7" y="0" width="4" height="4"></rect>
+              <rect x="14" y="0" width="4" height="4"></rect>
+              <rect x="0" y="7" width="4" height="4"></rect>
+              <rect x="7" y="7" width="4" height="4"></rect>
+              <rect x="14" y="7" width="4" height="4"></rect>
+              <rect x="0" y="14" width="4" height="4"></rect>
+              <rect x="7" y="14" width="4" height="4"></rect>
+              <rect x="14" y="14" width="4" height="4"></rect>
+            </svg>
+          </button>
+
+          <ng-container *ngIf="showAppsMenu()">
+            <div class="sa-backdrop" (click)="closeMenus()"></div>
+            <div class="sa-dropdown" role="menu">
+              <a routerLink="/admin" (click)="closeMenus()" class="sa-hm sa-drop-item">Question Bank</a>
+              <a routerLink="/admin" (click)="closeMenus()" class="sa-hm sa-drop-item">Team &amp; Performance</a>
+              <a routerLink="/admin" (click)="closeMenus()" class="sa-hm sa-drop-item">Categories</a>
+              <a routerLink="/admin" (click)="closeMenus()" class="sa-hm sa-drop-item">Tags</a>
+              <a routerLink="/super-admin" (click)="closeMenus()" aria-current="page" class="sa-hm sa-drop-item is-bold">Super Admin</a>
+            </div>
+          </ng-container>
+        </div>
+
+        <!-- Profile Menu -->
+        <div class="sa-menu-wrap">
+          <button
+            type="button"
+            (click)="toggleProfileMenu()"
+            [attr.aria-label]="currentUserDisplayName + ', profile menu'"
+            [attr.aria-expanded]="showProfileMenu()"
+            class="sa-icon-btn sa-avatar-btn">
+            {{ currentUserInitial }}
+          </button>
+
+          <ng-container *ngIf="showProfileMenu()">
+            <div class="sa-backdrop" (click)="closeMenus()"></div>
+            <div class="sa-dropdown" role="menu">
+              <div class="sa-drop-user">
+                <strong>{{ currentUserDisplayName }}</strong>
+                <span class="sa-drop-role">Super admin</span>
+              </div>
+              <a routerLink="/teacher/profile" (click)="closeMenus()" class="sa-hm sa-drop-item">My profile</a>
+              <button type="button" (click)="signOut()" class="sa-hm sa-drop-item sa-drop-btn">Log out</button>
+            </div>
+          </ng-container>
+        </div>
       </div>
-      <div>
-        <h1 class="text-lg font-black text-brand-navy tracking-wide uppercase">Super Admin Portal</h1>
-        <p class="text-[10px] text-slate-500 font-bold tracking-widest mt-0.5">CADT IDG Question Bank &bull; Enterprise User Management</p>
-      </div>
-    </div>
-    <div class="flex items-center gap-4">
-      <div class="text-right hidden md:block">
-        <div class="text-xs font-black text-gray-800">Super Admin User</div>
-        <div class="text-[9px] text-gray-400 font-bold uppercase tracking-wider mt-0.5">Status: Active &bull; Root Privileges</div>
-      </div>
-      <button (click)="signOut()" 
-        class="px-4 py-2 border border-red-200 text-red-600 hover:bg-red-50 font-black text-xs uppercase tracking-widest transition-all rounded-none">
-        Sign Out
-      </button>
     </div>
   </header>
 
-  <!-- Main Content Layout -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-6 md:px-8 mt-8 grid grid-cols-1 gap-8">
-    
-    <!-- Top Action Tabs -->
-    <div class="bg-white border border-gray-100 shadow-sm px-6 py-4 flex flex-col md:flex-row items-center justify-between gap-4">
-      <div class="flex border-b border-gray-100 w-full md:w-auto">
-        <button (click)="currentView.set('users')" [class.active]="currentView() === 'users'"
-          class="tab-btn px-6 py-3 font-bold text-xs uppercase tracking-widest text-gray-500 hover:text-gray-900 transition">
-          Users Directory
-        </button>
-        <button (click)="currentView.set('roles')" [class.active]="currentView() === 'roles'"
-          class="tab-btn px-6 py-3 font-bold text-xs uppercase tracking-widest text-gray-500 hover:text-gray-900 transition">
-          Roles & Permissions
-        </button>
-        <button (click)="currentView.set('compensation')" [class.active]="currentView() === 'compensation'"
-          class="tab-btn px-6 py-3 font-bold text-xs uppercase tracking-widest text-gray-500 hover:text-gray-900 transition flex items-center gap-2">
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-          Compensation & Cost Setup
-        </button>
-      </div>
+  <!-- Main Workspace -->
+  <main id="bank" class="sa-main">
+    <h1 class="sa-page-title">People and access</h1>
 
-      <!-- Add Action button -->
-      <div>
-        <button *ngIf="currentView() === 'roles'" (click)="showAddRoleModal.set(true)"
-          class="px-5 py-3 bg-blue-600 hover:bg-blue-700 text-white font-black text-xs uppercase tracking-widest rounded-none shadow-lg shadow-blue-200 transition-all flex items-center gap-2">
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M12 4v16m8-8H4" />
-          </svg>
-          Add Custom Role
-        </button>
-        <button *ngIf="currentView() === 'compensation'" (click)="saveCompensationSettings()" [disabled]="savingCompensation()"
-          class="px-5 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs uppercase tracking-widest rounded-none shadow-lg shadow-emerald-200 transition-all flex items-center gap-2">
-          <svg *ngIf="!savingCompensation()" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-          </svg>
-          <span *ngIf="savingCompensation()" class="inline-block animate-spin w-4 h-4 border-2 border-white border-t-transparent rounded-full"></span>
-          {{ savingCompensation() ? 'Saving Rates...' : 'Save Cost Settings' }}
-        </button>
-      </div>
+    <!-- Segmented Tabs -->
+    <div role="group" aria-label="What do you want to manage?" class="sa-tabs">
+      <button
+        type="button"
+        (click)="switchTab('users')"
+        [attr.aria-pressed]="currentView() === 'users'"
+        [class.is-active]="currentView() === 'users'"
+        class="sa-tab-btn">
+        People
+      </button>
+      <button
+        type="button"
+        (click)="switchTab('roles')"
+        [attr.aria-pressed]="currentView() === 'roles'"
+        [class.is-active]="currentView() === 'roles'"
+        class="sa-tab-btn">
+        Roles
+      </button>
+      <button
+        type="button"
+        (click)="switchTab('compensation')"
+        [attr.aria-pressed]="currentView() === 'compensation'"
+        [class.is-active]="currentView() === 'compensation'"
+        class="sa-tab-btn">
+        Pay and costs
+      </button>
     </div>
 
-    <!-- LOADING SHIMMER -->
-    <div *ngIf="loading()" class="py-20 flex flex-col items-center justify-center bg-white border border-gray-100 shadow-sm min-h-[300px]">
+    <!-- Navy Status Banner -->
+    <div *ngIf="statusBanner()" role="status" class="sa-status-banner">
+      <b>{{ statusBanner() }}</b>
+    </div>
+
+    <!-- Loading state -->
+    <div *ngIf="loading()" class="sa-loading-box">
       <div class="sa-spinner"></div>
-      <p class="text-xs text-gray-400 font-black uppercase tracking-widest mt-4 animate-pulse">Syncing metadata & accounts...</p>
+      <span>Loading people and access…</span>
     </div>
 
-    <!-- USERS DIRECTORY VIEW -->
-    <div *ngIf="currentView() === 'users' && !loading()" class="space-y-6">
-      
-      <!-- Search & Status Panel -->
-      <div class="bg-white border border-gray-100 shadow-sm px-8 py-4 flex items-center">
-        <div class="relative w-full max-w-md">
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-gray-400 absolute left-4 top-1/2 -translate-y-1/2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-          </svg>
-          <input type="text" [ngModel]="userSearchKeyword()" (ngModelChange)="userSearchKeyword.set($event)" placeholder="Search users by name or email..."
-            class="w-full pl-12 pr-4 py-3 bg-gray-50 border border-gray-100 rounded-none focus:bg-white focus:border-blue-400 focus:ring-4 focus:ring-blue-500/5 outline-none transition-all font-bold text-sm">
-        </div>
-      </div>
+    <!-- =============================================================== -->
+    <!-- TAB 1: PEOPLE                                                   -->
+    <!-- =============================================================== -->
+    <div *ngIf="!loading() && currentView() === 'users'" class="sa-split">
+      <section aria-label="People" class="sa-split-main">
+        <!-- Filter Toolbar -->
+        <div class="sa-toolbar">
+          <input
+            type="search"
+            class="sa-f sa-search"
+            aria-label="Search by name or email"
+            placeholder="Search by name or email"
+            [ngModel]="userSearchKeyword()"
+            (ngModelChange)="userSearchKeyword.set($event); page.set(0)" />
 
-      <!-- Users Grid Table -->
-      <div class="bg-white border border-gray-100 shadow-sm overflow-hidden min-h-[300px]">
-        <div class="overflow-x-auto">
-          <table class="premium-table">
+          <select
+            aria-label="Role"
+            class="sa-select"
+            [ngModel]="filterRole()"
+            (ngModelChange)="filterRole.set($event); page.set(0)">
+            <option value="">All roles</option>
+            <option *ngFor="let r of customRoles()" [value]="r.name">{{ getRoleLabel(r.name) }}</option>
+          </select>
+
+          <select
+            aria-label="Can sign in"
+            class="sa-select"
+            [ngModel]="filterSignIn()"
+            (ngModelChange)="filterSignIn.set($event); page.set(0)">
+            <option value="">Everyone</option>
+            <option value="on">Can sign in</option>
+            <option value="off">Cannot sign in</option>
+          </select>
+
+          <b role="status" class="sa-count">{{ peopleCountText() }}</b>
+        </div>
+
+        <!-- People Table -->
+        <ng-container *ngIf="pagedPeople().length > 0; else noPeopleTpl">
+          <table class="sa-t">
             <thead>
-              <tr class="text-[10px] font-black text-blue-600 uppercase tracking-widest">
-                <th class="px-6 py-4 w-12 text-center">Avatar</th>
-                <th class="px-6 py-4">Account details</th>
-                <th class="px-6 py-4">Security Role</th>
-                <th class="px-6 py-4">Specialization</th>
-                <th class="px-6 py-4">Direct Permissions Override</th>
-                <th class="px-6 py-4 w-32 text-center">Active Status</th>
-                <th class="px-6 py-4 w-40 text-right">Actions</th>
+              <tr>
+                <th scope="col" style="width: 38%">Person</th>
+                <th scope="col" class="sa-ph" style="width: 19%">Role</th>
+                <th scope="col" class="sa-ph" style="width: 21%">Department</th>
+                <th scope="col" class="sa-ph" style="width: 11%">Sign in</th>
+                <th scope="col" style="width: 11%"><span class="sa-th-right">Action</span></th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-gray-150">
-              <tr *ngIf="filteredProfiles().length === 0" class="hover:bg-transparent">
-                <td colspan="7" class="px-6 py-20 text-center text-gray-400 font-bold">
-                  No users matching search filters.
-                </td>
-              </tr>
-              
-              <tr *ngFor="let p of filteredProfiles()" class="hover:bg-slate-50/50">
-                <!-- Avatar -->
-                <td class="px-6 py-4">
-                  <div class="w-10 h-10 bg-blue-50 border border-blue-100 text-blue-700 flex items-center justify-center font-black text-xs rounded-lg shadow-sm mx-auto">
-                    {{ (p.full_name || p.email || 'U').substring(0, 2) | uppercase }}
+            <tbody>
+              <tr *ngFor="let x of pagedPeople()" [class.is-selected]="editingPersonId() === x.id">
+                <th scope="row" class="sa-person-cell">
+                  <div class="sa-person-row">
+                    <span class="sa-mark" aria-hidden="true">
+                      <img *ngIf="x.avatar_url" [src]="x.avatar_url" alt="" class="sa-mark-img" />
+                      <ng-container *ngIf="!x.avatar_url">{{ x.initials }}</ng-container>
+                    </span>
+                    <div class="sa-person-meta">
+                      <b class="sa-person-name">{{ x.full_name }}</b>
+                      <span class="sa-person-email">{{ x.email }}</span>
+                      <span class="sa-po">{{ x.mobileInfo }}</span>
+                    </div>
                   </div>
-                </td>
-                
-                <!-- Account details -->
-                <td class="px-6 py-4">
-                  <div class="text-sm font-black text-gray-900 flex items-center gap-1.5">
-                    {{ p.full_name || 'Registered Account' }}
-                    <span *ngIf="p.isPending" class="text-[8px] px-1.5 py-0.5 bg-amber-100 text-amber-800 font-black tracking-wider uppercase rounded-sm">Pending</span>
-                  </div>
-                  <div class="text-[10px] text-gray-400 font-bold mt-0.5">{{ p.email }}</div>
-                </td>
-                
-                <!-- Role -->
-                <td class="px-6 py-4">
-                  <span class="px-2.5 py-1 text-[9px] font-black uppercase tracking-wider inline-block rounded-none shadow-sm"
-                    [ngClass]="{
-                      'bg-red-50 text-red-700 border border-red-200': p.role === 'super_admin',
-                      'bg-orange-50 text-orange-700 border border-orange-200': p.role === 'admin',
-                      'bg-blue-50 text-blue-700 border border-blue-200': p.role === 'teacher',
-                      'bg-purple-50 text-purple-700 border border-purple-200': p.role === 'assistant_teacher',
-                      'bg-slate-50 text-slate-700 border border-slate-200': p.role !== 'super_admin' && p.role !== 'admin' && p.role !== 'teacher' && p.role !== 'assistant_teacher'
-                    }">
-                    {{ p.role }}
+                </th>
+                <td class="sa-ph">
+                  {{ x.roleLabel }}
+                  <span *ngIf="x.extraPermissionsCount > 0" class="sa-sub-note">
+                    + {{ x.extraPermissionsCount }} extra {{ x.extraPermissionsCount === 1 ? 'permission' : 'permissions' }}
                   </span>
                 </td>
-                
-                <!-- Specialization -->
-                <td class="px-6 py-4">
-                  <div class="flex flex-wrap gap-1 max-w-xs">
-                    <span class="text-[10px] font-bold text-gray-500 bg-gray-50 border px-2 py-0.5">
-                      {{ getSpecializationNames(p.specialization) }}
-                    </span>
-                  </div>
+                <td class="sa-ph">{{ x.department || '—' }}</td>
+                <td class="sa-ph">
+                  <b class="sa-pill" [class.is-on]="x.canSignIn" [class.is-off]="!x.canSignIn">
+                    {{ x.canSignIn ? 'On' : 'Off' }}
+                  </b>
                 </td>
-
-                <!-- Direct Permissions -->
-                <td class="px-6 py-4">
-                  <div class="flex flex-wrap gap-1 max-w-sm">
-                    <ng-container *ngIf="p.permissions && p.permissions.length > 0; else noPerms">
-                      <span *ngFor="let perm of p.permissions" class="badge-permission">
-                        {{ perm.replace('_', ' ') }}
-                      </span>
-                    </ng-container>
-                    <ng-template #noPerms>
-                      <span class="text-[10px] font-bold text-gray-400 italic">No direct overrides</span>
-                    </ng-template>
+                <td>
+                  <div class="sa-ac">
+                    <button
+                      type="button"
+                      class="sa-lk"
+                      (click)="openEditPerson(x)"
+                      [attr.aria-label]="'Change ' + x.full_name">
+                      Change
+                    </button>
                   </div>
-                </td>
-
-                <!-- Status Toggle -->
-                <td class="px-6 py-4 text-center">
-                  <div class="flex items-center justify-center gap-2">
-                    <label class="switch">
-                      <input type="checkbox" [checked]="!p.isSuspended" (change)="toggleUserStatus(p)" [disabled]="p.email === 'superadmin@mail.com'">
-                      <span class="slider slider-active"></span>
-                    </label>
-                    <span class="text-[9px] font-black uppercase tracking-wider" 
-                      [class.text-emerald-600]="!p.isSuspended" 
-                      [class.text-red-500]="p.isSuspended">
-                      {{ p.isSuspended ? 'Disabled' : 'Enabled' }}
-                    </span>
-                  </div>
-                </td>
-
-                <!-- Actions -->
-                <td class="px-6 py-4 text-right">
-                  <button (click)="editUser(p)"
-                    class="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-black text-[9px] uppercase tracking-widest shadow-md transition-all">
-                    Edit Account
-                  </button>
                 </td>
               </tr>
             </tbody>
           </table>
+
+          <!-- Pagination -->
+          <nav *ngIf="totalPages() > 1" aria-label="Pages" class="sa-pager">
+            <button
+              type="button"
+              class="sa-btn-outline"
+              [disabled]="currentPageSafe() === 0"
+              (click)="page.set(currentPageSafe() - 1)">
+              Previous
+            </button>
+            <span>Page {{ currentPageSafe() + 1 }} of {{ totalPages() }}</span>
+            <button
+              type="button"
+              class="sa-btn-outline"
+              [disabled]="currentPageSafe() >= totalPages() - 1"
+              (click)="page.set(currentPageSafe() + 1)">
+              Next
+            </button>
+          </nav>
+        </ng-container>
+
+        <ng-template #noPeopleTpl>
+          <p class="sa-empty-box">No people found. Try other words or filters.</p>
+        </ng-template>
+      </section>
+
+      <!-- Side Edit Pane: Change this person -->
+      <aside *ngIf="editDraft() as p" class="sa-pane open" aria-label="Change this person">
+        <div class="sa-pane-stack">
+          <div class="sa-pane-head">
+            <div class="sa-pane-title-wrap">
+              <h2 class="sa-pane-title">{{ p.name }}</h2>
+              <span class="sa-muted">{{ p.email }}</span>
+            </div>
+            <button type="button" (click)="closeEditPerson()" aria-label="Close" class="sa-close-btn">
+              <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="#12284c" stroke-width="2.5" aria-hidden="true">
+                <path d="M2 2L18 18M18 2L2 18"></path>
+              </svg>
+            </button>
+          </div>
+
+          <!-- Role -->
+          <label class="sa-lb">
+            Role
+            <select
+              class="sa-f"
+              [ngModel]="p.role"
+              (ngModelChange)="updateEditDraft({ role: $event })">
+              <option *ngFor="let r of customRoles()" [value]="r.name">{{ getRoleLabel(r.name) }}</option>
+            </select>
+            <span class="sa-helper">{{ getRoleCanSummary(p.role) }}</span>
+          </label>
+
+          <!-- Department -->
+          <label class="sa-lb">
+            Department
+            <input
+              type="text"
+              class="sa-f"
+              [ngModel]="p.department"
+              (ngModelChange)="updateEditDraft({ department: $event })"
+              placeholder="e.g. Cybersecurity, IDG QA" />
+          </label>
+
+          <!-- Subjects -->
+          <fieldset class="sa-fieldset">
+            <legend class="sa-legend">Subjects</legend>
+            <label class="sa-check-row">
+              <input
+                type="checkbox"
+                [checked]="p.allSubjects"
+                (change)="toggleAllSubjects()" />
+              <span>All subjects</span>
+            </label>
+
+            <div *ngIf="!p.allSubjects" class="sa-sub-indent">
+              <label *ngFor="let cat of rootCategories()" class="sa-check-row">
+                <input
+                  type="checkbox"
+                  [checked]="p.specialization.includes(cat.id)"
+                  (change)="toggleDraftSubject(cat.id)" />
+                <span lang="km">{{ cat.name }}</span>
+              </label>
+            </div>
+
+            <div *ngIf="editNoSubjectError()" role="status" class="sa-fix-box">
+              <b class="sa-fix-tag">Fix</b>
+              <span>Choose at least one subject.</span>
+            </div>
+          </fieldset>
+
+          <!-- Extra permissions (collapsible) -->
+          <div *ngIf="editFreePermissions().length > 0" class="sa-section-sep">
+            <button
+              type="button"
+              class="sa-lk"
+              (click)="showExtraPermissions.set(!showExtraPermissions())"
+              [attr.aria-expanded]="showExtraPermissions()">
+              {{ (showExtraPermissions() ? 'Hide extra permissions' : 'Extra permissions') + ' (' + editExtraCount() + ')' }}
+            </button>
+
+            <div *ngIf="showExtraPermissions()">
+              <p class="sa-extra-desc">Give this person something more than the role allows.</p>
+              <label *ngFor="let perm of editFreePermissions()" class="sa-check-row">
+                <input
+                  type="checkbox"
+                  [checked]="p.extraPermissions.includes(perm.key)"
+                  (change)="toggleDraftExtraPermission(perm.key)" />
+                <span>{{ perm.name }}</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Can this person sign in? -->
+          <fieldset class="sa-fieldset sa-section-sep-lg">
+            <legend class="sa-legend sa-legend-block">Can this person sign in?</legend>
+            <div class="sa-radio-stack">
+              <label class="sa-radio-row">
+                <input
+                  type="radio"
+                  name="sa_signin"
+                  [checked]="p.canSignIn"
+                  (change)="updateEditDraft({ canSignIn: true })" />
+                <span>
+                  <b>Yes</b><br />
+                  The account works as normal.
+                </span>
+              </label>
+              <label class="sa-radio-row">
+                <input
+                  type="radio"
+                  name="sa_signin"
+                  [checked]="!p.canSignIn"
+                  (change)="updateEditDraft({ canSignIn: false })" />
+                <span>
+                  <b>No</b><br />
+                  The person cannot sign in. Their questions stay in the system.
+                </span>
+              </label>
+            </div>
+          </fieldset>
+
+          <!-- Last Super Admin guard -->
+          <div *ngIf="editLastSuperAdminError()" role="status" class="sa-fix-box">
+            <b class="sa-fix-tag">Fix</b>
+            <span>This is the last super admin who can sign in. Give another person this role first.</span>
+          </div>
+
+          <!-- Sticky Save / Cancel -->
+          <div class="sa-sv">
+            <button
+              type="button"
+              (click)="savePersonChanges()"
+              [disabled]="!canSavePerson()"
+              class="sa-btn-save"
+              [class.is-ready]="canSavePerson()">
+              {{ savingPerson() ? 'Saving…' : 'Save changes' }}
+            </button>
+            <button type="button" (click)="closeEditPerson()" class="sa-btn-outline">
+              Cancel
+            </button>
+          </div>
         </div>
-      </div>
+      </aside>
     </div>
 
-    <!-- ROLES & SYSTEM PERMISSIONS VIEW -->
-    <div *ngIf="currentView() === 'roles' && !loading()" class="grid grid-cols-1 md:grid-cols-2 gap-6">
-      
-      <div *ngFor="let role of customRoles()" class="dashboard-card bg-white p-6 border flex flex-col justify-between">
-        <div>
-          <div class="flex items-center justify-between border-b pb-3 mb-4">
-            <h3 class="text-sm font-black text-gray-900 uppercase tracking-wider flex items-center gap-2">
-              <span class="w-2.5 h-2.5 rounded-full bg-blue-600"></span>
-              {{ role.name.replace('_', ' ') }}
-            </h3>
-            <span class="text-[8px] px-2 py-0.5 font-bold uppercase rounded"
-              [class.bg-gray-100]="['super_admin', 'admin', 'teacher', 'assistant_teacher'].includes(role.name)"
-              [class.bg-blue-100]="!['super_admin', 'admin', 'teacher', 'assistant_teacher'].includes(role.name)"
-              [class.text-gray-600]="['super_admin', 'admin', 'teacher', 'assistant_teacher'].includes(role.name)"
-              [class.text-blue-800]="!['super_admin', 'admin', 'teacher', 'assistant_teacher'].includes(role.name)">
-              {{ ['super_admin', 'admin', 'teacher', 'assistant_teacher'].includes(role.name) ? 'Default System' : 'Custom defined' }}
-            </span>
-          </div>
-          <p class="text-xs text-gray-500 font-semibold mb-6">{{ role.description }}</p>
-          
-          <h4 class="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2.5">Default Role Privileges</h4>
-          <div class="flex flex-wrap gap-1.5">
-            <span *ngFor="let perm of role.permissions" class="badge-permission bg-slate-50 border border-slate-100 text-slate-500 text-[9px]">
-              {{ perm.replace('_', ' ') }}
-            </span>
-          </div>
-        </div>
-
-        <div class="mt-8 flex justify-end gap-2.5 border-t pt-4" *ngIf="!['super_admin', 'admin', 'teacher', 'assistant_teacher'].includes(role.name)">
-          <button (click)="deleteRole(role.name)"
-            class="px-4 py-2 border border-red-200 text-red-500 hover:bg-red-50 text-[9px] font-black uppercase tracking-wider">
-            Remove Role
-          </button>
-        </div>
+    <!-- =============================================================== -->
+    <!-- TAB 2: ROLES                                                    -->
+    <!-- =============================================================== -->
+    <ng-container *ngIf="!loading() && currentView() === 'roles'">
+      <div class="sa-roles-intro">
+        <p class="sa-intro-text">
+          A role decides what a person can do. The four built-in roles cannot be changed, but you can add your own.
+        </p>
+        <button type="button" (click)="openAddRole()" class="sa-btn-blue">
+          Add a role
+        </button>
       </div>
-    </div>
 
-    <!-- COMPENSATION & COST SETUP VIEW -->
-    <div *ngIf="currentView() === 'compensation' && !loading()" class="space-y-8 animate-in fade-in duration-300">
-      
-      <!-- Top Banner Summary -->
-      <div class="bg-gradient-to-r from-slate-900 to-indigo-950 text-white p-8 border border-slate-800 shadow-md">
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div class="max-w-2xl">
-            <div class="flex items-center gap-2 mb-2">
-              <span class="px-2.5 py-0.5 bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-black uppercase tracking-widest">
-                Financial Configuration
-              </span>
-              <span class="text-xs text-slate-400 font-bold" *ngIf="compensationForm.updatedAt">
-                Last updated: {{ compensationForm.updatedAt | date:'medium' }}
-              </span>
-            </div>
-            <h2 class="text-2xl font-black tracking-tight">Question Bank Compensation & Cost Rates</h2>
-            <p class="text-xs text-slate-300 font-medium mt-1 leading-relaxed">
-              Define the payment calculations and monthly settlement cycle for question creators, reviewers, and approvers. Payouts are calculated strictly on QA approved questions and batched monthly.
-            </p>
+      <div class="sa-split">
+        <section aria-label="Roles" class="sa-split-main">
+          <div class="sa-mx">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col" style="width: 24%; vertical-align: top">What people can do</th>
+                  <th *ngFor="let r of customRoles()" scope="col" style="vertical-align: top">
+                    {{ getRoleLabel(r.name) }}
+                    <span class="sa-role-count">
+                      {{ (rolePersonCounts()[r.name] || 0) }} {{ (rolePersonCounts()[r.name] || 0) === 1 ? 'person' : 'people' }}
+                    </span>
+                    <span class="sa-role-desc">{{ r.description }}</span>
+                    <button
+                      *ngIf="!isBuiltInRole(r.name)"
+                      type="button"
+                      class="sa-lk"
+                      (click)="openEditRole(r)"
+                      [attr.aria-label]="'Change ' + getRoleLabel(r.name)">
+                      Change
+                    </button>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let perm of availablePermissions">
+                  <th scope="row">{{ perm.name }}</th>
+                  <td *ngFor="let r of customRoles()">
+                    <svg
+                      *ngIf="r.permissions.includes(perm.key)"
+                      role="img"
+                      aria-label="Yes"
+                      width="22"
+                      height="22"
+                      viewBox="0 0 20 20"
+                      fill="none"
+                      stroke="#12284c"
+                      stroke-width="3"
+                      style="display: block">
+                      <path d="M3 10L8 15L17 5"></path>
+                    </svg>
+                    <span *ngIf="!r.permissions.includes(perm.key)" class="sa-muted">No</span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
           </div>
-          
-          <div class="flex flex-col sm:flex-row gap-3">
-            <!-- Currency selector -->
-            <div class="bg-white/10 backdrop-blur-sm border border-white/10 p-4 min-w-[170px]">
-              <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5">Currency</div>
-              <div class="flex gap-2">
-                <button type="button" (click)="onCurrencyChange('USD')"
-                  [class]="compensationForm.currency === 'USD' ? 'bg-emerald-500 text-white font-black' : 'bg-white/5 text-slate-300 hover:bg-white/20'"
-                  class="flex-1 py-1.5 px-2 text-xs uppercase tracking-wider transition border border-white/10 text-center font-bold">
-                  USD ($)
-                </button>
-                <button type="button" (click)="onCurrencyChange('KHR')"
-                  [class]="compensationForm.currency === 'KHR' ? 'bg-emerald-500 text-white font-black' : 'bg-white/5 text-slate-300 hover:bg-white/20'"
-                  class="flex-1 py-1.5 px-2 text-xs uppercase tracking-wider transition border border-white/10 text-center font-bold">
-                  KHR (៛)
-                </button>
-              </div>
-            </div>
+        </section>
 
-            <!-- Rate Mode selector -->
-            <div class="bg-white/10 backdrop-blur-sm border border-white/10 p-4 min-w-[190px]">
-              <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5">Rate Model</div>
-              <div class="flex gap-2">
-                <button type="button" (click)="compensationForm.rateMode = 'flat'"
-                  [class]="compensationForm.rateMode !== 'qtype' ? 'bg-blue-600 text-white font-black' : 'bg-white/5 text-slate-300 hover:bg-white/20'"
-                  class="flex-1 py-1.5 px-2 text-xs uppercase tracking-wider transition border border-white/10 text-center font-bold">
-                  Flat Rate
-                </button>
-                <button type="button" (click)="compensationForm.rateMode = 'qtype'"
-                  [class]="compensationForm.rateMode === 'qtype' ? 'bg-blue-600 text-white font-black' : 'bg-white/5 text-slate-300 hover:bg-white/20'"
-                  class="flex-1 py-1.5 px-2 text-xs uppercase tracking-wider transition border border-white/10 text-center font-bold">
-                  By Type
-                </button>
-              </div>
-            </div>
-
-            <!-- Teacher Visibility Toggle -->
-            <div class="bg-white/10 backdrop-blur-sm border border-white/10 p-4 min-w-[210px]">
-              <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5">Teacher Dashboard</div>
-              <button type="button" (click)="compensationForm.showEarningsToTeachers = !compensationForm.showEarningsToTeachers"
-                [class]="compensationForm.showEarningsToTeachers ? 'bg-emerald-600 text-white' : 'bg-white/10 text-slate-300'"
-                class="w-full py-1.5 px-3 text-xs uppercase tracking-wider transition border border-white/10 text-center font-bold flex items-center justify-center gap-1.5">
-                <span>{{ compensationForm.showEarningsToTeachers ? '👁️ Visible to Teachers' : '🔒 Hidden (Admin Only)' }}</span>
+        <!-- Side Role Editor Pane -->
+        <aside *ngIf="roleDraft() as rl" class="sa-pane open" aria-label="Role">
+          <div class="sa-pane-stack">
+            <div class="sa-pane-head">
+              <h2 class="sa-pane-title">{{ rl.editingKey ? 'Change a role' : 'Add a role' }}</h2>
+              <button type="button" (click)="closeRoleEditor()" aria-label="Close" class="sa-close-btn">
+                <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="#12284c" stroke-width="2.5" aria-hidden="true">
+                  <path d="M2 2L18 18M18 2L2 18"></path>
+                </svg>
               </button>
             </div>
-          </div>
-        </div>
 
-        <!-- Monthly Payroll Schedule Notice -->
-        <div class="mt-6 pt-6 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs">
-          <div class="flex items-center gap-3">
-            <span class="p-2 bg-emerald-500/20 text-emerald-300 text-base border border-emerald-500/30">🗓️</span>
-            <div>
-              <div class="font-black text-white uppercase tracking-wider text-[11px]">Monthly Payout & Settlement Cycle Active</div>
-              <div class="text-slate-400 text-[11px]">
-                Approved questions accumulate each calendar month and are settled in batches at month-end. 
-                <span [class]="compensationForm.showEarningsToTeachers ? 'text-emerald-300 font-bold' : 'text-amber-300 font-bold'">
-                  ({{ compensationForm.showEarningsToTeachers ? 'Rates currently visible to teachers' : 'Rates strictly hidden from teachers' }})
-                </span>
-              </div>
-            </div>
-          </div>
-          <div class="flex items-center gap-3 bg-white/5 px-4 py-2 border border-white/10">
-            <span class="text-slate-400 text-[10px] uppercase tracking-wider font-bold">Monthly Cut-off:</span>
-            <span class="text-emerald-400 font-black text-xs">Last Day of Each Month (Day {{ compensationForm.monthlyCutoffDay || 30 }})</span>
-          </div>
-        </div>
-      </div>
+            <label class="sa-lb">
+              Name
+              <input
+                type="text"
+                class="sa-f"
+                placeholder="Example: Quality checker"
+                [ngModel]="rl.name"
+                (ngModelChange)="updateRoleDraft({ name: $event })" />
+            </label>
 
-      <!-- Core Base Rates Grid -->
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-        
-        <!-- Creator Base Rate -->
-        <div class="bg-white border border-gray-100 p-6 shadow-sm flex flex-col justify-between">
-          <div>
-            <div class="flex items-center justify-between mb-3">
-              <div class="w-10 h-10 bg-blue-50 text-blue-600 flex items-center justify-center font-black text-lg border border-blue-100">
-                ✍️
-              </div>
-              <span class="text-[9px] font-black px-2 py-0.5 bg-blue-50 text-blue-700 uppercase tracking-wider">Per Approved Question</span>
+            <div *ngIf="roleNameDuplicate()" role="status" class="sa-fix-box">
+              <b class="sa-fix-tag">Fix</b>
+              <span>This name is already used. Use another name.</span>
             </div>
-            <h3 class="text-sm font-black text-gray-900 uppercase tracking-wider">Author / Creator Rate</h3>
-            <p class="text-xs text-gray-400 font-medium mt-1">Compensation for drafting a question that passes QA.</p>
-          </div>
-          <div class="mt-6 pt-4 border-t border-gray-100">
-            <label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5">Base Rate</label>
-            <div class="relative">
-              <span class="absolute left-4 top-1/2 -translate-y-1/2 font-black text-gray-400 text-sm">{{ compensationForm.currencySymbol }}</span>
-              <input type="number" step="0.05" [(ngModel)]="compensationForm.creatorBaseRate"
-                class="w-full pl-9 pr-4 py-3 bg-gray-50 border border-gray-200 font-black text-lg text-gray-900 focus:bg-white focus:border-blue-500 outline-none">
-            </div>
-          </div>
-        </div>
 
-        <!-- Reviewer Base Rate -->
-        <div class="bg-white border border-gray-100 p-6 shadow-sm flex flex-col justify-between">
-          <div>
-            <div class="flex items-center justify-between mb-3">
-              <div class="w-10 h-10 bg-emerald-50 text-emerald-600 flex items-center justify-center font-black text-lg border border-emerald-100">
-                🔍
-              </div>
-              <span class="text-[9px] font-black px-2 py-0.5 bg-emerald-50 text-emerald-700 uppercase tracking-wider">Per Completed Review</span>
-            </div>
-            <h3 class="text-sm font-black text-gray-900 uppercase tracking-wider">Peer Reviewer Rate</h3>
-            <p class="text-xs text-gray-400 font-medium mt-1">Compensation for reviewing and validating a question.</p>
-          </div>
-          <div class="mt-6 pt-4 border-t border-gray-100">
-            <label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5">Base Rate</label>
-            <div class="relative">
-              <span class="absolute left-4 top-1/2 -translate-y-1/2 font-black text-gray-400 text-sm">{{ compensationForm.currencySymbol }}</span>
-              <input type="number" step="0.05" [(ngModel)]="compensationForm.reviewerBaseRate"
-                class="w-full pl-9 pr-4 py-3 bg-gray-50 border border-gray-200 font-black text-lg text-gray-900 focus:bg-white focus:border-emerald-500 outline-none">
-            </div>
-          </div>
-        </div>
+            <label class="sa-lb">
+              Description, if you want
+              <textarea
+                class="sa-f sa-textarea"
+                rows="2"
+                [ngModel]="rl.description"
+                (ngModelChange)="updateRoleDraft({ description: $event })"></textarea>
+            </label>
 
-        <!-- Approver Base Rate -->
-        <div class="bg-white border border-gray-100 p-6 shadow-sm flex flex-col justify-between">
-          <div>
-            <div class="flex items-center justify-between mb-3">
-              <div class="w-10 h-10 bg-purple-50 text-purple-600 flex items-center justify-center font-black text-lg border border-purple-100">
-                🛡️
-              </div>
-              <span class="text-[9px] font-black px-2 py-0.5 bg-purple-50 text-purple-700 uppercase tracking-wider">Per QA Approval</span>
-            </div>
-            <h3 class="text-sm font-black text-gray-900 uppercase tracking-wider">Admin / Approver Rate</h3>
-            <p class="text-xs text-gray-400 font-medium mt-1">Cost for final supervisory verification and publishing.</p>
-          </div>
-          <div class="mt-6 pt-4 border-t border-gray-100">
-            <label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5">Base Rate</label>
-            <div class="relative">
-              <span class="absolute left-4 top-1/2 -translate-y-1/2 font-black text-gray-400 text-sm">{{ compensationForm.currencySymbol }}</span>
-              <input type="number" step="0.05" [(ngModel)]="compensationForm.approverBaseRate"
-                class="w-full pl-9 pr-4 py-3 bg-gray-50 border border-gray-200 font-black text-lg text-gray-900 focus:bg-white focus:border-purple-500 outline-none">
-            </div>
-          </div>
-        </div>
+            <fieldset class="sa-fieldset">
+              <legend class="sa-legend">What can this role do?</legend>
+              <label *ngFor="let perm of availablePermissions" class="sa-check-row">
+                <input
+                  type="checkbox"
+                  [checked]="rl.permissions.includes(perm.key)"
+                  (change)="toggleRoleDraftPermission(perm.key)" />
+                <span>{{ perm.name }}</span>
+              </label>
+            </fieldset>
 
-      </div>
+            <div class="sa-sv sa-sv-wrap">
+              <button
+                type="button"
+                (click)="saveRoleChanges()"
+                [disabled]="!canSaveRole()"
+                class="sa-btn-save"
+                [class.is-ready]="canSaveRole()">
+                {{ savingRole() ? 'Saving…' : (rl.editingKey ? 'Save changes' : 'Add role') }}
+              </button>
+              <button type="button" (click)="closeRoleEditor()" class="sa-btn-outline">
+                Cancel
+              </button>
+              <p *ngIf="roleHelpText()" role="status" class="sa-sv-help">{{ roleHelpText() }}</p>
+            </div>
 
-      <!-- Question Type Specific Overrides -->
-      <div class="bg-white border border-gray-100 p-8 shadow-sm">
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-gray-100">
-          <div>
-            <h3 class="text-base font-black text-gray-900 uppercase tracking-wider">Question Type Specific Rate Overrides</h3>
-            <p class="text-xs text-gray-400 font-medium mt-0.5">
-              {{ compensationForm.rateMode === 'flat' ? 'Flat rate mode is currently active: all approved questions are paid at the uniform base rate (' + compensationForm.currencySymbol + compensationForm.creatorBaseRate + '/question).' : 'Set custom payout rates for complex question formats (e.g. higher rates for Drag & Drop or Cloze questions).' }}
+            <button
+              *ngIf="rl.editingKey && editingRoleUsersCount() === 0"
+              type="button"
+              class="sa-lk"
+              (click)="deleteEditingRole()">
+              Delete this role
+            </button>
+
+            <p *ngIf="rl.editingKey && editingRoleUsersCount() > 0" class="sa-muted-para">
+              {{ editingRoleUsersCount() }} {{ editingRoleUsersCount() === 1 ? 'person has' : 'people have' }} this role. Give them another role before you delete it.
             </p>
           </div>
-          <span class="text-[10px] font-black uppercase tracking-widest px-3 py-1 border"
-            [ngClass]="compensationForm.rateMode === 'flat' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-blue-50 text-blue-700 border-blue-200'">
-            {{ compensationForm.rateMode === 'flat' ? 'Flat Rate Mode (Active)' : 'Custom Type Overrides (Active)' }}
-          </span>
-        </div>
+        </aside>
+      </div>
+    </ng-container>
 
-        <div *ngIf="compensationForm.rateMode === 'flat'" class="py-8 text-center bg-slate-50 border border-slate-100 mt-6">
-          <div class="text-3xl mb-2">⚡</div>
-          <h4 class="text-sm font-black text-slate-800 uppercase tracking-wider">Flat Pricing Active</h4>
-          <p class="text-xs text-slate-500 max-w-md mx-auto mt-1">
-            Every approved question is credited at a flat rate of <strong class="text-slate-900">{{ compensationForm.currencySymbol }}{{ compensationForm.creatorBaseRate }}</strong> regardless of question type.
-          </p>
-          <button type="button" (click)="compensationForm.rateMode = 'qtype'" class="mt-4 px-4 py-2 bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 font-bold text-xs uppercase tracking-wider">
-            Switch to Custom Rates Per Type
-          </button>
-        </div>
+    <!-- =============================================================== -->
+    <!-- TAB 3: PAY AND COSTS                                            -->
+    <!-- =============================================================== -->
+    <ng-container *ngIf="!loading() && currentView() === 'compensation'">
+      <div class="sa-split">
+        <section aria-label="Pay" class="sa-split-main sa-pay-col">
+          <!-- Card 1: Pay for each question -->
+          <div class="sa-card">
+            <h2 class="sa-card-h2">Pay for each question</h2>
+            <p class="sa-card-sub">People are paid only for work that is finished.</p>
 
-        <div *ngIf="compensationForm.rateMode === 'qtype'" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 pt-6">
-          <div *ngFor="let qkey of questionTypeKeys" class="p-4 bg-slate-50 border border-slate-100 flex flex-col justify-between">
-            <div>
-              <span class="text-[9px] font-black text-slate-400 uppercase tracking-widest block mb-1">Question Format</span>
-              <div class="text-sm font-black text-slate-800">{{ questionTypeLabels[qkey] }}</div>
-            </div>
-            <div class="mt-4">
-              <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Author Rate Override</label>
-              <div class="relative">
-                <span class="absolute left-3 top-1/2 -translate-y-1/2 font-black text-gray-400 text-xs">{{ compensationForm.currencySymbol }}</span>
-                <input type="number" step="0.05"
-                  [ngModel]="compensationForm.qtypeRates ? compensationForm.qtypeRates[qkey] : compensationForm.creatorBaseRate"
-                  (ngModelChange)="compensationForm.qtypeRates && (compensationForm.qtypeRates[qkey] = $event)"
-                  class="w-full pl-8 pr-3 py-2 bg-white border border-slate-200 font-black text-sm text-slate-900 focus:border-blue-500 outline-none">
+            <ul class="sa-pay-list">
+              <!-- Write a question -->
+              <li class="sa-pay-item">
+                <div class="sa-pay-info">
+                  <b class="sa-pay-name">Write a question</b><br />
+                  <span>Paid when the question is approved.</span>
+                </div>
+                <div class="sa-pay-input-col">
+                  <div class="sa-pay-input-row">
+                    <input
+                      type="number"
+                      min="0"
+                      step="any"
+                      inputmode="decimal"
+                      class="sa-f sa-num-input"
+                      aria-label="Write a question"
+                      [ngModel]="payForm().creatorRate"
+                      (ngModelChange)="updatePayForm({ creatorRate: $event })" />
+                    <span>{{ payUnitLabel() }}</span>
+                  </div>
+                  <b *ngIf="isPayAmountInvalid(payForm().creatorRate)" class="sa-inline-fix">Fix: write an amount</b>
+                </div>
+              </li>
+
+              <!-- Check a question -->
+              <li class="sa-pay-item">
+                <div class="sa-pay-info">
+                  <b class="sa-pay-name">Check a question</b><br />
+                  <span>Paid when the review is finished.</span>
+                </div>
+                <div class="sa-pay-input-col">
+                  <div class="sa-pay-input-row">
+                    <input
+                      type="number"
+                      min="0"
+                      step="any"
+                      inputmode="decimal"
+                      class="sa-f sa-num-input"
+                      aria-label="Check a question"
+                      [ngModel]="payForm().reviewerRate"
+                      (ngModelChange)="updatePayForm({ reviewerRate: $event })" />
+                    <span>{{ payUnitLabel() }}</span>
+                  </div>
+                  <b *ngIf="isPayAmountInvalid(payForm().reviewerRate)" class="sa-inline-fix">Fix: write an amount</b>
+                </div>
+              </li>
+
+              <!-- Approve a question -->
+              <li class="sa-pay-item">
+                <div class="sa-pay-info">
+                  <b class="sa-pay-name">Approve a question</b><br />
+                  <span>Paid when the final approval is done.</span>
+                </div>
+                <div class="sa-pay-input-col">
+                  <div class="sa-pay-input-row">
+                    <input
+                      type="number"
+                      min="0"
+                      step="any"
+                      inputmode="decimal"
+                      class="sa-f sa-num-input"
+                      aria-label="Approve a question"
+                      [ngModel]="payForm().approverRate"
+                      (ngModelChange)="updatePayForm({ approverRate: $event })" />
+                    <span>{{ payUnitLabel() }}</span>
+                  </div>
+                  <b *ngIf="isPayAmountInvalid(payForm().approverRate)" class="sa-inline-fix">Fix: write an amount</b>
+                </div>
+              </li>
+            </ul>
+          </div>
+
+          <!-- Card 2: Do some question types pay more? -->
+          <div class="sa-card">
+            <fieldset class="sa-fieldset">
+              <legend class="sa-card-h2 sa-legend-h2">Do some question types pay more?</legend>
+              <div class="sa-radio-inline">
+                <label class="sa-radio-inline-item">
+                  <input
+                    type="radio"
+                    name="sa_rate_model"
+                    [checked]="payForm().rateMode === 'flat'"
+                    (change)="updatePayForm({ rateMode: 'flat' })" />
+                  <span>No, all types pay the same</span>
+                </label>
+                <label class="sa-radio-inline-item">
+                  <input
+                    type="radio"
+                    name="sa_rate_model"
+                    [checked]="payForm().rateMode === 'qtype'"
+                    (change)="updatePayForm({ rateMode: 'qtype' })" />
+                  <span>Yes, choose an amount for each type</span>
+                </label>
               </div>
+            </fieldset>
+
+            <ng-container *ngIf="payForm().rateMode === 'qtype'">
+              <p class="sa-type-hint">
+                This is the pay for writing. Leave a box empty to pay the normal amount, {{ payBaseFormatted() }}.
+              </p>
+              <ul class="sa-pay-list">
+                <li *ngFor="let item of questionTypeItems" class="sa-pay-item sa-pay-item--tight">
+                  <b class="sa-type-name">{{ item.label }}</b>
+                  <div class="sa-pay-input-col">
+                    <div class="sa-pay-input-row">
+                      <input
+                        type="number"
+                        min="0"
+                        step="any"
+                        inputmode="decimal"
+                        class="sa-f sa-num-input"
+                        [attr.aria-label]="'Pay for ' + item.label"
+                        [ngModel]="payForm().qtypeRates[item.key]"
+                        (ngModelChange)="updatePayQTypeRate(item.key, $event)" />
+                      <span>{{ payUnitLabel() }}</span>
+                    </div>
+                    <b *ngIf="isOptionalTypeAmountInvalid(payForm().qtypeRates[item.key] || '')" class="sa-inline-fix">
+                      Fix: write an amount
+                    </b>
+                  </div>
+                </li>
+              </ul>
+            </ng-container>
+          </div>
+        </section>
+
+        <!-- Right Sidebar: Settings and example -->
+        <aside aria-label="Settings and example" class="sa-pay-aside">
+          <div class="sa-aside-group">
+            <label class="sa-lb">
+              Currency
+              <select
+                class="sa-f"
+                [ngModel]="payForm().currency"
+                (ngModelChange)="updatePayForm({ currency: $event })">
+                <option value="USD">US dollar ($)</option>
+                <option value="KHR">Riel (៛)</option>
+              </select>
+            </label>
+
+            <div *ngIf="payCurrencyChanged()" role="status" class="sa-fix-box">
+              <b class="sa-fix-tag">Fix</b>
+              <span>Check every amount. The numbers do not change by themselves.</span>
             </div>
           </div>
-        </div>
-      </div>
 
-      <!-- Live Real-Time Simulator & Payout Calculator -->
-      <div class="bg-slate-900 text-white p-8 border border-slate-800 shadow-md">
-        <div class="flex items-center gap-2 mb-2">
-          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
-          <span class="text-[10px] font-black uppercase tracking-widest text-emerald-400">Interactive Settlement Estimator</span>
-        </div>
-        <h3 class="text-lg font-black tracking-tight mb-6">Live Payout Simulator</h3>
-        
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 items-center">
-          <div>
-            <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5">Approved Questions Authored</label>
-            <input type="number" min="0" [ngModel]="simAuthorCount()" (ngModelChange)="simAuthorCount.set($event)"
-              class="w-full px-4 py-3 bg-white/10 border border-white/20 text-white font-black text-base outline-none focus:border-emerald-400">
+          <fieldset class="sa-fieldset">
+            <legend class="sa-legend">Who can see the pay amounts?</legend>
+            <label class="sa-check-row">
+              <input
+                type="radio"
+                name="sa_seen"
+                [checked]="!payForm().showEarningsToTeachers"
+                (change)="updatePayForm({ showEarningsToTeachers: false })" />
+              <span>Only admins</span>
+            </label>
+            <label class="sa-check-row">
+              <input
+                type="radio"
+                name="sa_seen"
+                [checked]="payForm().showEarningsToTeachers"
+                (change)="updatePayForm({ showEarningsToTeachers: true })" />
+              <span>Teachers too, on their own page</span>
+            </label>
+          </fieldset>
+
+          <div class="sa-payday">
+            <b>Pay day</b>
+            <p>The month closes on its last day. All approved work of the month is paid together.</p>
           </div>
 
-          <div>
-            <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5">Question Type Format</label>
-            <select [ngModel]="simQType()" (ngModelChange)="simQType.set($event)"
-              class="w-full px-4 py-3 bg-slate-800 border border-white/20 text-white font-bold text-sm outline-none focus:border-emerald-400">
-              <option *ngFor="let qkey of questionTypeKeys" [value]="qkey">{{ questionTypeLabels[qkey] }}</option>
-            </select>
-          </div>
+          <div class="sa-example-section">
+            <h2 class="sa-example-h2">Try an example</h2>
+            <div class="sa-aside-group">
+              <div class="sa-two">
+                <label class="sa-lb">
+                  Questions written
+                  <input
+                    type="number"
+                    min="0"
+                    inputmode="numeric"
+                    class="sa-f"
+                    [ngModel]="exWritten()"
+                    (ngModelChange)="exWritten.set($event)" />
+                </label>
+                <label class="sa-lb">
+                  Questions checked
+                  <input
+                    type="number"
+                    min="0"
+                    inputmode="numeric"
+                    class="sa-f"
+                    [ngModel]="exChecked()"
+                    (ngModelChange)="exChecked.set($event)" />
+                </label>
+              </div>
 
-          <div>
-            <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5">Peer Reviews Completed</label>
-            <input type="number" min="0" [ngModel]="simReviewCount()" (ngModelChange)="simReviewCount.set($event)"
-              class="w-full px-4 py-3 bg-white/10 border border-white/20 text-white font-black text-base outline-none focus:border-emerald-400">
-          </div>
-
-          <div class="bg-white/10 border border-emerald-500/30 p-4 text-center">
-            <span class="text-[10px] font-black uppercase tracking-widest text-emerald-300 block mb-1">Calculated Total Payout</span>
-            <div class="text-2xl font-black text-emerald-400">
-              {{ compensationForm.currencySymbol }}{{ simulatedTotalEarnings() | number:'1.2-2' }}
+              <label *ngIf="payForm().rateMode === 'qtype'" class="sa-lb">
+                Question type
+                <select
+                  class="sa-f"
+                  [ngModel]="exQType()"
+                  (ngModelChange)="exQType.set($event)">
+                  <option *ngFor="let item of questionTypeItems" [value]="item.key">{{ item.label }}</option>
+                </select>
+              </label>
             </div>
-            <span class="text-[9px] text-slate-400 font-medium mt-0.5 block">
-              ({{ simAuthorCount() }} authored @ {{ compensationForm.currencySymbol }}{{ compensationForm.qtypeRates?.[simQType()] || compensationForm.creatorBaseRate }} + {{ simReviewCount() }} reviews @ {{ compensationForm.currencySymbol }}{{ compensationForm.reviewerBaseRate }})
-            </span>
+
+            <div role="status" class="sa-example-result">
+              This person gets
+              <b class="sa-example-total">{{ exampleResult().totalFormatted }}</b>
+              <span class="sa-muted">{{ exampleResult().breakdown }}</span>
+            </div>
           </div>
-        </div>
+        </aside>
       </div>
 
-      <!-- Action Button Bar -->
-      <div class="flex justify-end gap-4 p-6 bg-white border border-gray-100 shadow-sm">
-        <button type="button" (click)="loadCompensationSettings()"
-          class="px-6 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 font-black text-xs uppercase tracking-widest transition">
-          Reset to Saved
+      <!-- Sticky Bottom Save Bar -->
+      <div class="sa-sticky-bar">
+        <button
+          type="button"
+          (click)="saveCompensationSettings()"
+          [disabled]="!canSavePay()"
+          class="sa-btn-save sa-btn-save--auto"
+          [class.is-ready]="canSavePay()">
+          {{ savingCompensation() ? 'Saving…' : 'Save changes' }}
         </button>
-        <button type="button" (click)="saveCompensationSettings()" [disabled]="savingCompensation()"
-          class="px-8 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs uppercase tracking-widest shadow-lg shadow-emerald-200 transition flex items-center gap-2">
-          <svg *ngIf="!savingCompensation()" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-          </svg>
-          <span *ngIf="savingCompensation()" class="inline-block animate-spin w-4 h-4 border-2 border-white border-t-transparent rounded-full"></span>
-          {{ savingCompensation() ? 'Saving Rates...' : 'Save & Publish Rates' }}
+        <button *ngIf="payDirty()" type="button" (click)="undoPayChanges()" class="sa-btn-outline">
+          Undo
         </button>
+        <p role="status" class="sa-bar-help">{{ payStatusHelp() }}</p>
       </div>
-
-    </div>
-
+    </ng-container>
   </main>
-
-  <!-- EDIT USER MODAL -->
-  <div *ngIf="showEditUserModal()" class="modal-overlay fixed inset-0 z-[150] flex items-center justify-center p-4">
-    <div class="modal-content bg-white w-full max-w-xl flex flex-col max-h-[90vh]">
-      <!-- Header -->
-      <div class="px-6 py-5 border-b flex justify-between items-center bg-gray-50">
-        <div>
-          <h3 class="text-sm font-black text-gray-900 uppercase tracking-wider">Edit account settings</h3>
-          <p class="text-[10px] text-gray-400 font-bold mt-0.5">{{ userForm.email }}</p>
-        </div>
-        <button (click)="showEditUserModal.set(false)" class="text-gray-400 hover:text-gray-600 transition">
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        </button>
-      </div>
-
-      <!-- Form Body -->
-      <div class="p-6 overflow-y-auto space-y-6">
-        <div>
-          <label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5">Full Name</label>
-          <input type="text" [(ngModel)]="userForm.fullName"
-            class="w-full px-4 py-3 bg-gray-50 border rounded-none focus:bg-white outline-none font-bold text-sm">
-        </div>
-
-        <div>
-          <label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5">Assigned Security Role</label>
-          <select [(ngModel)]="userForm.role"
-            class="w-full px-4 py-3 bg-gray-50 border rounded-none focus:bg-white outline-none font-bold text-sm">
-            <option value="super_admin">Super Administrator</option>
-            <option value="admin">Administrator (Reviewer)</option>
-            <option value="teacher">Teacher</option>
-            <option value="assistant_teacher">Assistant Teacher</option>
-            <option *ngFor="let custom of customRoles()" [value]="custom.name">{{ custom.name.replace('_', ' ') | uppercase }}</option>
-          </select>
-        </div>
-
-        <div>
-          <label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5">Subject / Category Specialization</label>
-          <p class="text-[10px] text-gray-400 font-bold mb-2.5">Tick root categories the user can draft or review questions for.</p>
-          <div class="grid grid-cols-2 gap-2 border bg-slate-50 p-4 max-h-36 overflow-y-auto">
-            <div *ngFor="let cat of rootCategories()" class="flex items-center gap-2">
-              <input type="checkbox" [id]="'sa-cat-' + cat.id" [checked]="userForm.specialization.includes(cat.id)" (change)="toggleSpecialization(cat.id)"
-                class="w-4 h-4 rounded border-gray-300 text-blue-600 cursor-pointer">
-              <label [for]="'sa-cat-' + cat.id" class="text-xs font-bold text-gray-700 cursor-pointer">{{ cat.name }}</label>
-            </div>
-            <div *ngIf="rootCategories().length === 0" class="text-xs text-gray-400 italic">No categories available</div>
-          </div>
-        </div>
-
-        <div>
-          <label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5">Direct Permissions Override</label>
-          <p class="text-[10px] text-gray-400 font-bold mb-2.5">Override standard permissions mapping specifically for this user.</p>
-          <div class="grid grid-cols-2 gap-3 border bg-slate-50 p-4 max-h-48 overflow-y-auto">
-            <div *ngFor="let perm of availablePermissions()" class="flex flex-col gap-0.5">
-              <div class="flex items-center gap-2">
-                <input type="checkbox" [id]="'sa-perm-' + perm.key" [checked]="userForm.permissions.includes(perm.key)" (change)="togglePermission(perm.key)"
-                  class="w-4 h-4 rounded border-gray-300 text-blue-600 cursor-pointer">
-                <label [for]="'sa-perm-' + perm.key" class="text-xs font-black text-gray-800 cursor-pointer">{{ perm.name }}</label>
-              </div>
-              <span class="text-[9px] text-gray-400 font-bold pl-6">{{ perm.description }}</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Footer -->
-      <div class="px-6 py-4 border-t bg-gray-50 flex justify-end gap-3">
-        <button (click)="showEditUserModal.set(false)"
-          class="px-5 py-2.5 bg-white border text-gray-500 font-black text-xs uppercase tracking-widest rounded-none">
-          Cancel
-        </button>
-        <button (click)="saveUserChanges()"
-          class="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-black text-xs uppercase tracking-widest rounded-none">
-          Save Settings
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- ADD CUSTOM ROLE MODAL -->
-  <div *ngIf="showAddRoleModal()" class="sa-role-modal modal-overlay fixed inset-0 z-[150] flex items-center justify-center p-4">
-    <div class="modal-content bg-white w-full max-w-lg flex flex-col max-h-[85vh]">
-      <!-- Header -->
-      <div class="px-6 py-5 border-b flex justify-between items-center bg-gray-50">
-        <div>
-          <h3 class="text-sm font-black text-gray-900 uppercase tracking-wider">Create Custom Security Role</h3>
-          <p class="text-[10px] text-gray-400 font-bold mt-0.5">Create a dynamic custom role with standard permissions</p>
-        </div>
-        <button (click)="showAddRoleModal.set(false)" class="text-gray-400 hover:text-gray-600 transition">
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        </button>
-      </div>
-
-      <!-- Body -->
-      <div class="p-6 space-y-5 overflow-y-auto">
-        <div>
-          <label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5">Role Name <span class="text-red-500">*</span></label>
-          <input type="text" [(ngModel)]="roleForm.name" placeholder="e.g. Quality Assurance"
-            class="w-full px-4 py-3 bg-gray-50 border rounded-none focus:bg-white outline-none font-bold text-sm">
-        </div>
-
-        <div>
-          <label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5">Role Description</label>
-          <textarea [(ngModel)]="roleForm.description" placeholder="Summarize role access scope..." rows="3"
-            class="w-full px-4 py-3 bg-gray-50 border rounded-none focus:bg-white outline-none font-bold text-sm"></textarea>
-        </div>
-
-        <div>
-          <label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5">Assigned Permissions Matrix</label>
-          <div class="grid grid-cols-1 gap-3 border bg-slate-50 p-4 max-h-56 overflow-y-auto">
-            <div *ngFor="let perm of availablePermissions()" class="flex flex-col gap-0.5">
-              <div class="flex items-center gap-2">
-                <input type="checkbox" [id]="'sa-new-role-perm-' + perm.key" [checked]="roleForm.permissions.includes(perm.key)" (change)="toggleFormRolePermission(perm.key)"
-                  class="w-4 h-4 rounded border-gray-300 text-blue-600 cursor-pointer">
-                <label [for]="'sa-new-role-perm-' + perm.key" class="text-xs font-black text-gray-800 cursor-pointer">{{ perm.name }}</label>
-              </div>
-              <span class="text-[9px] text-gray-400 font-bold pl-6">{{ perm.description }}</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Footer -->
-      <div class="px-6 py-4 border-t bg-gray-50 flex justify-end gap-3">
-        <button (click)="showAddRoleModal.set(false)"
-          class="px-5 py-2.5 bg-white border text-gray-500 font-black text-xs uppercase tracking-widest rounded-none">
-          Cancel
-        </button>
-        <button (click)="registerNewRole()"
-          class="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-black text-xs uppercase tracking-widest rounded-none">
-          Create Role
-        </button>
-      </div>
-    </div>
-  </div>
-
 </div>

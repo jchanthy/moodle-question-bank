@@ -1,15 +1,18 @@
-import { Component, inject, signal, computed, OnInit } from '@angular/core';
+import { Component, inject, signal, computed, OnInit, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
 import { SupabaseService, CompensationSettings, DEFAULT_COMPENSATION_SETTINGS } from '../services/supabase.service';
+import { NotificationService } from '../services/notification.service';
 import { MessageService } from 'primeng/api';
 import { ToastModule } from 'primeng/toast';
 
-interface CustomRole {
-  name: string;
+export interface CustomRole {
+  name: string;        // Canonical key (e.g. 'super_admin', 'admin', 'teacher', 'assistant_teacher', or custom slug)
+  label?: string;      // Optional human-readable display name
   description: string;
   permissions: string[];
+  builtIn?: boolean;
 }
 
 interface UserRecord {
@@ -22,6 +25,56 @@ interface UserRecord {
   approval_status: 'pending' | 'approved' | 'suspended';
 }
 
+export interface PersonRow {
+  id: string;
+  email: string;
+  full_name: string;
+  avatar_url?: string;
+  department: string;
+  role: string;
+  roleLabel: string;
+  specialization: string[];
+  permissions: string[];
+  extraPermissionsCount: number;
+  isSuspended: boolean;
+  isPending: boolean;
+  canSignIn: boolean;
+  initials: string;
+  mobileInfo: string;
+}
+
+interface EditPersonDraft {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  department: string;
+  allSubjects: boolean;
+  specialization: string[];
+  extraPermissions: string[];
+  canSignIn: boolean;
+}
+
+interface EditRoleDraft {
+  editingKey: string | null; // null = adding new role
+  name: string;
+  description: string;
+  permissions: string[];
+}
+
+interface PayFormState {
+  currency: 'USD' | 'KHR';
+  rateMode: 'flat' | 'qtype';
+  showEarningsToTeachers: boolean;
+  creatorRate: string;
+  reviewerRate: string;
+  approverRate: string;
+  qtypeRates: Record<string, string>;
+}
+
+const BUILTIN_ROLE_KEYS = ['super_admin', 'admin', 'teacher', 'assistant_teacher'];
+const DB_ALLOWED_ROLES = new Set(['super_admin', 'admin', 'qa_auditor', 'teacher', 'assistant_teacher']);
+
 @Component({
   selector: 'app-super-admin-dashboard',
   standalone: true,
@@ -31,127 +84,438 @@ interface UserRecord {
   styleUrl: './super-admin-dashboard.css'
 })
 export class SuperAdminDashboardComponent implements OnInit {
-  private supabaseService = inject(SupabaseService);
+  public supabaseService = inject(SupabaseService);
+  public notificationService = inject(NotificationService);
   private messageService = inject(MessageService);
   private router = inject(Router);
 
-  // States
+  // Header menus
+  showAppsMenu = signal(false);
+  showProfileMenu = signal(false);
+
+  // Active tab: 'users' (People) | 'roles' (Roles) | 'compensation' (Pay and costs)
   currentView = signal<'users' | 'roles' | 'compensation'>('users');
   loading = signal(false);
+  savingPerson = signal(false);
+  savingRole = signal(false);
   savingCompensation = signal(false);
-  
-  // Compensation Settings State
-  compensationForm: CompensationSettings = {
-    ...DEFAULT_COMPENSATION_SETTINGS,
-    qtypeRates: { ...DEFAULT_COMPENSATION_SETTINGS.qtypeRates }
-  };
+  statusBanner = signal('');
 
-  questionTypeKeys: string[] = ['multichoice', 'truefalse', 'shortanswer', 'match', 'gapfill', 'ddmarker', 'essay'];
-  questionTypeLabels: Record<string, string> = {
-    multichoice: 'Multiple Choice (MCQ)',
-    truefalse: 'True / False',
-    shortanswer: 'Short Answer / Fill-in',
-    match: 'Matching',
-    gapfill: 'Cloze / Gapfill',
-    ddmarker: 'Drag & Drop Markers',
-    essay: 'Essay / Descriptive'
-  };
-
-  // Live Simulator State
-  simAuthorCount = signal(20);
-  simReviewCount = signal(10);
-  simQType = signal('multichoice');
-
-  simulatedAuthorEarnings = computed(() => {
-    const count = this.simAuthorCount();
-    const qtype = this.simQType();
-    const qRate = this.compensationForm.qtypeRates?.[qtype];
-    const rate = (qRate !== undefined && qRate !== null && !isNaN(Number(qRate)))
-      ? Number(qRate)
-      : Number(this.compensationForm.creatorBaseRate || 0);
-    return Math.round(count * rate * 100) / 100;
-  });
-
-  simulatedReviewEarnings = computed(() => {
-    const count = this.simReviewCount();
-    const rate = Number(this.compensationForm.reviewerBaseRate || 0);
-    return Math.round(count * rate * 100) / 100;
-  });
-
-  simulatedTotalEarnings = computed(() => {
-    return Math.round((this.simulatedAuthorEarnings() + this.simulatedReviewEarnings()) * 100) / 100;
-  });
-  
-  // Dynamic Lists loaded from System config
+  // Raw data loaded from Supabase
   allProfiles = signal<any[]>([]);
-  registryUsers = signal<{ [key: string]: UserRecord }>({});
+  dbUserRoles = signal<Record<string, string>>({});
+  registryUsers = signal<Record<string, UserRecord>>({});
   customRoles = signal<CustomRole[]>([]);
-  
-  // Available permissions pool
-  availablePermissions = signal<{ key: string; name: string; description: string }[]>([
-    { key: 'manage_users', name: 'User Management', description: 'Enable, disable, and approve user accounts' },
-    { key: 'manage_roles', name: 'Role Customization', description: 'Add, edit, and define system roles and permission sets' },
-    { key: 'create_question', name: 'Create Questions', description: 'Draft and format new questions' },
-    { key: 'edit_question', name: 'Edit Questions', description: 'Edit existing drafted or reviewed questions' },
-    { key: 'review_question', name: 'Review & Approve', description: 'Approve, reject, or comment on submitted questions' },
-    { key: 'manage_categories', name: 'Manage Categories', description: 'Create and structure question categories' },
-    { key: 'manage_tags', name: 'Manage Tags', description: 'Add, organize, and structure system-wide taxonomy tags' },
-    { key: 'view_audit_logs', name: 'Audit & Reports', description: 'Access audit logs and general system reporting' }
-  ]);
-
-  // Search & Filter
-  userSearchKeyword = signal('');
-  
-  // Modal controllers
-  showEditUserModal = signal(false);
-  editingUser = signal<any | null>(null);
-  
-  // Form values
-  userForm = {
-    email: '',
-    fullName: '',
-    role: '',
-    specialization: [] as string[],
-    permissions: [] as string[]
-  };
-
-  // Role Form values
-  showAddRoleModal = signal(false);
-  roleForm = {
-    name: '',
-    description: '',
-    permissions: [] as string[]
-  };
-
-  // Categories for specializations
   categories = signal<any[]>([]);
-  rootCategories = computed(() => {
-    return this.categories().filter(c => !c.parent_id);
-  });
 
-  // Filtered profiles for rendering
-  filteredProfiles = computed(() => {
-    const search = this.userSearchKeyword().toLowerCase().trim();
+  rootCategories = computed(() =>
+    this.categories().filter(c => !c.parent_id)
+  );
+
+  // Permission definitions (plain-language labels matching CADT design)
+  readonly availablePermissions: { key: string; name: string }[] = [
+    { key: 'manage_users', name: 'Manage people' },
+    { key: 'manage_roles', name: 'Manage roles' },
+    { key: 'create_question', name: 'Write new questions' },
+    { key: 'edit_question', name: 'Change questions' },
+    { key: 'review_question', name: 'Review questions' },
+    { key: 'manage_categories', name: 'Manage categories' },
+    { key: 'manage_tags', name: 'Manage tags' },
+    { key: 'view_audit_logs', name: 'See the activity log' }
+  ];
+
+  // Question types for Pay & Costs tab
+  readonly questionTypeItems: { key: string; label: string }[] = [
+    { key: 'multichoice', label: 'Multiple choice' },
+    { key: 'truefalse', label: 'True/False' },
+    { key: 'shortanswer', label: 'Short answer' },
+    { key: 'match', label: 'Matching' },
+    { key: 'ddwtos', label: 'Drag and drop into text' },
+    { key: 'ddimageortext', label: 'Drag and drop onto image' },
+    { key: 'ddmarker', label: 'Drag and drop markers' },
+    { key: 'gapfill', label: 'Gapfill' },
+    { key: 'essay', label: 'Essay' }
+  ];
+
+  // People tab filters & pagination
+  userSearchKeyword = signal('');
+  filterRole = signal('');
+  filterSignIn = signal<'' | 'on' | 'off'>('');
+  page = signal(0);
+  readonly pageSize = 10;
+
+  // People side-pane editor
+  editingPersonId = signal<string | null>(null);
+  editDraft = signal<EditPersonDraft | null>(null);
+  editOriginalSnapshot = signal<string>('');
+  showExtraPermissions = signal(false);
+
+  // Roles side-pane editor
+  roleDraft = signal<EditRoleDraft | null>(null);
+
+  // Pay and costs state
+  payForm = signal<PayFormState>(this.toPayFormState(DEFAULT_COMPENSATION_SETTINGS));
+  savedPayForm = signal<PayFormState>(this.toPayFormState(DEFAULT_COMPENSATION_SETTINGS));
+  exWritten = signal('20');
+  exChecked = signal('10');
+  exQType = signal('multichoice');
+
+  // Header helper getters
+  get currentUserInitial(): string {
+    const name = (this.supabaseService.currentUserProfile()?.full_name || this.supabaseService.currentUserName || 'S').trim();
+    return name ? name.substring(0, 1).toUpperCase() : 'S';
+  }
+
+  get currentUserDisplayName(): string {
+    return this.supabaseService.currentUserProfile()?.full_name || this.supabaseService.currentUserName || 'Super Admin User';
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscapeKey() {
+    this.showAppsMenu.set(false);
+    this.showProfileMenu.set(false);
+  }
+
+  closeMenus() {
+    this.showAppsMenu.set(false);
+    this.showProfileMenu.set(false);
+  }
+
+  toggleAppsMenu() {
+    const next = !this.showAppsMenu();
+    this.showAppsMenu.set(next);
+    if (next) this.showProfileMenu.set(false);
+  }
+
+  toggleProfileMenu() {
+    const next = !this.showProfileMenu();
+    this.showProfileMenu.set(next);
+    if (next) this.showAppsMenu.set(false);
+  }
+
+  switchTab(tab: 'users' | 'roles' | 'compensation') {
+    this.currentView.set(tab);
+    this.editingPersonId.set(null);
+    this.editDraft.set(null);
+    this.roleDraft.set(null);
+    this.statusBanner.set('');
+    if (tab !== 'compensation') {
+      // Discard unsaved pay form edits if switching away? Keep saved state synced
+      this.payForm.set(this.clonePayState(this.savedPayForm()));
+    }
+  }
+
+  // Canonical role helpers
+  getRoleLabel(roleKey: string): string {
+    const found = this.customRoles().find(r => r.name === roleKey);
+    if (found?.label) return found.label;
+    const builtins: Record<string, string> = {
+      super_admin: 'Super admin',
+      admin: 'Admin',
+      qa_auditor: 'QA auditor',
+      teacher: 'Teacher',
+      assistant_teacher: 'Assistant teacher'
+    };
+    if (builtins[roleKey]) return builtins[roleKey];
+    return roleKey
+      .split('_')
+      .filter(Boolean)
+      .map((w, i) => (i === 0 ? w.charAt(0).toUpperCase() + w.slice(1) : w))
+      .join(' ');
+  }
+
+  getRoleDefaultPermissions(roleKey: string): string[] {
+    const found = this.customRoles().find(r => r.name === roleKey);
+    if (found) return found.permissions || [];
+    const fallback = this.getDefaultRoles().find(r => r.name === roleKey);
+    return fallback?.permissions || [];
+  }
+
+  getRoleCanSummary(roleKey: string): string {
+    const perms = this.getRoleDefaultPermissions(roleKey);
+    if (!perms.length) return 'Can: view assigned items.';
+    const names = perms
+      .map(k => this.availablePermissions.find(p => p.key === k)?.name.toLowerCase() || k.replace(/_/g, ' '))
+      .join(', ');
+    return `Can: ${names}.`;
+  }
+
+  isBuiltInRole(roleKey: string): boolean {
+    return BUILTIN_ROLE_KEYS.includes(roleKey);
+  }
+
+  // Full list of people combining profiles + user_roles + registry
+  allPeople = computed<PersonRow[]>(() => {
     const profiles = this.allProfiles();
-    
-    return profiles.filter(p => {
-      const emailMatch = p.email?.toLowerCase().includes(search);
-      const nameMatch = p.full_name?.toLowerCase().includes(search);
-      return !search || emailMatch || nameMatch;
-    }).map(p => {
-      const reg = this.registryUsers()[p.id];
-      const isSuspended = p.account_status === 'suspended' || p.bio === 'suspended' || reg?.approval_status === 'suspended';
-      const isPending = p.account_status === 'pending' || p.bio === 'pending' || reg?.approval_status === 'pending';
-      
+    const dbRoles = this.dbUserRoles();
+    const registry = this.registryUsers();
+
+    return profiles.map(p => {
+      const reg = registry[p.id];
+      const dbRole = dbRoles[p.id];
+      const role =
+        (dbRole === 'admin' && reg?.role === 'super_admin')
+          ? 'super_admin'
+          : (dbRole || reg?.role || 'teacher');
+
+      const isSuspended =
+        p.account_status === 'suspended' ||
+        p.bio === 'suspended' ||
+        reg?.approval_status === 'suspended';
+      const isPending =
+        !isSuspended &&
+        (p.account_status === 'pending' ||
+          p.bio === 'pending' ||
+          reg?.approval_status === 'pending');
+
+      const canSignIn = !isSuspended && !isPending;
+      const roleDefaults = new Set(this.getRoleDefaultPermissions(role));
+      const directPerms = (reg?.permissions || []).filter(k => !roleDefaults.has(k));
+      const fullName = (p.full_name || reg?.full_name || p.email?.split('@')[0] || 'Unnamed user').trim();
+      const email = p.email || reg?.email || '';
+      // Avoid displaying internal role keys as department if legacy code saved role into department
+      const rawDept = (p.department || '').trim();
+      const department = DB_ALLOWED_ROLES.has(rawDept) ? '' : rawDept;
+      const roleLabel = this.getRoleLabel(role);
+      const initials = fullName
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((w: string) => w[0])
+        .join('')
+        .slice(0, 2)
+        .toUpperCase() || 'U';
+
+      const extraText = directPerms.length
+        ? ` + ${directPerms.length} extra ${directPerms.length === 1 ? 'permission' : 'permissions'}`
+        : '';
+      const deptPart = department ? `, ${department}` : '';
+      const signInText = isPending ? 'Pending approval' : (canSignIn ? 'Can sign in' : 'Cannot sign in');
+
       return {
-        ...p,
-        role: reg?.role || p.department || 'teacher',
-        permissions: reg?.permissions || [],
+        id: p.id,
+        email,
+        full_name: fullName,
+        avatar_url: p.avatar_url || '',
+        department,
+        role,
+        roleLabel,
+        specialization: Array.isArray(p.specialization) ? p.specialization : (reg?.specialization || []),
+        permissions: directPerms,
+        extraPermissionsCount: directPerms.length,
         isSuspended,
         isPending,
-        status: isSuspended ? 'suspended' : (isPending ? 'pending' : 'approved')
+        canSignIn,
+        initials,
+        mobileInfo: `${roleLabel}${extraText}${deptPart}. ${signInText}`
       };
     });
+  });
+
+  // Filtered people list
+  filteredPeople = computed<PersonRow[]>(() => {
+    const q = this.userSearchKeyword().trim().toLowerCase();
+    const roleFilter = this.filterRole();
+    const signInFilter = this.filterSignIn();
+
+    return this.allPeople().filter(p => {
+      const matchesSearch = !q || `${p.full_name} ${p.email}`.toLowerCase().includes(q);
+      const matchesRole = !roleFilter || p.role === roleFilter;
+      const matchesSignIn =
+        !signInFilter ||
+        (signInFilter === 'on' ? p.canSignIn : !p.canSignIn);
+      return matchesSearch && matchesRole && matchesSignIn;
+    });
+  });
+
+  totalPages = computed(() => Math.max(1, Math.ceil(this.filteredPeople().length / this.pageSize)));
+
+  currentPageSafe = computed(() => Math.min(this.page(), this.totalPages() - 1));
+
+  pagedPeople = computed<PersonRow[]>(() => {
+    const start = this.currentPageSafe() * this.pageSize;
+    return this.filteredPeople().slice(start, start + this.pageSize);
+  });
+
+  peopleCountText = computed(() => {
+    const total = this.allPeople().length;
+    const shown = this.filteredPeople().length;
+    const word = (n: number) => `${n} ${n === 1 ? 'person' : 'people'}`;
+    return shown === total ? word(shown) : `${shown} of ${total} people`;
+  });
+
+  // Side-pane computed validation for editing a person
+  editFreePermissions = computed(() => {
+    const d = this.editDraft();
+    if (!d) return [];
+    const included = new Set(this.getRoleDefaultPermissions(d.role));
+    return this.availablePermissions.filter(p => !included.has(p.key));
+  });
+
+  editExtraCount = computed(() => {
+    const d = this.editDraft();
+    if (!d) return 0;
+    const included = new Set(this.getRoleDefaultPermissions(d.role));
+    return d.extraPermissions.filter(k => !included.has(k)).length;
+  });
+
+  editNoSubjectError = computed(() => {
+    const d = this.editDraft();
+    return !!d && !d.allSubjects && d.specialization.length === 0;
+  });
+
+  editLastSuperAdminError = computed(() => {
+    const d = this.editDraft();
+    if (!d) return false;
+    const before = this.allPeople().find(p => p.id === d.id);
+    if (!before || before.role !== 'super_admin' || !before.canSignIn) return false;
+    const otherActiveSuperAdmin = this.allPeople().some(
+      p => p.id !== d.id && p.role === 'super_admin' && p.canSignIn
+    );
+    return !otherActiveSuperAdmin && (d.role !== 'super_admin' || !d.canSignIn);
+  });
+
+  editHasChanges = computed(() => {
+    const d = this.editDraft();
+    if (!d) return false;
+    return this.snapshotDraft(d) !== this.editOriginalSnapshot();
+  });
+
+  canSavePerson = computed(() =>
+    this.editHasChanges() &&
+    !this.editNoSubjectError() &&
+    !this.editLastSuperAdminError() &&
+    !this.savingPerson()
+  );
+
+  // Roles tab computed helpers
+  rolePersonCounts = computed<Record<string, number>>(() => {
+    const counts: Record<string, number> = {};
+    for (const p of this.allPeople()) {
+      counts[p.role] = (counts[p.role] || 0) + 1;
+    }
+    return counts;
+  });
+
+  roleNameDuplicate = computed(() => {
+    const rd = this.roleDraft();
+    if (!rd) return false;
+    const trimmed = rd.name.trim().toLowerCase();
+    if (!trimmed) return false;
+    const slug = this.toRoleSlug(rd.name);
+    return this.customRoles().some(r => {
+      if (rd.editingKey && r.name === rd.editingKey) return false;
+      const lbl = this.getRoleLabel(r.name).toLowerCase();
+      return lbl === trimmed || r.name === slug;
+    });
+  });
+
+  canSaveRole = computed(() => {
+    const rd = this.roleDraft();
+    if (!rd || this.savingRole()) return false;
+    return rd.name.trim().length > 0 && !this.roleNameDuplicate() && rd.permissions.length > 0;
+  });
+
+  roleHelpText = computed(() => {
+    const rd = this.roleDraft();
+    if (!rd) return '';
+    if (!rd.name.trim()) return 'Write a name first.';
+    if (this.roleNameDuplicate()) return 'Use another name.';
+    if (rd.permissions.length === 0) return 'Tick at least one thing.';
+    return '';
+  });
+
+  editingRoleUsersCount = computed(() => {
+    const rd = this.roleDraft();
+    if (!rd?.editingKey) return 0;
+    return this.rolePersonCounts()[rd.editingKey] || 0;
+  });
+
+  // Pay and costs computed helpers
+  payCurrencyChanged = computed(() =>
+    this.payForm().currency !== this.savedPayForm().currency
+  );
+
+  payDirty = computed(() =>
+    JSON.stringify(this.payForm()) !== JSON.stringify(this.savedPayForm())
+  );
+
+  isPayAmountInvalid(raw: string): boolean {
+    const trimmed = String(raw ?? '').trim();
+    if (trimmed === '') return true;
+    const n = Number(trimmed);
+    return !Number.isFinite(n) || n < 0;
+  }
+
+  isOptionalTypeAmountInvalid(raw: string): boolean {
+    const trimmed = String(raw ?? '').trim();
+    if (trimmed === '') return false;
+    const n = Number(trimmed);
+    return !Number.isFinite(n) || n < 0;
+  }
+
+  payHasErrors = computed(() => {
+    const f = this.payForm();
+    if (
+      this.isPayAmountInvalid(f.creatorRate) ||
+      this.isPayAmountInvalid(f.reviewerRate) ||
+      this.isPayAmountInvalid(f.approverRate)
+    ) {
+      return true;
+    }
+    if (f.rateMode === 'qtype') {
+      return this.questionTypeItems.some(item =>
+        this.isOptionalTypeAmountInvalid(f.qtypeRates[item.key] || '')
+      );
+    }
+    return false;
+  });
+
+  canSavePay = computed(() =>
+    this.payDirty() && !this.payHasErrors() && !this.savingCompensation()
+  );
+
+  payStatusHelp = computed(() => {
+    if (this.payHasErrors()) return 'Fix the marked amounts first.';
+    if (this.payDirty()) return 'You have changes that are not saved.';
+    return 'No changes to save.';
+  });
+
+  payUnitLabel = computed(() =>
+    this.payForm().currency === 'USD' ? 'US dollars' : 'riel'
+  );
+
+  formatCash(amount: number): string {
+    if (this.payForm().currency === 'USD') {
+      return `$${amount.toFixed(2)}`;
+    }
+    return `${Math.round(amount).toLocaleString('en-US')} ៛`;
+  }
+
+  payBaseFormatted = computed(() => {
+    const n = Number(this.payForm().creatorRate);
+    return this.formatCash(Number.isFinite(n) && n >= 0 ? n : 0);
+  });
+
+  exampleResult = computed(() => {
+    const f = this.payForm();
+    const w = Math.max(0, Math.floor(Number(this.exWritten()) || 0));
+    const c = Math.max(0, Math.floor(Number(this.exChecked()) || 0));
+    const baseW = Number(f.creatorRate);
+    const fallbackW = Number.isFinite(baseW) && baseW >= 0 ? baseW : 0;
+    let wRate = fallbackW;
+    if (f.rateMode === 'qtype') {
+      const rawType = (f.qtypeRates[this.exQType()] || '').trim();
+      if (rawType !== '' && Number.isFinite(Number(rawType)) && Number(rawType) >= 0) {
+        wRate = Number(rawType);
+      }
+    }
+    const baseC = Number(f.reviewerRate);
+    const cRate = Number.isFinite(baseC) && baseC >= 0 ? baseC : 0;
+    const total = w * wRate + c * cRate;
+    return {
+      totalFormatted: this.formatCash(total),
+      breakdown: `${w} written × ${this.formatCash(wRate)} + ${c} checked × ${this.formatCash(cRate)}`
+    };
   });
 
   ngOnInit() {
@@ -173,59 +537,6 @@ export class SuperAdminDashboardComponent implements OnInit {
     }
   }
 
-  async loadCompensationSettings() {
-    try {
-      const settings = await this.supabaseService.getCompensationSettings();
-      this.compensationForm = {
-        ...settings,
-        qtypeRates: {
-          ...DEFAULT_COMPENSATION_SETTINGS.qtypeRates,
-          ...(settings.qtypeRates || {})
-        }
-      };
-    } catch (e) {
-      console.warn('Failed to load compensation settings in super-admin:', e);
-    }
-  }
-
-  async saveCompensationSettings() {
-    this.savingCompensation.set(true);
-    try {
-      // Auto-update currency symbol based on chosen currency code
-      if (this.compensationForm.currency === 'USD') {
-        this.compensationForm.currencySymbol = '$';
-      } else if (this.compensationForm.currency === 'KHR') {
-        this.compensationForm.currencySymbol = '៛';
-      }
-
-      const success = await this.supabaseService.saveCompensationSettings(this.compensationForm);
-      if (success) {
-        this.showToast('Compensation & Cost rates updated successfully!', 'success');
-      } else {
-        throw new Error('Database save returned failure.');
-      }
-    } catch (err: any) {
-      this.showToast('Failed to save compensation rates: ' + err.message, 'error');
-    } finally {
-      this.savingCompensation.set(false);
-    }
-  }
-
-  onCurrencyChange(newCurrency: string) {
-    this.compensationForm.currency = newCurrency;
-    if (newCurrency === 'USD') {
-      this.compensationForm.currencySymbol = '$';
-      if (this.compensationForm.creatorBaseRate > 100) this.compensationForm.creatorBaseRate = 0.50;
-      if (this.compensationForm.reviewerBaseRate > 100) this.compensationForm.reviewerBaseRate = 0.25;
-      if (this.compensationForm.approverBaseRate > 100) this.compensationForm.approverBaseRate = 0.10;
-    } else if (newCurrency === 'KHR') {
-      this.compensationForm.currencySymbol = '៛';
-      if (this.compensationForm.creatorBaseRate < 10) this.compensationForm.creatorBaseRate = 2000;
-      if (this.compensationForm.reviewerBaseRate < 10) this.compensationForm.reviewerBaseRate = 1000;
-      if (this.compensationForm.approverBaseRate < 10) this.compensationForm.approverBaseRate = 500;
-    }
-  }
-
   async loadCategories() {
     try {
       const { data, error } = await this.supabaseService.db
@@ -241,268 +552,454 @@ export class SuperAdminDashboardComponent implements OnInit {
   }
 
   async loadUsersAndConfig() {
-    // 1. Fetch DB Profiles
-    const { data: dbProfiles, error: pErr } = await this.supabaseService.db
-      .from('profiles')
-      .select('*')
-      .order('full_name', { ascending: true });
-    if (pErr) throw pErr;
+    const [profilesRes, rolesRes, metadata] = await Promise.all([
+      this.supabaseService.db.from('profiles').select('*').order('full_name', { ascending: true }),
+      this.supabaseService.db.from('user_roles').select('user_id, role'),
+      this.supabaseService.getSystemMetadata()
+    ]);
 
-    // 2. Fetch system configuration metadata row
-    const metadata = await this.supabaseService.getSystemMetadata();
-    
-    // Parse roles and user registry
-    const usersRegistry = metadata.users || {};
-    const rolesList = metadata.customRoles || this.getDefaultRoles();
-    
+    if (profilesRes.error) throw profilesRes.error;
+
+    const dbRolesMap: Record<string, string> = {};
+    for (const r of rolesRes.data || []) {
+      dbRolesMap[r.user_id] = r.role;
+    }
+
+    const usersRegistry = metadata?.users || {};
+    const storedRoles: CustomRole[] = Array.isArray(metadata?.customRoles) && metadata.customRoles.length > 0
+      ? metadata.customRoles
+      : this.getDefaultRoles();
+
+    // Ensure all 4 built-in roles exist in order, followed by custom roles
+    const defaults = this.getDefaultRoles();
+    const customOnly = storedRoles
+      .filter(r => !BUILTIN_ROLE_KEYS.includes(r.name))
+      .map(r => ({ ...r, builtIn: false }));
+
+    this.dbUserRoles.set(dbRolesMap);
     this.registryUsers.set(usersRegistry);
-    this.customRoles.set(rolesList);
-    this.allProfiles.set(dbProfiles || []);
+    this.customRoles.set([...defaults, ...customOnly]);
+    this.allProfiles.set(profilesRes.data || []);
   }
 
   getDefaultRoles(): CustomRole[] {
     return [
-      { name: 'super_admin', description: 'Full system privileges, user administration, and role customization.', permissions: ['manage_users', 'manage_roles', 'create_question', 'edit_question', 'review_question', 'manage_categories', 'manage_tags', 'view_audit_logs'] },
-      { name: 'admin', description: 'System administration, question reviewing, category auditing, and logs view.', permissions: ['review_question', 'manage_categories', 'manage_tags', 'view_audit_logs'] },
-      { name: 'teacher', description: 'Senior educator role, drafting questions and managing category banks.', permissions: ['create_question', 'edit_question', 'review_question'] },
-      { name: 'assistant_teacher', description: 'Junior educator role, draft-only access to question banks.', permissions: ['create_question'] }
+      {
+        name: 'super_admin',
+        label: 'Super admin',
+        description: 'Everything, with people and roles.',
+        permissions: ['manage_users', 'manage_roles', 'create_question', 'edit_question', 'review_question', 'manage_categories', 'manage_tags', 'view_audit_logs'],
+        builtIn: true
+      },
+      {
+        name: 'admin',
+        label: 'Admin',
+        description: 'Checks questions and keeps the system in order.',
+        permissions: ['review_question', 'manage_categories', 'manage_tags', 'view_audit_logs'],
+        builtIn: true
+      },
+      {
+        name: 'teacher',
+        label: 'Teacher',
+        description: 'Writes and checks questions.',
+        permissions: ['create_question', 'edit_question', 'review_question'],
+        builtIn: true
+      },
+      {
+        name: 'assistant_teacher',
+        label: 'Assistant teacher',
+        description: 'Only writes drafts.',
+        permissions: ['create_question'],
+        builtIn: true
+      }
     ];
   }
 
-  // Toggles active/suspended access status of a user
-  async toggleUserStatus(profile: any) {
-    this.loading.set(true);
-    const newStatus = profile.isSuspended ? 'approved' : 'suspended';
-    
-    try {
-      // 1. Update profiles table (sync both dedicated account_status and legacy bio)
-      const accountStatus = newStatus === 'suspended' ? 'suspended' : 'active';
-      const { error: dbErr } = await this.supabaseService.db
-        .from('profiles')
-        .update({ account_status: accountStatus, bio: newStatus })
-        .eq('id', profile.id);
-      if (dbErr) {
-        // Graceful fallback if account_status column is not yet migrated
-        const { error: legacyErr } = await this.supabaseService.db
-          .from('profiles')
-          .update({ bio: newStatus })
-          .eq('id', profile.id);
-        if (legacyErr) throw legacyErr;
-      }
+  // ==================== PEOPLE EDITOR ====================
 
-      // 2. Update registry metadata row
-      const metadata = await this.supabaseService.getSystemMetadata();
-      if (!metadata.users) metadata.users = {};
-      
-      if (!metadata.users[profile.id]) {
-        metadata.users[profile.id] = {
-          id: profile.id,
-          email: profile.email,
-          full_name: profile.full_name || 'Anonymous',
-          role: profile.role,
-          specialization: profile.specialization || [],
-          permissions: [],
-          approval_status: newStatus
-        };
-      } else {
-        metadata.users[profile.id].approval_status = newStatus;
-      }
-      
-      await this.supabaseService.saveSystemMetadata(metadata);
-      this.showToast(`User account status updated to: ${newStatus === 'suspended' ? 'Disabled' : 'Enabled'}`, 'success');
-      await this.loadUsersAndConfig();
-    } catch (err: any) {
-      this.showToast('Failed to toggle status: ' + err.message, 'error');
-    } finally {
-      this.loading.set(false);
-    }
+  private snapshotDraft(d: EditPersonDraft): string {
+    return JSON.stringify({
+      role: d.role,
+      department: d.department.trim(),
+      allSubjects: d.allSubjects,
+      specialization: d.allSubjects ? [] : [...d.specialization].sort(),
+      extraPermissions: [...d.extraPermissions].sort(),
+      canSignIn: d.canSignIn
+    });
   }
 
-  // Open user edit modal
-  editUser(profile: any) {
-    this.editingUser.set(profile);
-    const reg = this.registryUsers()[profile.id];
-    
-    this.userForm = {
-      email: profile.email || '',
-      fullName: profile.full_name || '',
-      role: profile.role || 'teacher',
-      specialization: profile.specialization || [],
-      permissions: reg?.permissions || []
+  openEditPerson(person: PersonRow) {
+    const hasCustomSubjects = person.specialization.length > 0;
+    const draft: EditPersonDraft = {
+      id: person.id,
+      name: person.full_name,
+      email: person.email,
+      role: person.role,
+      department: person.department,
+      allSubjects: !hasCustomSubjects,
+      specialization: [...person.specialization],
+      extraPermissions: [...person.permissions],
+      canSignIn: person.canSignIn
     };
-    
-    this.showEditUserModal.set(true);
+    this.editingPersonId.set(person.id);
+    this.editDraft.set(draft);
+    this.editOriginalSnapshot.set(this.snapshotDraft(draft));
+    this.showExtraPermissions.set(person.extraPermissionsCount > 0);
+    this.statusBanner.set('');
   }
 
-  toggleSpecialization(catId: string) {
-    const idx = this.userForm.specialization.indexOf(catId);
-    if (idx > -1) {
-      this.userForm.specialization.splice(idx, 1);
+  closeEditPerson() {
+    this.editingPersonId.set(null);
+    this.editDraft.set(null);
+  }
+
+  updateEditDraft(patch: Partial<EditPersonDraft>) {
+    const cur = this.editDraft();
+    if (!cur) return;
+    this.editDraft.set({ ...cur, ...patch });
+  }
+
+  toggleAllSubjects() {
+    const cur = this.editDraft();
+    if (!cur) return;
+    if (cur.allSubjects) {
+      this.editDraft.set({ ...cur, allSubjects: false, specialization: [] });
     } else {
-      this.userForm.specialization.push(catId);
+      this.editDraft.set({ ...cur, allSubjects: true, specialization: [] });
     }
   }
 
-  togglePermission(permKey: string) {
-    const idx = this.userForm.permissions.indexOf(permKey);
-    if (idx > -1) {
-      this.userForm.permissions.splice(idx, 1);
-    } else {
-      this.userForm.permissions.push(permKey);
-    }
+  toggleDraftSubject(catId: string) {
+    const cur = this.editDraft();
+    if (!cur) return;
+    const has = cur.specialization.includes(catId);
+    const next = has
+      ? cur.specialization.filter(id => id !== catId)
+      : [...cur.specialization, catId];
+    this.editDraft.set({ ...cur, specialization: next });
   }
 
-  // Updates user profile, role, specializations, and direct permissions override
-  async saveUserChanges() {
-    const target = this.editingUser();
-    if (!target) return;
+  toggleDraftExtraPermission(permKey: string) {
+    const cur = this.editDraft();
+    if (!cur) return;
+    const has = cur.extraPermissions.includes(permKey);
+    const next = has
+      ? cur.extraPermissions.filter(k => k !== permKey)
+      : [...cur.extraPermissions, permKey];
+    this.editDraft.set({ ...cur, extraPermissions: next });
+  }
 
-    this.loading.set(true);
-    const f = this.userForm;
-    
+  async savePersonChanges() {
+    const d = this.editDraft();
+    if (!d || !this.canSavePerson()) return;
+
+    const before = this.allPeople().find(p => p.id === d.id);
+    this.savingPerson.set(true);
     try {
-      // 1. Sync relationally in database (Clean role for check constraint: admin/teacher/assistant_teacher)
-      let cleanRole = f.role;
-      if (cleanRole !== 'admin' && cleanRole !== 'teacher' && cleanRole !== 'assistant_teacher') {
-        cleanRole = 'teacher'; // Bypasses check constraint but remains correct in metadata
-      }
-      
+      // 1. Update public.user_roles with canonical DB role
+      const dbRole = DB_ALLOWED_ROLES.has(d.role) ? d.role : 'teacher';
       const { error: roleErr } = await this.supabaseService.db
         .from('user_roles')
-        .upsert({ user_id: target.id, role: cleanRole }, { onConflict: 'user_id' });
+        .upsert({ user_id: d.id, role: dbRole }, { onConflict: 'user_id' });
       if (roleErr) throw roleErr;
+
+      // 2. Update public.profiles (department, specialization, account_status)
+      const finalSubjects = d.allSubjects ? [] : d.specialization;
+      const accountStatus = d.canSignIn ? 'active' : 'suspended';
+      const approvalStatus: 'approved' | 'suspended' = d.canSignIn ? 'approved' : 'suspended';
 
       const { error: profErr } = await this.supabaseService.db
         .from('profiles')
         .upsert({
-          id: target.id,
-          full_name: f.fullName,
-          specialization: f.specialization,
-          department: f.role, // Safe custom role label in department!
+          id: d.id,
+          email: d.email,
+          full_name: d.name,
+          department: d.department.trim(),
+          specialization: finalSubjects,
+          account_status: accountStatus,
           updated_at: new Date().toISOString()
         }, { onConflict: 'id' });
-      if (profErr) throw profErr;
 
-      // 2. Sync to central system metadata row
+      if (profErr) {
+        // Fallback if account_status column is not yet migrated
+        const { error: fallbackErr } = await this.supabaseService.db
+          .from('profiles')
+          .upsert({
+            id: d.id,
+            email: d.email,
+            full_name: d.name,
+            department: d.department.trim(),
+            specialization: finalSubjects,
+            bio: approvalStatus,
+            updated_at: new Date().toISOString()
+          }, { onConflict: 'id' });
+        if (fallbackErr) throw fallbackErr;
+      }
+
+      // 3. Sync central system metadata registry
+      const roleDefaults = new Set(this.getRoleDefaultPermissions(d.role));
+      const cleanExtras = d.extraPermissions.filter(k => !roleDefaults.has(k));
+
       const metadata = await this.supabaseService.getSystemMetadata();
       if (!metadata.users) metadata.users = {};
-      
-      metadata.users[target.id] = {
-        id: target.id,
-        email: target.email,
-        full_name: f.fullName,
-        role: f.role,
-        specialization: f.specialization,
-        permissions: f.permissions,
-        approval_status: target.isSuspended ? 'suspended' : (target.isPending ? 'pending' : 'approved')
+      metadata.users[d.id] = {
+        id: d.id,
+        email: d.email,
+        full_name: d.name,
+        role: d.role,
+        specialization: finalSubjects,
+        permissions: cleanExtras,
+        approval_status: approvalStatus
       };
-      
       await this.supabaseService.saveSystemMetadata(metadata);
-      
-      this.showToast(`User settings for ${f.fullName} saved successfully`, 'success');
-      this.showEditUserModal.set(false);
-      this.editingUser.set(null);
+
+      const bannerMsg =
+        before?.canSignIn && !d.canSignIn
+          ? `${d.name} cannot sign in now.`
+          : !before?.canSignIn && d.canSignIn
+            ? `${d.name} can sign in again.`
+            : `${d.name} saved.`;
+
+      this.closeEditPerson();
       await this.loadUsersAndConfig();
+      this.statusBanner.set(bannerMsg);
     } catch (err: any) {
       this.showToast('Failed to save changes: ' + err.message, 'error');
     } finally {
-      this.loading.set(false);
+      this.savingPerson.set(false);
     }
   }
 
-  // Dynamic Roles management
-  async registerNewRole() {
-    if (!this.roleForm.name) {
-      this.showToast('Role name is required.', 'error');
-      return;
-    }
-    
-    this.loading.set(true);
-    const rName = this.roleForm.name.toLowerCase().replace(/\s+/g, '_');
-    
-    try {
-      const metadata = await this.supabaseService.getSystemMetadata();
-      if (!metadata.customRoles) metadata.customRoles = this.getDefaultRoles();
-      
-      // Check duplicate
-      if (metadata.customRoles.some((r: any) => r.name === rName)) {
-        throw new Error('A role with this name already exists.');
-      }
-      
-      metadata.customRoles.push({
-        name: rName,
-        description: this.roleForm.description || 'Custom defined role.',
-        permissions: this.roleForm.permissions
-      });
-      
-      await this.supabaseService.saveSystemMetadata(metadata);
-      this.showToast(`Custom role "${rName}" created successfully!`, 'success');
-      this.showAddRoleModal.set(false);
-      
-      // Reset form
-      this.roleForm = { name: '', description: '', permissions: [] };
-      await this.loadUsersAndConfig();
-    } catch (err: any) {
-      this.showToast(err.message, 'error');
-    } finally {
-      this.loading.set(false);
-    }
+  // ==================== ROLES EDITOR ====================
+
+  private toRoleSlug(name: string): string {
+    return name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'custom_role';
   }
 
-  async deleteRole(roleName: string) {
-    if (['super_admin', 'admin', 'teacher', 'assistant_teacher'].includes(roleName)) {
-      this.showToast('Cannot delete default system roles.', 'error');
-      return;
-    }
+  openAddRole() {
+    this.statusBanner.set('');
+    this.roleDraft.set({
+      editingKey: null,
+      name: '',
+      description: '',
+      permissions: []
+    });
+  }
 
-    this.loading.set(true);
+  openEditRole(role: CustomRole) {
+    if (this.isBuiltInRole(role.name)) return;
+    this.statusBanner.set('');
+    this.roleDraft.set({
+      editingKey: role.name,
+      name: this.getRoleLabel(role.name),
+      description: role.description || '',
+      permissions: [...(role.permissions || [])]
+    });
+  }
+
+  closeRoleEditor() {
+    this.roleDraft.set(null);
+  }
+
+  updateRoleDraft(patch: Partial<EditRoleDraft>) {
+    const cur = this.roleDraft();
+    if (!cur) return;
+    this.roleDraft.set({ ...cur, ...patch });
+  }
+
+  toggleRoleDraftPermission(permKey: string) {
+    const cur = this.roleDraft();
+    if (!cur) return;
+    const has = cur.permissions.includes(permKey);
+    const next = has
+      ? cur.permissions.filter(k => k !== permKey)
+      : [...cur.permissions, permKey];
+    this.roleDraft.set({ ...cur, permissions: next });
+  }
+
+  async saveRoleChanges() {
+    const rd = this.roleDraft();
+    if (!rd || !this.canSaveRole()) return;
+
+    this.savingRole.set(true);
+    const displayName = rd.name.trim();
+    const newSlug = this.toRoleSlug(displayName);
     try {
       const metadata = await this.supabaseService.getSystemMetadata();
-      if (!metadata.customRoles) metadata.customRoles = this.getDefaultRoles();
-      
-      metadata.customRoles = metadata.customRoles.filter((r: any) => r.name !== roleName);
-      
-      // Downgrade any users holding this custom role to default teacher
-      if (metadata.users) {
-        for (const uid of Object.keys(metadata.users)) {
-          if (metadata.users[uid].role === roleName) {
-            metadata.users[uid].role = 'teacher';
+      const existing: CustomRole[] = Array.isArray(metadata.customRoles) && metadata.customRoles.length > 0
+        ? metadata.customRoles
+        : this.getDefaultRoles();
+
+      if (rd.editingKey) {
+        metadata.customRoles = existing.map(r =>
+          r.name === rd.editingKey
+            ? {
+                ...r,
+                name: newSlug,
+                label: displayName,
+                description: rd.description.trim(),
+                permissions: rd.permissions,
+                builtIn: false
+              }
+            : r
+        );
+        // Update any users referencing the old role key
+        if (rd.editingKey !== newSlug && metadata.users) {
+          for (const uid of Object.keys(metadata.users)) {
+            if (metadata.users[uid].role === rd.editingKey) {
+              metadata.users[uid].role = newSlug;
+            }
           }
         }
+      } else {
+        metadata.customRoles = [
+          ...existing,
+          {
+            name: newSlug,
+            label: displayName,
+            description: rd.description.trim(),
+            permissions: rd.permissions,
+            builtIn: false
+          }
+        ];
       }
-      
+
       await this.supabaseService.saveSystemMetadata(metadata);
-      this.showToast(`Role "${roleName}" has been successfully removed.`, 'success');
+      this.closeRoleEditor();
       await this.loadUsersAndConfig();
+      this.statusBanner.set(`“${displayName}” saved.`);
+    } catch (err: any) {
+      this.showToast('Failed to save role: ' + err.message, 'error');
+    } finally {
+      this.savingRole.set(false);
+    }
+  }
+
+  async deleteEditingRole() {
+    const rd = this.roleDraft();
+    if (!rd?.editingKey || this.isBuiltInRole(rd.editingKey)) return;
+    if (this.editingRoleUsersCount() > 0) return;
+
+    const deletedLabel = this.getRoleLabel(rd.editingKey);
+    this.savingRole.set(true);
+    try {
+      const metadata = await this.supabaseService.getSystemMetadata();
+      const existing: CustomRole[] = Array.isArray(metadata.customRoles)
+        ? metadata.customRoles
+        : this.getDefaultRoles();
+      metadata.customRoles = existing.filter(r => r.name !== rd.editingKey);
+      await this.supabaseService.saveSystemMetadata(metadata);
+      this.closeRoleEditor();
+      await this.loadUsersAndConfig();
+      this.statusBanner.set(`“${deletedLabel}” deleted.`);
     } catch (err: any) {
       this.showToast('Failed to delete role: ' + err.message, 'error');
     } finally {
-      this.loading.set(false);
+      this.savingRole.set(false);
     }
   }
 
-  toggleFormRolePermission(permKey: string) {
-    const idx = this.roleForm.permissions.indexOf(permKey);
-    if (idx > -1) {
-      this.roleForm.permissions.splice(idx, 1);
-    } else {
-      this.roleForm.permissions.push(permKey);
+  // ==================== PAY AND COSTS ====================
+
+  private toPayFormState(s: CompensationSettings): PayFormState {
+    const qtypeRates: Record<string, string> = {};
+    for (const item of this.questionTypeItems) {
+      const val = s.qtypeRates?.[item.key];
+      qtypeRates[item.key] = val !== undefined && val !== null && !isNaN(Number(val)) ? String(val) : '';
+    }
+    return {
+      currency: s.currency === 'KHR' ? 'KHR' : 'USD',
+      rateMode: s.rateMode === 'qtype' ? 'qtype' : 'flat',
+      showEarningsToTeachers: !!s.showEarningsToTeachers,
+      creatorRate: String(s.creatorBaseRate ?? 5),
+      reviewerRate: String(s.reviewerBaseRate ?? 1),
+      approverRate: String(s.approverBaseRate ?? 0.5),
+      qtypeRates
+    };
+  }
+
+  private clonePayState(state: PayFormState): PayFormState {
+    return {
+      ...state,
+      qtypeRates: { ...state.qtypeRates }
+    };
+  }
+
+  async loadCompensationSettings() {
+    try {
+      const settings = await this.supabaseService.getCompensationSettings();
+      const formState = this.toPayFormState(settings);
+      this.payForm.set(this.clonePayState(formState));
+      this.savedPayForm.set(this.clonePayState(formState));
+    } catch (e) {
+      console.warn('Failed to load compensation settings in super-admin:', e);
     }
   }
 
-  // General helpers
-  getSpecializationNames(specIds: string[]): string {
-    if (!specIds || specIds.length === 0) return 'None (All Categories)';
-    return specIds
-      .map(id => this.categories().find(c => c.id === id)?.name || id)
-      .join(', ');
+  updatePayForm(patch: Partial<PayFormState>) {
+    this.payForm.set({ ...this.payForm(), ...patch });
+    this.statusBanner.set('');
   }
 
-  showToast(detail: string, severity: 'success' | 'error' | 'info' = 'success', summary = 'Super Admin Panel') {
+  updatePayQTypeRate(key: string, val: string) {
+    const cur = this.payForm();
+    this.payForm.set({
+      ...cur,
+      qtypeRates: { ...cur.qtypeRates, [key]: val }
+    });
+    this.statusBanner.set('');
+  }
+
+  undoPayChanges() {
+    this.payForm.set(this.clonePayState(this.savedPayForm()));
+    this.statusBanner.set('');
+  }
+
+  async saveCompensationSettings() {
+    if (!this.canSavePay()) return;
+    this.savingCompensation.set(true);
+    try {
+      const f = this.payForm();
+      const qtypeRatesNum: Record<string, number> = {};
+      for (const item of this.questionTypeItems) {
+        const raw = (f.qtypeRates[item.key] || '').trim();
+        if (raw !== '' && Number.isFinite(Number(raw)) && Number(raw) >= 0) {
+          qtypeRatesNum[item.key] = Number(raw);
+        }
+      }
+
+      const payload: CompensationSettings = {
+        ...DEFAULT_COMPENSATION_SETTINGS,
+        currency: f.currency,
+        currencySymbol: f.currency === 'KHR' ? '៛' : '$',
+        rateMode: f.rateMode,
+        showEarningsToTeachers: f.showEarningsToTeachers,
+        creatorBaseRate: Number(f.creatorRate),
+        reviewerBaseRate: Number(f.reviewerRate),
+        approverBaseRate: Number(f.approverRate),
+        qtypeRates: qtypeRatesNum
+      };
+
+      const success = await this.supabaseService.saveCompensationSettings(payload);
+      if (!success) throw new Error('Database save returned failure.');
+
+      this.savedPayForm.set(this.clonePayState(f));
+      this.statusBanner.set('Pay settings saved.');
+    } catch (err: any) {
+      this.showToast('Failed to save pay settings: ' + err.message, 'error');
+    } finally {
+      this.savingCompensation.set(false);
+    }
+  }
+
+  // ==================== COMMON ====================
+
+  showToast(detail: string, severity: 'success' | 'error' | 'info' = 'success', summary = 'Super Admin') {
     this.messageService.add({ severity, summary, detail });
   }
 
   async signOut() {
+    this.closeMenus();
     await this.supabaseService.auth.signOut();
     this.router.navigate(['/auth']);
   }
