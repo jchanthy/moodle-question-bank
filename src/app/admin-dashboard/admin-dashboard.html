@@ -776,7 +776,7 @@
             (ngModelChange)="releaseSelectedCategoryId.set(+$event)">
             <option [value]="0">{{ releaseLoadingCategories() ? 'Loading categories...' : 'Choose a category' }}</option>
             <option *ngFor="let cat of releaseMoodleCategories()" [value]="cat.id">
-              {{ cat.name }} ({{ cat.questioncount }})
+              {{ cat.fullPath || cat.name }} ({{ cat.questioncount }})
             </option>
           </select>
         </label>

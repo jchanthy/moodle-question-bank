@@ -26,6 +26,8 @@ export interface MoodleCategoryItem {
   name: string;
   parent: number;
   questioncount: number;
+  fullPath?: string;
+  depth?: number;
 }
 
 export interface ResolvedCourseTarget {
@@ -149,6 +151,78 @@ export class MoodleSyncService {
     return res.courses || [];
   }
 
+  /**
+   * Sort Moodle categories into their true parent -> child tree order (matching Moodle's UI)
+   * with natural numeric sorting (1.CE, 2.OE, ..., 10.DL) and compute `fullPath` ("Main / Sub").
+   */
+  formatMoodleCategories(raw: MoodleCategoryItem[] | undefined | null): MoodleCategoryItem[] {
+    const list = Array.isArray(raw) ? raw : [];
+    if (list.length === 0) return [];
+
+    const byId = new Map<number, MoodleCategoryItem>();
+    for (const c of list) {
+      byId.set(c.id, c);
+    }
+
+    const childrenMap = new Map<number, MoodleCategoryItem[]>();
+    const roots: MoodleCategoryItem[] = [];
+    for (const c of list) {
+      if (c.parent && byId.has(c.parent) && c.parent !== c.id) {
+        if (!childrenMap.has(c.parent)) childrenMap.set(c.parent, []);
+        childrenMap.get(c.parent)!.push(c);
+      } else {
+        roots.push(c);
+      }
+    }
+
+    const sortNaturally = (items: MoodleCategoryItem[]) =>
+      items.sort((a, b) =>
+        (a.name || '').localeCompare(b.name || '', undefined, { numeric: true, sensitivity: 'base' })
+      );
+
+    sortNaturally(roots);
+    for (const arr of childrenMap.values()) {
+      sortNaturally(arr);
+    }
+
+    const result: MoodleCategoryItem[] = [];
+    const visited = new Set<number>();
+
+    const walk = (node: MoodleCategoryItem, ancestorNames: string[], depth: number) => {
+      if (visited.has(node.id)) return;
+      visited.add(node.id);
+
+      const isHiddenTop = depth === 0 && (node.name || '').trim().toLowerCase() === 'top';
+      const nextAncestors = isHiddenTop ? ancestorNames : [...ancestorNames, node.name];
+
+      if (!isHiddenTop) {
+        result.push({
+          ...node,
+          depth: nextAncestors.length - 1,
+          fullPath: nextAncestors.join(' / '),
+        });
+      }
+
+      const kids = childrenMap.get(node.id) || [];
+      for (const child of kids) {
+        walk(child, nextAncestors, isHiddenTop ? depth : depth + 1);
+      }
+    };
+
+    for (const r of roots) {
+      walk(r, [], 0);
+    }
+
+    // Safety fallback for any disconnected/cyclic nodes
+    for (const c of list) {
+      if (!visited.has(c.id)) {
+        result.push({ ...c, depth: 0, fullPath: c.name });
+      }
+    }
+
+    return result;
+  }
+
   async resolveCourseTarget(input: string): Promise<ResolvedCourseTarget> {
     const res = await this.invokeSync<ResolvedCourseTarget & { ok: boolean }>({
       action: 'resolve_course',
@@ -159,7 +233,7 @@ export class MoodleSyncService {
       cmid: res.cmid || 0,
       categoryid: res.categoryid || 0,
       qbanks: res.qbanks || [],
-      categories: res.categories || [],
+      categories: this.formatMoodleCategories(res.categories),
     };
   }
 
@@ -176,7 +250,7 @@ export class MoodleSyncService {
       action: 'list_categories',
       cmid,
     });
-    return res.categories || [];
+    return this.formatMoodleCategories(res.categories);
   }
 
   async pushItems(params: {

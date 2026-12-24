@@ -246,7 +246,7 @@ interface SyncFinishSummary {
                         (ngModelChange)="onSelectSourceMoodleCategory($event)"
                         [disabled]="syncing()">
                         <option *ngFor="let cat of moodleCategories()" [ngValue]="cat.id">
-                          {{ cat.name }} ({{ cat.questioncount }})
+                          {{ cat.fullPath || cat.name }} ({{ cat.questioncount }})
                         </option>
                       </select>
                     </div>
@@ -310,7 +310,7 @@ interface SyncFinishSummary {
                     [disabled]="syncing()">
                     <option [ngValue]="0">Choose a Moodle category</option>
                     <option *ngFor="let cat of moodleCategories()" [ngValue]="cat.id">
-                      {{ cat.name }} ({{ cat.questioncount }})
+                      {{ cat.fullPath || cat.name }} ({{ cat.questioncount }})
                     </option>
                   </select>
                 </section>
@@ -937,7 +937,7 @@ export class MoodleSyncDialogComponent implements OnChanges {
         const courseObj = this.courses().find((c) => c.id === this.selectedCourseId());
         const courseLabel = courseObj?.fullname || courseObj?.shortname || `Course #${this.selectedCourseId()}`;
         const catObj = this.moodleCategories().find((c) => c.id === this.selectedMoodleCategoryId());
-        const catLabel = res.categoryname || catObj?.name || '';
+        const catLabel = catObj?.fullPath || res.categoryname || catObj?.name || '';
         const examLabel = catLabel ? `${courseLabel} — ${catLabel}` : courseLabel;
 
         const chosenById = new Map(chosen.map((q) => [q.id, q]));

@@ -1324,7 +1324,7 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   releaseExamOptions = signal<{ value: string; label: string; courseId?: number }[]>([]);
   releaseLoadingExams = signal(false);
   releaseMoodleCmid = signal<number>(0);
-  releaseMoodleCategories = signal<{ id: number; name: string; questioncount: number }[]>([]);
+  releaseMoodleCategories = signal<{ id: number; name: string; fullPath?: string; depth?: number; questioncount: number }[]>([]);
   releaseSelectedCategoryId = signal<number>(0);
   releaseLoadingCategories = signal(false);
   releaseBusy = signal(false);
@@ -2145,7 +2145,8 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     if (!chosen.length) {
       return 'Tick at least one question.';
     }
-    const catName = this.releaseMoodleCategories().find(c => c.id === this.releaseSelectedCategoryId())?.name;
+    const catObj = this.releaseMoodleCategories().find(c => c.id === this.releaseSelectedCategoryId());
+    const catName = catObj?.fullPath || catObj?.name;
     return catName
       ? `The ticked questions will be uploaded to ${exam} (${catName}).`
       : `The ticked questions will be uploaded to ${exam}.`;
@@ -2185,7 +2186,8 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
 
       // 2. Mark ONLY succeeded questions as released ("In Moodle") in Supabase
       const nowIso = new Date().toISOString();
-      const catName = pushRes.categoryname || this.releaseMoodleCategories().find(c => c.id === categoryid)?.name || '';
+      const catObj = this.releaseMoodleCategories().find(c => c.id === categoryid);
+      const catName = catObj?.fullPath || pushRes.categoryname || catObj?.name || '';
       const examLabel = catName ? `${exam} — ${catName}` : exam;
       const chosenById = new Map(chosen.map(q => [q.id, q]));
       const updatedMap = new Map<string, any>();
