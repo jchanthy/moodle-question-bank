@@ -1408,34 +1408,60 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   getReviewChecks(q: Question): { good: boolean; tag: string; text: string; reason: string }[] {
     const spellErrors = this.getQuestionSpellErrors(q);
     const answers = q.answers || [];
-    const positiveAnswers = answers.filter(a => Number(a?.fraction || 0) > 0);
+    const plainTitle = this.stripHtmlTags(q.question_text || q.name || '');
+    const lowerTitle = plainTitle.toLowerCase();
+
+    const isAnswerFilled = (a: any): boolean => {
+      const raw = String(a?.answer_text || '');
+      return this.stripHtmlTags(raw).length > 0 || /<img\s/i.test(raw);
+    };
+
+    const needsAnswers = q.qtype !== 'essay' && q.qtype !== 'description';
+    const hasInlineCloze = (q.qtype === 'cloze' || q.qtype === 'multianswer') && /\{\d*:[A-Z_]+:[^}]+\}/i.test(q.question_text || '');
+    const emptyAnswerCount = answers.filter(a => !isAnswerFilled(a)).length;
+    const missingAllAnswers = needsAnswers && !hasInlineCloze && answers.length === 0;
+    const hasBlankAnswers = needsAnswers && emptyAnswerCount > 0;
+    const contentOk = !!plainTitle && !missingAllAnswers && !hasBlankAnswers;
+
+    const positiveAnswers = answers.filter(a => Number(a?.fraction || 0) > 0 && isAnswerFilled(a));
     const sumPct = positiveAnswers.reduce(
       (acc, a) => acc + this.normalizeFractionPercent(a?.fraction, answers),
       0
     );
-    const needsScoreCheck = q.qtype === 'multichoice' || q.qtype === 'truefalse';
-    const scoreFull = !needsScoreCheck || answers.length === 0 || sumPct >= 99.5;
+    const needsScoreCheck = ['multichoice', 'truefalse', 'shortanswer', 'numerical', 'cloze', 'multianswer'].includes(q.qtype) && !hasInlineCloze;
+    const hasCorrectAnswer = !needsScoreCheck || positiveAnswers.length > 0;
+    const scoreFull = !needsScoreCheck || (positiveAnswers.length > 0 && sumPct >= 99.5);
 
     const manyCorrect = positiveAnswers.length > 1;
-    const plainTitle = this.stripHtmlTags(q.question_text || q.name || '').toLowerCase();
     const mentionsMultiple =
       !manyCorrect ||
-      plainTitle.includes('ចម្លើយលើសពីមួយ') ||
-      plainTitle.includes('លើសពីមួយ') ||
-      plainTitle.includes('ច្រើនជាងមួយ') ||
-      plainTitle.includes('ចម្លើយទាំងឡាយ') ||
-      plainTitle.includes('ចម្លើយទាំងអស់') ||
-      plainTitle.includes('ទាំងអស់ដែលត្រឹមត្រូវ') ||
-      plainTitle.includes('more than one') ||
-      plainTitle.includes('multiple') ||
-      plainTitle.includes('select all') ||
-      plainTitle.includes('choose all');
+      lowerTitle.includes('ចម្លើយលើសពីមួយ') ||
+      lowerTitle.includes('លើសពីមួយ') ||
+      lowerTitle.includes('ច្រើនជាងមួយ') ||
+      lowerTitle.includes('ចម្លើយទាំងឡាយ') ||
+      lowerTitle.includes('ចម្លើយទាំងអស់') ||
+      lowerTitle.includes('ទាំងអស់ដែលត្រឹមត្រូវ') ||
+      lowerTitle.includes('more than one') ||
+      lowerTitle.includes('multiple') ||
+      lowerTitle.includes('select all') ||
+      lowerTitle.includes('choose all');
 
     const hasCat = !!q.category_id;
     const hasTags = (q.metadata?.tags?.length || 0) > 0;
     const catAndTagsOk = hasCat && hasTags;
 
-    const raw = [
+    const raw: { good: boolean; text: string; reason: string }[] = [
+      {
+        good: contentOk,
+        text: contentOk
+          ? 'Question and answers are written'
+          : (!plainTitle
+              ? 'Missing question text'
+              : missingAllAnswers
+                ? 'No answers added — add answers before approving'
+                : `${emptyAnswerCount} ${emptyAnswerCount === 1 ? 'answer is' : 'answers are'} empty — fill in or remove blank choices`),
+        reason: 'Wrong answer key'
+      },
       {
         good: spellErrors === 0,
         text: spellErrors === 0
@@ -1446,11 +1472,16 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
       {
         good: scoreFull,
         text: scoreFull
-          ? 'Correct answers add up to 100%'
-          : `Correct answers add up to ${Math.round(sumPct)}%. Moodle needs at least 100%`,
-        reason: 'Scores'
-      },
-      {
+          ? (needsScoreCheck ? 'Correct answers add up to 100%' : 'Answer structure looks good')
+          : (!hasCorrectAnswer
+              ? 'No correct answer marked — mark at least one correct answer'
+              : `Correct answers add up to ${Math.round(sumPct)}%. Moodle needs at least 100%`),
+        reason: !hasCorrectAnswer ? 'Wrong answer key' : 'Scores'
+      }
+    ];
+
+    if (q.qtype === 'multichoice' && positiveAnswers.length > 0) {
+      raw.push({
         good: mentionsMultiple,
         text: manyCorrect
           ? (mentionsMultiple
@@ -1458,15 +1489,16 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
               : `Has ${positiveAnswers.length} correct answers, but does not tell students`)
           : 'Has one correct answer',
         reason: 'Unclear wording'
-      },
-      {
-        good: catAndTagsOk,
-        text: catAndTagsOk
-          ? 'Has a category and tags'
-          : (!hasCat && !hasTags ? 'Missing category and tags' : !hasCat ? 'Missing a category' : 'Missing tags'),
-        reason: 'Other'
-      }
-    ];
+      });
+    }
+
+    raw.push({
+      good: catAndTagsOk,
+      text: catAndTagsOk
+        ? 'Has a category and tags'
+        : (!hasCat && !hasTags ? 'Missing category and tags' : !hasCat ? 'Missing a category' : 'Missing tags'),
+      reason: 'Other'
+    });
 
     return raw.map(item => ({
       ...item,

@@ -1624,18 +1624,25 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
   getTeacherChecks(q: Question): { good: boolean; tag: string; text: string }[] {
     const titlePlain = this.teacherStripHtml(q.question_text || q.name);
     const answers = q.answers || [];
-    const hasEmptyAnswer = (q.qtype === 'multichoice' || q.qtype === 'truefalse') &&
-      (answers.length === 0 || answers.some((a: any) => !this.teacherStripHtml(a.answer_text)));
+    const isAnswerFilled = (a: any): boolean => {
+      const raw = String(a?.answer_text || '');
+      return this.teacherStripHtml(raw).length > 0 || /<img\s/i.test(raw);
+    };
+    const needsAnswers = q.qtype !== 'essay' && q.qtype !== 'description';
+    const hasInlineCloze = (q.qtype === 'cloze' || q.qtype === 'multianswer') && /\{\d*:[A-Z_]+:[^}]+\}/i.test(q.question_text || '');
+    const emptyAnswerCount = answers.filter((a: any) => !isAnswerFilled(a)).length;
+    const missingAllAnswers = needsAnswers && !hasInlineCloze && answers.length === 0;
+    const hasEmptyAnswer = missingAllAnswers || (needsAnswers && emptyAnswerCount > 0);
     const contentOk = !!titlePlain && !hasEmptyAnswer;
 
     const spellErrors = this.teacherGetSpellErrors(q);
-    const positiveAnswers = answers.filter((a: any) => Number(a?.fraction || 0) > 0);
+    const positiveAnswers = answers.filter((a: any) => Number(a?.fraction || 0) > 0 && isAnswerFilled(a));
     const sumPct = positiveAnswers.reduce(
       (acc: number, a: any) => acc + this.teacherNormalizeFraction(a?.fraction, answers),
       0
     );
-    const needsScore = q.qtype === 'multichoice' || q.qtype === 'truefalse';
-    const scoreFull = !needsScore || answers.length === 0 || sumPct >= 99.5;
+    const needsScore = ['multichoice', 'truefalse', 'shortanswer', 'numerical', 'cloze', 'multianswer'].includes(q.qtype) && !hasInlineCloze;
+    const scoreFull = !needsScore || (positiveAnswers.length > 0 && sumPct >= 99.5);
 
     const manyCorrect = positiveAnswers.length > 1;
     const lowerTitle = titlePlain.toLowerCase();
@@ -1653,10 +1660,16 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
 
     const hasCat = !!q.category_id;
 
-    return [
+    const checks: { good: boolean; text: string }[] = [
       {
         good: contentOk,
-        text: contentOk ? 'Question and answers are written' : 'Write the question and every answer'
+        text: contentOk
+          ? 'Question and answers are written'
+          : (!titlePlain
+              ? 'Write the question text'
+              : missingAllAnswers
+                ? 'No answers added — add at least one answer'
+                : `${emptyAnswerCount} ${emptyAnswerCount === 1 ? 'answer is' : 'answers are'} empty — fill in or remove blank choices`)
       },
       {
         good: spellErrors === 0,
@@ -1667,24 +1680,30 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
       {
         good: scoreFull,
         text: scoreFull
-          ? 'Correct answers add up to 100%'
+          ? (needsScore ? 'Correct answers add up to 100%' : 'Answer structure looks good')
           : (!positiveAnswers.length
-              ? 'Tick at least one correct answer'
+              ? 'No correct answer marked — tick at least one correct answer'
               : `Correct answers add up to ${Math.round(sumPct)}%. Moodle needs at least 100%`)
-      },
-      {
+      }
+    ];
+
+    if (q.qtype === 'multichoice' && positiveAnswers.length > 0) {
+      checks.push({
         good: saidMultiple,
         text: manyCorrect
           ? (saidMultiple
               ? 'Tells students to choose more than one answer'
               : `Has ${positiveAnswers.length} correct answers, but does not tell students`)
           : 'Students choose one answer'
-      },
-      {
-        good: hasCat,
-        text: hasCat ? 'Has a category' : 'Choose a category'
-      }
-    ].map(item => ({ ...item, tag: item.good ? 'OK' : 'Fix' }));
+      });
+    }
+
+    checks.push({
+      good: hasCat,
+      text: hasCat ? 'Has a category' : 'Choose a category'
+    });
+
+    return checks.map(item => ({ ...item, tag: item.good ? 'OK' : 'Fix' }));
   }
 
   getTeacherRowCheckBadge(q: Question): { label: string; isFix: boolean } {
