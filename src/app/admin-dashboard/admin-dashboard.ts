@@ -1390,9 +1390,109 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   );
 
   /** Step 2: Approved questions ready to release to Moodle */
+  releaseFilterSearch = signal<string>('');
+  releaseFilterTeacher = signal<string>('');
+  releaseFilterQtype = signal<string>('');
+  releaseFilterCategory = signal<string>('');
+
   readyToReleaseQuestions = computed(() =>
     this.latestQuestions().filter(q => q.status === 'approved' && !this.isReleasedToMoodle(q))
   );
+
+  releaseAvailableQtypes = computed<string[]>(() => {
+    const types = new Set<string>();
+    for (const q of this.readyToReleaseQuestions()) {
+      if (q.qtype) types.add(q.qtype);
+    }
+    return Array.from(types).sort((a, b) =>
+      this.getQuestionTypeDisplay(a).localeCompare(this.getQuestionTypeDisplay(b))
+    );
+  });
+
+  filteredReadyToReleaseQuestions = computed(() => {
+    let list = this.readyToReleaseQuestions();
+    const qText = this.releaseFilterSearch().trim().toLowerCase();
+    if (qText) {
+      list = list.filter(q =>
+        this.stripHtmlTags(q.question_text || q.name || '').toLowerCase().includes(qText) ||
+        (q.name || '').toLowerCase().includes(qText)
+      );
+    }
+    const teacher = this.releaseFilterTeacher();
+    if (teacher) {
+      list = list.filter(q => this.matchesTeacherFilter(q, teacher));
+    }
+    const qtype = this.releaseFilterQtype();
+    if (qtype) {
+      list = list.filter(q => q.qtype === qtype);
+    }
+    const catId = this.releaseFilterCategory();
+    if (catId) {
+      const branchIds = this.getCategoryBranchIds(catId);
+      list = list.filter(q => !!q.category_id && branchIds.has(q.category_id));
+    }
+    return list;
+  });
+
+  hasActiveReleaseFilters = computed(() =>
+    !!(
+      this.releaseFilterSearch().trim() ||
+      this.releaseFilterTeacher() ||
+      this.releaseFilterQtype() ||
+      this.releaseFilterCategory()
+    )
+  );
+
+  allFilteredReleaseChecked = computed(() => {
+    const filtered = this.filteredReadyToReleaseQuestions();
+    if (filtered.length === 0) return false;
+    const skipped = this.releaseSkippedIds();
+    return filtered.every(q => !skipped.has(q.id));
+  });
+
+  someFilteredReleaseChecked = computed(() => {
+    const filtered = this.filteredReadyToReleaseQuestions();
+    if (filtered.length === 0) return false;
+    const skipped = this.releaseSkippedIds();
+    const tickedCount = filtered.filter(q => !skipped.has(q.id)).length;
+    return tickedCount > 0 && tickedCount < filtered.length;
+  });
+
+  clearReleaseFilters() {
+    this.releaseFilterSearch.set('');
+    this.releaseFilterTeacher.set('');
+    this.releaseFilterQtype.set('');
+    this.releaseFilterCategory.set('');
+    this.listPage.set(1);
+  }
+
+  checkAllReleaseQuestions() {
+    const next = new Set(this.releaseSkippedIds());
+    for (const q of this.filteredReadyToReleaseQuestions()) {
+      next.delete(q.id);
+    }
+    this.releaseSkippedIds.set(next);
+  }
+
+  clearAllReleaseQuestions() {
+    const next = new Set(this.releaseSkippedIds());
+    for (const q of this.readyToReleaseQuestions()) {
+      next.add(q.id);
+    }
+    this.releaseSkippedIds.set(next);
+  }
+
+  toggleAllFilteredReleaseQuestions() {
+    if (this.allFilteredReleaseChecked()) {
+      const next = new Set(this.releaseSkippedIds());
+      for (const q of this.filteredReadyToReleaseQuestions()) {
+        next.add(q.id);
+      }
+      this.releaseSkippedIds.set(next);
+    } else {
+      this.checkAllReleaseQuestions();
+    }
+  }
 
   chosenReleaseQuestions = computed(() => {
     const skipped = this.releaseSkippedIds();
@@ -1686,7 +1786,7 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   activeTableQuestions = computed<Question[]>(() => {
     switch (this.activeTab()) {
       case 'approved':
-        return this.readyToReleaseQuestions();
+        return this.filteredReadyToReleaseQuestions();
       case 'moodle':
         return this.inMoodleQuestions();
       case 'rejected':

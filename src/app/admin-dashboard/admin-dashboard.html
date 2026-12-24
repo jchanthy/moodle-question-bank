@@ -781,11 +781,93 @@
         </p>
       </div>
 
+      <!-- Release Filter & Selection Toolbar -->
+      <div *ngIf="readyToReleaseQuestions().length > 0" class="rr-toolbar" style="margin-bottom: 12px">
+        <input
+          type="search"
+          aria-label="Search approved questions"
+          placeholder="Search questions..."
+          [ngModel]="releaseFilterSearch()"
+          (ngModelChange)="releaseFilterSearch.set($event); listPage.set(1)"
+          class="rr-select"
+          style="min-width: 200px; flex: 1 1 200px; max-width: 320px" />
+
+        <select aria-label="Filter release questions by teacher"
+          class="rr-select"
+          [ngModel]="releaseFilterTeacher()"
+          (ngModelChange)="releaseFilterTeacher.set($event); listPage.set(1)">
+          <option value="">All teachers</option>
+          <option *ngFor="let t of availableTeachers()" [value]="t.name">{{ t.name }}</option>
+        </select>
+
+        <select aria-label="Filter release questions by type"
+          class="rr-select"
+          [ngModel]="releaseFilterQtype()"
+          (ngModelChange)="releaseFilterQtype.set($event); listPage.set(1)">
+          <option value="">All question types</option>
+          <option *ngFor="let qt of releaseAvailableQtypes()" [value]="qt">{{ getQuestionTypeDisplay(qt) }}</option>
+        </select>
+
+        <p-select
+          ariaLabel="Filter release questions by category"
+          [options]="categoryFilterOptions()"
+          [ngModel]="releaseFilterCategory()"
+          (ngModelChange)="releaseFilterCategory.set($event || ''); listPage.set(1)"
+          optionLabel="fullPath"
+          optionValue="id"
+          [filter]="true"
+          filterBy="fullPath"
+          filterPlaceholder="Search category..."
+          placeholder="All categories"
+          appendTo="body"
+          styleClass="rr-cat-select"
+          panelStyleClass="rr-cat-panel">
+        </p-select>
+
+        <button *ngIf="hasActiveReleaseFilters()"
+          type="button"
+          (click)="clearReleaseFilters()"
+          class="rr-btn-outline">
+          Clear filters
+        </button>
+      </div>
+
+      <!-- Selection Actions Bar (Check all / Clear all + live count) -->
+      <div *ngIf="readyToReleaseQuestions().length > 0"
+        class="flex flex-wrap items-center justify-between gap-3 mb-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button"
+            (click)="checkAllReleaseQuestions()"
+            [disabled]="filteredReadyToReleaseQuestions().length === 0 || allFilteredReleaseChecked()"
+            class="rr-btn-outline">
+            {{ hasActiveReleaseFilters() ? ('Check all filtered (' + filteredReadyToReleaseQuestions().length + ')') : 'Check all' }}
+          </button>
+          <button type="button"
+            (click)="clearAllReleaseQuestions()"
+            [disabled]="chosenReleaseQuestions().length === 0"
+            class="rr-btn-outline">
+            Clear all
+          </button>
+        </div>
+
+        <span class="text-xs font-bold text-[#64748b]">
+          Showing {{ filteredReadyToReleaseQuestions().length }} of {{ readyToReleaseQuestions().length }} approved
+          &middot;
+          <strong class="text-[#12284c]">{{ chosenReleaseQuestions().length }} selected</strong>
+        </span>
+      </div>
+
       <div id="rr-table-top"></div>
-      <table *ngIf="readyToReleaseQuestions().length > 0" class="rr-table">
+      <table *ngIf="filteredReadyToReleaseQuestions().length > 0" class="rr-table">
         <thead>
           <tr>
-            <th scope="col" style="width: 6%"><span style="font-weight: 400">Add</span></th>
+            <th scope="col" style="width: 6%">
+              <input type="checkbox"
+                aria-label="Select or deselect all shown questions"
+                [checked]="allFilteredReleaseChecked()"
+                [indeterminate]="someFilteredReleaseChecked()"
+                (change)="toggleAllFilteredReleaseQuestions()">
+            </th>
             <th scope="col" style="width: 7%">No.</th>
             <th scope="col" style="width: 53%">Question</th>
             <th scope="col" style="width: 14%">Type</th>
@@ -809,6 +891,11 @@
           </tr>
         </tbody>
       </table>
+
+      <p *ngIf="readyToReleaseQuestions().length > 0 && filteredReadyToReleaseQuestions().length === 0"
+        style="margin: 0; padding: 28px 24px; background: var(--white); border: 1px solid var(--grey-300); color: var(--grey-600)">
+        No approved questions match the selected filters.
+      </p>
 
       <p class="rr-table-note">
         {{ readyToReleaseQuestions().length === 0
