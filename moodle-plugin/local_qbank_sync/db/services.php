@@ -54,6 +54,13 @@ $functions = [
         'capabilities'  => 'moodle/user:viewdetails',
         'services'      => ['idg_qbank_sync'],
     ],
+    'local_qbank_sync_verify_credentials' => [
+        'classname'     => 'local_qbank_sync\external\verify_credentials',
+        'description'   => 'Verify Moodle staff username/email and password for Question Bank sign-in.',
+        'type'          => 'read',
+        'capabilities'  => 'moodle/user:viewdetails',
+        'services'      => ['idg_qbank_sync'],
+    ],
 ];
 
 $services = [
@@ -65,6 +72,7 @@ $services = [
             'local_qbank_sync_import_xml',
             'local_qbank_sync_export_xml',
             'local_qbank_sync_list_staff_users',
+            'local_qbank_sync_verify_credentials',
         ],
         'restrictedusers'    => 1,
         'enabled'            => 1,

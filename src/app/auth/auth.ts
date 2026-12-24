@@ -267,22 +267,61 @@ export class AuthComponent implements OnInit {
     this.successMessage.set('');
 
     try {
-      const { data, error } = await this.supabaseService.auth.signInWithPassword({
-        email: this.email,
-        password: this.password,
-      });
-      if (error) throw error;
+      const identifier = this.email.trim();
+      let signedInUser: any = null;
+      let moodleRoleHint: string | null = null;
+      let supabaseError: any = null;
 
-      // 1. Get status from profiles table (bio column holds: 'pending', 'approved', 'suspended')
+      // 1. Try direct Supabase email/password sign-in when input looks like an email
+      if (identifier.includes('@')) {
+        const { data, error } = await this.supabaseService.auth.signInWithPassword({
+          email: identifier,
+          password: this.password,
+        });
+        if (!error && data?.user) {
+          signedInUser = data.user;
+        } else {
+          supabaseError = error;
+        }
+      }
+
+      // 2. Fallback to Moodle credentials verification (works with Moodle username or email + Moodle password)
+      if (!signedInUser) {
+        const { data: moodleRes, error: moodleFnErr } = await this.supabaseService.db.functions.invoke('moodle-auth-login', {
+          body: { identifier, password: this.password }
+        });
+
+        if (!moodleFnErr && moodleRes?.ok && moodleRes?.token_hash) {
+          const { data: otpData, error: otpErr } = await this.supabaseService.auth.verifyOtp({
+            token_hash: moodleRes.token_hash,
+            type: 'magiclink',
+          });
+          if (otpErr || !otpData?.user) {
+            throw new Error(otpErr?.message || 'Unable to complete Moodle sign-in session.');
+          }
+          signedInUser = otpData.user;
+          moodleRoleHint = moodleRes.role || null;
+        } else {
+          const moodleMsg = moodleRes?.error;
+          if (moodleMsg && moodleMsg !== 'Invalid login credentials.') {
+            throw new Error(moodleMsg);
+          }
+          throw new Error(supabaseError?.message || moodleMsg || 'Invalid login credentials.');
+        }
+      }
+
+      const data = { user: signedInUser };
+
+      // 1. Get status from profiles table (account_status or legacy bio column)
       let approvalStatus: string | null = null;
       try {
         const { data: profData } = await this.supabaseService.db
           .from('profiles')
-          .select('bio')
+          .select('account_status, bio')
           .eq('id', data.user.id)
           .maybeSingle();
         if (profData) {
-          approvalStatus = profData.bio;
+          approvalStatus = profData.account_status === 'suspended' ? 'suspended' : (profData.bio || profData.account_status);
         }
       } catch (dbErr) {
         console.warn('Failed to read status from profiles table:', dbErr);
@@ -307,11 +346,12 @@ export class AuthComponent implements OnInit {
         return;
       }
 
-      // 3. Resolve role from DB table
-      let role: string | null = null;
-      if (this.email === 'superadmin@mail.com') {
+      // 3. Resolve role from DB table (or Moodle role hint)
+      let role: string | null = moodleRoleHint;
+      const userEmail = (data.user.email || identifier).toLowerCase();
+      if (userEmail === 'superadmin@mail.com') {
         role = 'super_admin';
-      } else {
+      } else if (!role) {
         const { data: roleData } = await this.supabaseService.db
           .from('user_roles')
           .select('role')
@@ -327,11 +367,11 @@ export class AuthComponent implements OnInit {
 
       // 5. Email-based defaults fallback
       if (!role) {
-        if (this.email === 'superadmin@mail.com') {
+        if (userEmail === 'superadmin@mail.com') {
           role = 'super_admin';
-        } else if (this.email === 'admin@mail.com') {
+        } else if (userEmail === 'admin@mail.com') {
           role = 'admin';
-        } else if (this.email === 'teacher2@mail.com') {
+        } else if (userEmail === 'teacher2@mail.com') {
           role = 'assistant_teacher';
         } else {
           role = 'teacher';

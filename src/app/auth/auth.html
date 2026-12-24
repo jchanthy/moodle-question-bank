@@ -80,17 +80,18 @@
       <form *ngIf="!isForgotPasswordMode()" (ngSubmit)="onSubmit()" class="flex flex-col gap-5">
         <div class="flex flex-col gap-1.5">
           <label for="email" class="text-[11px] font-extrabold text-[#13284c] uppercase tracking-wider">
-            Email Address
+            Email or Moodle Username
           </label>
           <p-iconfield iconPosition="left" class="w-full">
-            <p-inputicon styleClass="pi pi-envelope text-[#808080]"></p-inputicon>
+            <p-inputicon styleClass="pi pi-user text-[#808080]"></p-inputicon>
             <input
               pInputText
-              type="email"
+              type="text"
               id="email"
               name="email"
               [(ngModel)]="email"
-              placeholder="name@cadt.edu.kh"
+              placeholder="name@cadt.edu.kh or Moodle username"
+              autocomplete="username"
               class="w-full"
               required />
           </p-iconfield>
