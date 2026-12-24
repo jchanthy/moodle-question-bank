@@ -1847,5 +1847,6 @@
   [localCategories]="moodleSyncLocalCategories()"
   [defaultLocalCategoryId]="selectedCategoryId()"
   [defaultMode]="filterStatus() === 'approved' ? 'push' : 'pull'"
+  [initialMode]="filterStatus() === 'approved' ? 'send' : 'get'"
   (syncCompleted)="onMoodleSyncCompleted($event)">
 </app-moodle-sync-dialog>

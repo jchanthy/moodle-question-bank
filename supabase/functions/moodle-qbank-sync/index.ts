@@ -375,6 +375,7 @@ Deno.serve(async (req) => {
             cmid,
             categoryid,
             xml: item.xml,
+            author_email: user.email || '',
           });
           lastCategoryName = res?.categoryname || lastCategoryName;
           lastCategoryId = Number(res?.categoryid || lastCategoryId);
@@ -449,6 +450,7 @@ Deno.serve(async (req) => {
         cmid,
         categoryid,
         xml,
+        author_email: user.email || '',
       });
 
       await adminClient.from('moodle_sync_logs').insert({

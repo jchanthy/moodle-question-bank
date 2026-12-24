@@ -3281,6 +3281,7 @@
   [localCategories]="categories()"
   [defaultLocalCategoryId]="filterCategory() || null"
   [defaultMode]="activeTab() === 'approved' ? 'push' : 'pull'"
+  [initialMode]="activeTab() === 'approved' ? 'send' : 'get'"
   (syncCompleted)="onMoodleSyncCompleted($event)">
 </app-moodle-sync-dialog>
 

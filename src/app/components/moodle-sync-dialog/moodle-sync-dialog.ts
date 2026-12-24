@@ -378,6 +378,7 @@ export class MoodleSyncDialogComponent implements OnChanges {
   @Input() localCategories: { id: string; name: string }[] = [];
   @Input() defaultLocalCategoryId: string | null = null;
   @Input() defaultMode: 'push' | 'pull' = 'pull';
+  @Input() initialMode?: 'get' | 'send';
   @Output() visibleChange = new EventEmitter<boolean>();
   @Output() syncCompleted = new EventEmitter<{ direction: 'push' | 'pull'; count: number }>();
 
@@ -487,7 +488,8 @@ export class MoodleSyncDialogComponent implements OnChanges {
   }
 
   private async openInit() {
-    this.mode.set('get'); // "Get from Moodle" is always chosen first per spec
+    const startMode: 'get' | 'send' = this.initialMode ?? (this.defaultMode === 'push' ? 'send' : 'get');
+    this.mode.set(startMode);
     this.finishSummary.set(null);
     this.connectionError.set(null);
     this.wrongLinkMessage.set(null);

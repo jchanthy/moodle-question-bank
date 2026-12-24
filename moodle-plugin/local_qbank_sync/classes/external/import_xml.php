@@ -25,11 +25,12 @@ class import_xml extends external_api {
             'cmid' => new external_value(PARAM_INT, 'Course module ID of the mod_qbank activity'),
             'categoryid' => new external_value(PARAM_INT, 'Target Moodle question_categories ID (0 = default category)', VALUE_DEFAULT, 0),
             'xml' => new external_value(PARAM_RAW, 'Valid Moodle XML payload'),
+            'author_email' => new external_value(PARAM_RAW_TRIMMED, 'Optional uploader email to attribute question authorship', VALUE_DEFAULT, ''),
         ]);
     }
 
-    public static function execute(int $cmid, int $categoryid, string $xml): array {
-        global $CFG, $DB;
+    public static function execute(int $cmid, int $categoryid, string $xml, string $author_email = ''): array {
+        global $CFG, $DB, $USER;
 
         require_once($CFG->libdir . '/questionlib.php');
         require_once($CFG->dirroot . '/question/format.php');
@@ -39,10 +40,22 @@ class import_xml extends external_api {
             'cmid' => $cmid,
             'categoryid' => $categoryid,
             'xml' => $xml,
+            'author_email' => $author_email,
         ]);
 
         if (trim($params['xml']) === '') {
             throw new moodle_exception('invalidparameter', 'debug', '', 'XML payload cannot be empty.');
+        }
+
+        // Resolve uploader's Moodle user ID by email (fallback to current WS user if not found).
+        $authoruserid = (int) $USER->id;
+        $cleanemail = strtolower(trim((string) $params['author_email']));
+        if ($cleanemail !== '') {
+            $usersql = "SELECT id FROM {user} WHERE deleted = 0 AND " . $DB->sql_compare_text('LOWER(email)') . " = :email";
+            $matcheduser = $DB->get_record_sql($usersql, ['email' => $cleanemail], IGNORE_MULTIPLE);
+            if ($matcheduser && !empty($matcheduser->id)) {
+                $authoruserid = (int) $matcheduser->id;
+            }
         }
 
         $cm = get_coursemodule_from_id('qbank', $params['cmid'], 0, false, MUST_EXIST);
@@ -140,12 +153,25 @@ class import_xml extends external_api {
                 : [];
             $importedcount = count($newqids);
 
-            // Re-attach matched questions as new versions on their existing question_bank_entries.
+            // Re-attach matched questions as new versions on their existing question_bank_entries,
+            // persist <idnumber> on brand-new entries, and attribute authorship to the uploader.
+            $now = time();
             foreach ($newqids as $idx => $newqid) {
                 $idnum = $orderedidnumbers[$idx] ?? '';
+
+                // Attribute createdby / modifiedby / timemodified on the newly imported {question} record.
+                $qrec = $DB->get_record('question', ['id' => $newqid], 'id, createdby, modifiedby, timemodified');
+                if ($qrec) {
+                    $qrec->createdby = $authoruserid;
+                    $qrec->modifiedby = $authoruserid;
+                    $qrec->timemodified = $now;
+                    $DB->update_record('question', $qrec);
+                }
+
+                $tempqv = $DB->get_record('question_versions', ['questionid' => $newqid]);
+
                 if ($idnum !== '' && isset($existingbyidnumber[$idnum])) {
                     $targetentry = $existingbyidnumber[$idnum];
-                    $tempqv = $DB->get_record('question_versions', ['questionid' => $newqid]);
                     if ($tempqv && (int) $tempqv->questionbankentryid !== (int) $targetentry->id) {
                         $tempentryid = (int) $tempqv->questionbankentryid;
                         $maxver = (int) $DB->get_field_sql(
@@ -163,6 +189,31 @@ class import_xml extends external_api {
                         }
                         $updatedcount++;
                         continue;
+                    }
+                }
+
+                // Brand-new entry: set ownerid to uploader and ensure idnumber is persisted.
+                if ($tempqv) {
+                    $newentry = $DB->get_record('question_bank_entries', ['id' => $tempqv->questionbankentryid]);
+                    if ($newentry) {
+                        $entrychanged = false;
+                        if ((int) ($newentry->ownerid ?? 0) !== $authoruserid) {
+                            $newentry->ownerid = $authoruserid;
+                            $entrychanged = true;
+                        }
+                        if ($idnum !== '' && trim((string) ($newentry->idnumber ?? '')) === '') {
+                            $collision = $DB->record_exists('question_bank_entries', [
+                                'questioncategoryid' => $category->id,
+                                'idnumber' => $idnum,
+                            ]);
+                            if (!$collision) {
+                                $newentry->idnumber = $idnum;
+                                $entrychanged = true;
+                            }
+                        }
+                        if ($entrychanged) {
+                            $DB->update_record('question_bank_entries', $newentry);
+                        }
                     }
                 }
                 $createdcount++;
