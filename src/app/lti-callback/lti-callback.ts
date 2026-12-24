@@ -16,7 +16,7 @@ import { MoodleSyncService } from '../services/moodle-sync.service';
           {{ error() ? 'Moodle LTI Sign-In Failed' : 'Connecting from Moodle...' }}
         </h1>
         <p *ngIf="!error()" class="text-xs font-medium text-[#666666]">
-          Verifying your Moodle 5.0+ LTI 1.3 session and course context. Please wait...
+          Verifying your Moodle session and course context. Please wait...
         </p>
         <div *ngIf="!error()" class="flex justify-center py-2">
           <div class="w-7 h-7 border-2 border-[#3db5e6] border-t-transparent rounded-full animate-spin"></div>

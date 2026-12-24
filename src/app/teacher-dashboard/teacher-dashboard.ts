@@ -129,13 +129,13 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
 
   async onMoodleSyncCompleted(evt: { direction: 'push' | 'pull'; count: number }) {
     if (evt.direction === 'pull') {
-      this.showToast(`Pulled ${evt.count} question(s) from Moodle 5.0+ into Drafts.`, 'success');
+      this.showToast(`Pulled ${evt.count} question(s) from Moodle into Drafts.`, 'success');
       await Promise.all([
         this.loadMyQuestions(),
         this.loadCategories()
       ]);
     } else {
-      this.showToast(`Pushed ${evt.count} Ready question(s) to Moodle 5.0+.`, 'success');
+      this.showToast(`Pushed ${evt.count} Ready question(s) to Moodle.`, 'success');
     }
   }
 
