@@ -1493,11 +1493,11 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
     return [...result, ...items, ...extraCats];
   });
 
-  /** Categories available as destinations when moving teacher questions (aligned with Filter & Category Manager) */
+  /** Categories available as destinations when moving teacher questions (own + global/assigned only — never other teachers' private categories) */
   teacherMovableCategoryOptions = computed(() => {
     const all = this.categories();
     const byId = new Map<string, Category>(all.map(c => [c.id, c]));
-    return this.catDlgAllCategories().map(c => ({
+    return this.roleScopedFlatCategories().map(c => ({
       id: c.id,
       fullPath: this.buildCategoryFullPath(c, byId),
       label: this.formatCategoryName(c.name),

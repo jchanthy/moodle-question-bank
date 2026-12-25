@@ -386,7 +386,7 @@
         </p>
 
         <!-- Bulk Move Bar (shown when 1+ questions are ticked) -->
-        <div *ngIf="teacherSelectedIds().size > 0 && teacherTab() !== 'peer'" class="rr-bulk-bar" role="region" aria-label="Move selected questions">
+        <div *ngIf="teacherSelectedIds().size > 0 && teacherTab() !== 'peer' && teacherTab() !== 'ready'" class="rr-bulk-bar" role="region" aria-label="Move selected questions">
           <span class="rr-bulk-count">
             {{ teacherSelectedIds().size }} {{ teacherSelectedIds().size === 1 ? 'question' : 'questions' }} selected
           </span>
@@ -482,7 +482,7 @@
         <table *ngIf="teacherFilteredList().length > 0" class="rr-table">
           <thead>
             <tr>
-              <th *ngIf="teacherTab() !== 'peer'" scope="col" style="width: 44px; text-align: center">
+              <th *ngIf="teacherTab() !== 'peer' && teacherTab() !== 'ready'" scope="col" style="width: 44px; text-align: center">
                 <input type="checkbox"
                   aria-label="Select all questions on this page"
                   [checked]="isTeacherPageSelected()"
@@ -497,7 +497,7 @@
           </thead>
           <tbody>
             <tr *ngFor="let q of teacherPaginatedList(); let i = index">
-              <td *ngIf="teacherTab() !== 'peer'" style="text-align: center">
+              <td *ngIf="teacherTab() !== 'peer' && teacherTab() !== 'ready'" style="text-align: center">
                 <input type="checkbox"
                   [attr.aria-label]="'Select question ' + (teacherStartIndex() + i + 1)"
                   [checked]="teacherSelectedIds().has(q.id)"
@@ -514,7 +514,7 @@
                 <ng-container *ngIf="teacherRowMoveId() !== q.id">
                   <div class="rr-cat-cell">
                     <span>{{ getTeacherCategoryFullPath(q.category_id) }}</span>
-                    <div *ngIf="teacherTab() !== 'peer'" class="flex flex-wrap items-center gap-3">
+                    <div *ngIf="teacherTab() !== 'peer' && teacherTab() !== 'ready'" class="flex flex-wrap items-center gap-3">
                       <button *ngIf="teacherTab() !== 'old'"
                         type="button"
                         (click)="startTeacherRowMove(q)"
@@ -1107,7 +1107,7 @@
           </div>
 
           <!-- Quick Category Change (Single Question Detail) -->
-          <div *ngIf="teacherTab() !== 'peer'" class="rr-aside-cat-box">
+          <div *ngIf="teacherTab() !== 'peer' && teacherTab() !== 'ready' && teacherTab() !== 'old'" class="rr-aside-cat-box">
             <label for="teacher-detail-cat" style="font-weight: 700; font-size: 15px; color: var(--navy)">
               Category: {{ getTeacherCategoryFullPath(cur.category_id) }}
             </label>
