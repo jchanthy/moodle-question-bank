@@ -254,15 +254,73 @@ interface SyncFinishSummary {
                     </div>
 
                     <div class="msd-field-group">
-                      <label for="msd-local-cat" class="msd-field-label">Save them in this category</label>
+                      <div class="msd-label-row" style="gap: 8px">
+                        <label for="msd-local-cat" class="msd-field-label">Save them in this category</label>
+                        <button type="button"
+                          (click)="toggleInlineNewCategory()"
+                          [disabled]="syncing() || creatingCategory()"
+                          class="msd-link-btn"
+                          style="font-size: 14px; min-height: 28px">
+                          {{ showInlineNewCategory() ? 'Cancel new category' : '+ New category' }}
+                        </button>
+                      </div>
                       <select id="msd-local-cat"
                         class="msd-select"
                         [ngModel]="targetLocalCategoryId()"
                         (ngModelChange)="targetLocalCategoryId.set($event)"
-                        [disabled]="syncing()">
-                        <option [ngValue]="null">Choose a category</option>
-                        <option *ngFor="let c of localCategories" [ngValue]="c.id">{{ c.name }}</option>
+                        [disabled]="syncing() || creatingCategory()">
+                        <option [ngValue]="AUTO_MOODLE_CATEGORY">
+                          {{ selectedMoodleCategoryName()
+                            ? ('Use Moodle category name (“' + selectedMoodleCategoryName() + '”)')
+                            : 'Use Moodle category name automatically' }}
+                        </option>
+                        <option *ngFor="let c of allLocalCategories()" [ngValue]="c.id">{{ c.name }}</option>
                       </select>
+
+                      <!-- Inline Create New Local Category -->
+                      <div *ngIf="showInlineNewCategory()" class="msd-inline-cat-box">
+                        <div class="msd-inline-cat-grid">
+                          <label class="msd-field-group">
+                            <span class="msd-field-label" style="font-size: 14px">New category name</span>
+                            <input type="text"
+                              class="msd-input"
+                              placeholder="e.g. Chapter 1: Networks"
+                              [ngModel]="inlineNewCategoryName()"
+                              (ngModelChange)="inlineNewCategoryName.set($event); inlineCategoryError.set(null)"
+                              (keydown.enter)="createInlineLocalCategory()"
+                              [disabled]="creatingCategory()" />
+                          </label>
+                          <label class="msd-field-group">
+                            <span class="msd-field-label" style="font-size: 14px">Parent category (optional)</span>
+                            <select class="msd-select"
+                              [ngModel]="inlineNewCategoryParentId()"
+                              (ngModelChange)="inlineNewCategoryParentId.set($event)"
+                              [disabled]="creatingCategory()">
+                              <option [ngValue]="null">None (top-level)</option>
+                              <option *ngFor="let c of allLocalCategories()" [ngValue]="c.id">{{ c.name }}</option>
+                            </select>
+                          </label>
+                        </div>
+                        <p *ngIf="inlineCategoryError()" role="alert" class="msd-inline-cat-err">
+                          {{ inlineCategoryError() }}
+                        </p>
+                        <div class="msd-inline-cat-actions">
+                          <button type="button"
+                            (click)="createInlineLocalCategory()"
+                            [disabled]="creatingCategory() || !inlineNewCategoryName().trim()"
+                            class="msd-btn-main"
+                            [class.is-ready]="!creatingCategory() && !!inlineNewCategoryName().trim()">
+                            <app-loading-icon *ngIf="creatingCategory()" [size]="20"></app-loading-icon>
+                            <span>{{ creatingCategory() ? 'Creating…' : 'Create & select' }}</span>
+                          </button>
+                          <button type="button"
+                            (click)="toggleInlineNewCategory()"
+                            [disabled]="creatingCategory()"
+                            class="msd-btn-outline">
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </section>
@@ -384,6 +442,9 @@ export class MoodleSyncDialogComponent implements OnChanges {
   @Input() initialMode?: 'get' | 'send';
   @Output() visibleChange = new EventEmitter<boolean>();
   @Output() syncCompleted = new EventEmitter<{ direction: 'push' | 'pull'; count: number }>();
+  @Output() categoryCreated = new EventEmitter<{ id: string; name: string }>();
+
+  readonly AUTO_MOODLE_CATEGORY = '__auto_moodle__';
 
   @ViewChild('dialogPanel') dialogPanel?: ElementRef<HTMLElement>;
 
@@ -407,6 +468,31 @@ export class MoodleSyncDialogComponent implements OnChanges {
   moodleCategories = signal<MoodleCategoryItem[]>([]);
   selectedMoodleCategoryId = signal<number>(0);
   targetLocalCategoryId = signal<string | null>(null);
+
+  // Inline local category creation state
+  createdLocalCategories = signal<{ id: string; name: string }[]>([]);
+  showInlineNewCategory = signal(false);
+  inlineNewCategoryName = signal('');
+  inlineNewCategoryParentId = signal<string | null>(null);
+  creatingCategory = signal(false);
+  inlineCategoryError = signal<string | null>(null);
+
+  allLocalCategories = computed(() => {
+    const merged = new Map<string, { id: string; name: string }>();
+    for (const c of this.localCategories || []) {
+      merged.set(c.id, c);
+    }
+    for (const c of this.createdLocalCategories()) {
+      if (!merged.has(c.id)) merged.set(c.id, c);
+    }
+    return Array.from(merged.values());
+  });
+
+  selectedMoodleCategoryName = computed(() => {
+    const id = this.selectedMoodleCategoryId();
+    const cat = this.moodleCategories().find((c) => c.id === id);
+    return (cat?.name || '').trim();
+  });
 
   incomingQuestions = signal<IncomingMoodleQuestion[]>([]);
   selectedIncomingKeys = signal<Set<string>>(new Set());
@@ -515,8 +601,14 @@ export class MoodleSyncDialogComponent implements OnChanges {
       )
     );
     this.targetLocalCategoryId.set(
-      this.defaultLocalCategoryId || this.localCategories[0]?.id || null
+      this.defaultLocalCategoryId
+        || (this.localCategories.length > 0 ? this.localCategories[0].id : this.AUTO_MOODLE_CATEGORY)
     );
+    this.createdLocalCategories.set([]);
+    this.showInlineNewCategory.set(false);
+    this.inlineNewCategoryName.set('');
+    this.inlineNewCategoryParentId.set(null);
+    this.inlineCategoryError.set(null);
 
     setTimeout(() => {
       const firstFocusable = this.dialogPanel?.nativeElement.querySelector<HTMLElement>(
@@ -839,6 +931,119 @@ export class MoodleSyncDialogComponent implements OnChanges {
     }
   }
 
+  toggleInlineNewCategory() {
+    const next = !this.showInlineNewCategory();
+    this.showInlineNewCategory.set(next);
+    this.inlineCategoryError.set(null);
+    if (next && !this.inlineNewCategoryName().trim()) {
+      this.inlineNewCategoryName.set(this.selectedMoodleCategoryName());
+    }
+  }
+
+  async createInlineLocalCategory() {
+    const name = this.inlineNewCategoryName().trim();
+    if (!name || this.creatingCategory()) return;
+    const user = this.supabase.currentUser();
+    if (!user) {
+      this.inlineCategoryError.set('Please sign in again to create a category.');
+      return;
+    }
+
+    this.creatingCategory.set(true);
+    this.inlineCategoryError.set(null);
+
+    try {
+      const parentId = this.inlineNewCategoryParentId() || null;
+      const { data, error } = await this.supabase.db
+        .from('question_categories')
+        .insert({
+          name,
+          parent_id: parentId,
+          is_global: false,
+          description: '',
+          created_by: user.id,
+        })
+        .select('id, name')
+        .single();
+
+      if (error || !data) {
+        throw new Error(error?.message || 'Could not create category.');
+      }
+
+      const parentObj = parentId
+        ? this.allLocalCategories().find((c) => c.id === parentId)
+        : null;
+      const displayName = parentObj ? `${parentObj.name} / ${name}` : name;
+
+      this.createdLocalCategories.update((list) => [...list, { id: data.id, name: displayName }]);
+      this.targetLocalCategoryId.set(data.id);
+      this.showInlineNewCategory.set(false);
+      this.inlineNewCategoryName.set('');
+      this.inlineNewCategoryParentId.set(null);
+      this.categoryCreated.emit({ id: data.id, name: displayName });
+    } catch (err: any) {
+      this.inlineCategoryError.set(err?.message || 'Could not create category.');
+    } finally {
+      this.creatingCategory.set(false);
+    }
+  }
+
+  private async resolveTargetCategoryIdForGet(moodleCatName: string, userId: string): Promise<string | null> {
+    const selected = this.targetLocalCategoryId();
+    if (selected && selected !== this.AUTO_MOODLE_CATEGORY) {
+      return selected;
+    }
+
+    const cleanName = (moodleCatName || '').trim() || 'Moodle Import';
+    const norm = cleanName.toLowerCase();
+
+    // 1. Check already-available local categories (exact name or leaf segment of path)
+    const existingLocal = this.allLocalCategories().find((c) => {
+      const full = (c.name || '').trim().toLowerCase();
+      const leaf = full.split('/').pop()?.trim() || full;
+      return full === norm || leaf === norm;
+    });
+    if (existingLocal) {
+      return existingLocal.id;
+    }
+
+    // 2. Check DB for an existing category owned by this user with the same name
+    const { data: existingRows } = await this.supabase.db
+      .from('question_categories')
+      .select('id, name')
+      .eq('created_by', userId)
+      .ilike('name', cleanName)
+      .limit(1);
+
+    if (existingRows && existingRows.length > 0) {
+      const found = existingRows[0];
+      this.createdLocalCategories.update((list) => [...list, { id: found.id, name: found.name }]);
+      return found.id;
+    }
+
+    // 3. Create a new local category automatically for this teacher
+    const { data: created, error } = await this.supabase.db
+      .from('question_categories')
+      .insert({
+        name: cleanName,
+        parent_id: null,
+        is_global: false,
+        description: 'Created automatically from Moodle sync',
+        created_by: userId,
+      })
+      .select('id, name')
+      .single();
+
+    if (error || !created) {
+      throw new Error(error?.message || `Could not create category “${cleanName}”.`);
+    }
+
+    this.createdLocalCategories.update((list) => [...list, { id: created.id, name: created.name }]);
+    this.targetLocalCategoryId.set(created.id);
+    this.categoryCreated.emit({ id: created.id, name: created.name });
+    return created.id;
+  }
+
   private async executeGet() {
     const user = this.supabase.currentUser();
     if (!user) return;
@@ -858,6 +1063,8 @@ export class MoodleSyncDialogComponent implements OnChanges {
     const catName = this.moodleCategories().find((c) => c.id === categoryid)?.name || '';
 
     try {
+      const resolvedLocalCategoryId = await this.resolveTargetCategoryIdForGet(catName, user.id);
+
       for (const item of chosen) {
         const pq = item.parsed;
         const { data: newQ, error: qErr } = await this.supabase.db
@@ -867,7 +1074,7 @@ export class MoodleSyncDialogComponent implements OnChanges {
             question_text: pq.question_text,
             qtype: pq.qtype || 'multichoice',
             status: 'draft',
-            category_id: this.targetLocalCategoryId(),
+            category_id: resolvedLocalCategoryId,
             created_by: user.id,
             metadata: {
               ...(pq.metadata || {}),

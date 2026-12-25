@@ -121,12 +121,29 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
     return this.allQuestions().filter(q => q.status === 'approved');
   });
 
-  moodleSyncLocalCategories = computed(() =>
-    this.categories().map(c => ({
+  readonly UNCATEGORIZED_FILTER_ID = '__uncategorized__';
+  readonly NEW_CATEGORY_SENTINEL = '__new_category__';
+
+  private buildCategoryFullPath(cat: Category, byId: Map<string, Category>): string {
+    const parts: string[] = [];
+    let curr: Category | undefined = cat;
+    const seen = new Set<string>();
+    while (curr && !seen.has(curr.id)) {
+      seen.add(curr.id);
+      parts.unshift(this.formatCategoryName(curr.name));
+      curr = curr.parent_id ? byId.get(curr.parent_id) : undefined;
+    }
+    return parts.join(' / ');
+  }
+
+  moodleSyncLocalCategories = computed(() => {
+    const all = this.categories();
+    const byId = new Map<string, Category>(all.map(c => [c.id, c]));
+    return this.roleScopedFlatCategories().map(c => ({
       id: c.id,
-      name: this.formatCategoryName(c.name)
-    }))
-  );
+      name: this.buildCategoryFullPath(c, byId)
+    }));
+  });
 
   async onMoodleSyncCompleted(evt: { direction: 'push' | 'pull'; count: number }) {
     if (evt.direction === 'pull') {
@@ -1415,25 +1432,92 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
   teacherCategoryOptions = computed(() => {
     const all = this.categories();
     const byId = new Map<string, Category>(all.map(c => [c.id, c]));
-    const buildPath = (cat: Category): string => {
-      const parts: string[] = [];
-      let curr: Category | undefined = cat;
-      const seen = new Set<string>();
-      while (curr && !seen.has(curr.id)) {
-        seen.add(curr.id);
-        parts.unshift(this.formatCategoryName(curr.name));
-        curr = curr.parent_id ? byId.get(curr.parent_id) : undefined;
+
+    const items: { id: string; fullPath: string; label: string; depth: number }[] = [];
+    const seenIds = new Set<string>();
+
+    for (const c of this.roleScopedFlatCategories()) {
+      seenIds.add(c.id);
+      items.push({
+        id: c.id,
+        fullPath: this.buildCategoryFullPath(c, byId),
+        label: this.formatCategoryName(c.name),
+        depth: c.depth,
+      });
+    }
+
+    // Also include any category that actually contains the teacher's visible questions
+    // so questions pulled from Moodle or assigned in non-owned categories can always be filtered
+    const visibleQuestions = [
+      ...this.teacherBaseList(),
+      ...this.teacherLatestMyQuestions(),
+      ...this.assignedQuestions(),
+      ...this.assistantSubmissions(),
+    ];
+    let hasUncategorized = false;
+    const extraCats: { id: string; fullPath: string; label: string; depth: number }[] = [];
+
+    for (const q of visibleQuestions) {
+      if (!q.category_id) {
+        hasUncategorized = true;
+        continue;
       }
-      return parts.join(' / ');
-    };
-    const items = this.roleScopedFlatCategories().map(c => ({
-      id: c.id,
-      fullPath: buildPath(c),
-      label: this.formatCategoryName(c.name),
-      depth: c.depth,
-    }));
-    return [{ id: '', fullPath: 'All categories', label: 'All categories', depth: 0 }, ...items];
+      if (!seenIds.has(q.category_id)) {
+        const cat = byId.get(q.category_id);
+        if (cat) {
+          seenIds.add(cat.id);
+          extraCats.push({
+            id: cat.id,
+            fullPath: this.buildCategoryFullPath(cat, byId),
+            label: this.formatCategoryName(cat.name),
+            depth: 0,
+          });
+        }
+      }
+    }
+
+    extraCats.sort((a, b) => a.fullPath.localeCompare(b.fullPath, undefined, { numeric: true }));
+
+    const result: { id: string; fullPath: string; label: string; depth: number }[] = [
+      { id: '', fullPath: 'All categories', label: 'All categories', depth: 0 },
+    ];
+    if (hasUncategorized) {
+      result.push({
+        id: this.UNCATEGORIZED_FILTER_ID,
+        fullPath: 'Uncategorized',
+        label: 'Uncategorized',
+        depth: 0,
+      });
+    }
+    return [...result, ...items, ...extraCats];
   });
+
+  /** Categories available as destinations when moving teacher questions */
+  teacherMovableCategoryOptions = computed(() => {
+    const all = this.categories();
+    const byId = new Map<string, Category>(all.map(c => [c.id, c]));
+    return this.roleScopedFlatCategories().map(c => ({
+      id: c.id,
+      fullPath: this.buildCategoryFullPath(c, byId),
+      label: this.formatCategoryName(c.name),
+    }));
+  });
+
+  // Teacher list bulk-move & single-question move state
+  teacherSelectedIds = signal<Set<string>>(new Set());
+  teacherBulkMoveTarget = signal<string>('');
+  teacherBulkNewCatName = signal('');
+  teacherBulkNewCatParentId = signal<string | null>(null);
+  teacherMovingCategory = signal(false);
+
+  // Quick inline move from a table row
+  teacherRowMoveId = signal<string | null>(null);
+  teacherRowMoveTarget = signal<string>('');
+  teacherRowNewCatName = signal('');
+
+  // Quick move in single question detail view
+  teacherDetailMoveTarget = signal<string>('');
+  teacherDetailNewCatName = signal('');
 
   getTeacherCategoryFullPath(catId: string | null | undefined): string {
     if (!catId) return 'Uncategorized';
@@ -1501,7 +1585,9 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
     if (fType) {
       list = list.filter(q => q.qtype === fType);
     }
-    if (fCat) {
+    if (fCat === this.UNCATEGORIZED_FILTER_ID) {
+      list = list.filter(q => !q.category_id);
+    } else if (fCat) {
       const branchIds = this.getCategoryBranchIds(fCat);
       list = list.filter(q => !!q.category_id && branchIds.has(q.category_id));
     }
@@ -1818,6 +1904,8 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
     this.teacherFilterType.set('');
     this.teacherFilterCategory.set('');
     this.teacherProblemsOnly.set(false);
+    this.teacherSelectedIds.set(new Set());
+    this.teacherRowMoveId.set(null);
 
     // Keep underlying loader in sync for archive / assigned / assistant views
     if (tab === 'old') {
@@ -1834,7 +1922,7 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
   openFirstFixQuestion() {
     this.switchTeacherTab('fix');
     const first = this.teacherBaseList()[0];
-    if (first) this.teacherOpenId.set(first.id);
+    if (first) this.openTeacherQuestion(first);
   }
 
   openTeacherQuestion(q: Question) {
@@ -1842,6 +1930,8 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
     this.teacherStudentView.set(false);
     this.resetTeacherStudentTry();
     this.teacherBanner.set(null);
+    this.teacherDetailMoveTarget.set(q.category_id || this.UNCATEGORIZED_FILTER_ID);
+    this.teacherDetailNewCatName.set('');
   }
 
   stepTeacherOpenQuestion(delta: number) {
@@ -1850,9 +1940,165 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
     const idx = this.teacherOpenIndex();
     if (idx < 0) return;
     const nextIdx = (idx + delta + list.length) % list.length;
-    this.teacherOpenId.set(list[nextIdx].id);
+    const nextQ = list[nextIdx];
+    this.teacherOpenId.set(nextQ.id);
     this.teacherStudentView.set(false);
     this.resetTeacherStudentTry();
+    this.teacherDetailMoveTarget.set(nextQ.category_id || this.UNCATEGORIZED_FILTER_ID);
+    this.teacherDetailNewCatName.set('');
+  }
+
+  // ---- Teacher List Selection & Category Move Helpers ----
+  isCategoryInMovableOptions(catId: string | null | undefined): boolean {
+    if (!catId) return true;
+    return this.teacherMovableCategoryOptions().some(c => c.id === catId);
+  }
+
+  toggleTeacherRowSelect(id: string) {
+    const next = new Set(this.teacherSelectedIds());
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    this.teacherSelectedIds.set(next);
+  }
+
+  isTeacherPageSelected(): boolean {
+    const page = this.teacherPaginatedList();
+    if (page.length === 0) return false;
+    const sel = this.teacherSelectedIds();
+    return page.every(q => sel.has(q.id));
+  }
+
+  toggleTeacherSelectPage() {
+    const page = this.teacherPaginatedList();
+    const next = new Set(this.teacherSelectedIds());
+    const allSelected = page.length > 0 && page.every(q => next.has(q.id));
+    for (const q of page) {
+      if (allSelected) next.delete(q.id);
+      else next.add(q.id);
+    }
+    this.teacherSelectedIds.set(next);
+  }
+
+  selectAllTeacherFiltered() {
+    this.teacherSelectedIds.set(new Set(this.teacherFilteredList().map(q => q.id)));
+  }
+
+  clearTeacherSelection() {
+    this.teacherSelectedIds.set(new Set());
+    this.teacherBulkMoveTarget.set('');
+    this.teacherBulkNewCatName.set('');
+    this.teacherBulkNewCatParentId.set(null);
+  }
+
+  startTeacherRowMove(q: Question) {
+    this.teacherRowMoveId.set(q.id);
+    this.teacherRowMoveTarget.set(q.category_id || this.UNCATEGORIZED_FILTER_ID);
+    this.teacherRowNewCatName.set('');
+  }
+
+  cancelTeacherRowMove() {
+    this.teacherRowMoveId.set(null);
+    this.teacherRowMoveTarget.set('');
+    this.teacherRowNewCatName.set('');
+  }
+
+  canBulkMoveTeacherQuestions(): boolean {
+    if (this.teacherMovingCategory() || this.teacherSelectedIds().size === 0) return false;
+    const target = this.teacherBulkMoveTarget();
+    if (!target) return false;
+    if (target === this.NEW_CATEGORY_SENTINEL) {
+      return !!this.teacherBulkNewCatName().trim();
+    }
+    return true;
+  }
+
+  async bulkMoveSelectedTeacherQuestions() {
+    if (!this.canBulkMoveTeacherQuestions()) return;
+    const ids = Array.from(this.teacherSelectedIds());
+    await this.executeTeacherMoveCategory(
+      ids,
+      this.teacherBulkMoveTarget(),
+      this.teacherBulkNewCatName(),
+      this.teacherBulkNewCatParentId()
+    );
+    this.clearTeacherSelection();
+  }
+
+  async saveTeacherRowMove(q: Question) {
+    if (this.teacherMovingCategory()) return;
+    const target = this.teacherRowMoveTarget();
+    if (target === this.NEW_CATEGORY_SENTINEL && !this.teacherRowNewCatName().trim()) return;
+    await this.executeTeacherMoveCategory([q.id], target, this.teacherRowNewCatName(), null);
+    this.cancelTeacherRowMove();
+  }
+
+  async saveTeacherDetailMove(cur: Question) {
+    if (this.teacherMovingCategory()) return;
+    const target = this.teacherDetailMoveTarget();
+    if (target === this.NEW_CATEGORY_SENTINEL && !this.teacherDetailNewCatName().trim()) return;
+    const newCatId = await this.executeTeacherMoveCategory([cur.id], target, this.teacherDetailNewCatName(), null);
+    this.teacherDetailMoveTarget.set(newCatId || this.UNCATEGORIZED_FILTER_ID);
+    this.teacherDetailNewCatName.set('');
+  }
+
+  private async executeTeacherMoveCategory(
+    questionIds: string[],
+    targetValue: string,
+    newCatName?: string,
+    newCatParentId?: string | null
+  ): Promise<string | null> {
+    if (questionIds.length === 0) return null;
+    const user = this.supabaseService.currentUser();
+    if (!user) return null;
+
+    this.teacherMovingCategory.set(true);
+    try {
+      let finalCatId: string | null = null;
+      let targetLabel = 'Uncategorized';
+
+      if (targetValue === this.NEW_CATEGORY_SENTINEL) {
+        const cleanName = (newCatName || '').trim();
+        if (!cleanName) throw new Error('Enter a category name.');
+        const { data: created, error: createErr } = await this.supabaseService.db
+          .from('question_categories')
+          .insert({
+            name: cleanName,
+            parent_id: newCatParentId || null,
+            is_global: false,
+            description: '',
+            created_by: user.id,
+          })
+          .select('id, name')
+          .single();
+        if (createErr || !created) {
+          throw new Error(createErr?.message || 'Could not create category.');
+        }
+        finalCatId = created.id;
+        targetLabel = cleanName;
+      } else if (targetValue && targetValue !== this.UNCATEGORIZED_FILTER_ID) {
+        finalCatId = targetValue;
+        targetLabel = this.getTeacherCategoryFullPath(finalCatId);
+      }
+
+      const { error: updErr } = await this.supabaseService.db
+        .from('questions')
+        .update({ category_id: finalCatId })
+        .in('id', questionIds);
+      if (updErr) throw updErr;
+
+      await Promise.all([this.loadMyQuestions(), this.loadCategories()]);
+
+      const n = questionIds.length;
+      const msg = `Moved ${n} ${n === 1 ? 'question' : 'questions'} to “${targetLabel}”.`;
+      this.teacherBanner.set({ message: msg, undoQuestionId: null, previousStatus: null });
+      this.showToast(msg, 'success');
+      return finalCatId;
+    } catch (err: any) {
+      this.showToast(err?.message || 'Could not move questions.', 'error');
+      return null;
+    } finally {
+      this.teacherMovingCategory.set(false);
+    }
   }
 
   onTeacherPageSizeChange(rawSize: number | string) {

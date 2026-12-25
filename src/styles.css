@@ -4386,3 +4386,99 @@ textarea[formControlName="question_text"],
   font-size: 16px;
   line-height: 1.4;
 }
+
+/* Inline New Category Box inside Moodle Sync Dialog */
+.msd-inline-cat-box {
+  margin-top: 8px;
+  padding: 14px 16px;
+  background: #f2f2f2;
+  border: 1px solid #cccccc;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.msd-inline-cat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px 12px;
+}
+
+.msd-inline-cat-err {
+  margin: 0;
+  color: #b91c1c;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.msd-inline-cat-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Teacher Dashboard Bulk Move & Inline Move Category Controls */
+.rr-bulk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 14px 20px;
+  margin-bottom: 12px;
+  background: var(--white);
+  border-left: 4px solid var(--blue);
+  border-top: 1px solid var(--grey-300);
+  border-right: 1px solid var(--grey-300);
+  border-bottom: 1px solid var(--grey-300);
+}
+
+.rr-bulk-count {
+  font-weight: 700;
+  color: var(--navy);
+  white-space: nowrap;
+}
+
+.rr-bulk-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 320px;
+}
+
+.rr-cat-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.rr-cat-move-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--navy);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.rr-cat-move-link:hover {
+  text-decoration-thickness: 2px;
+}
+
+.rr-aside-cat-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  background: var(--grey-100);
+}
+
+.rr-aside-cat-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
