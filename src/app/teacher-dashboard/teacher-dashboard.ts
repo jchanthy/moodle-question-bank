@@ -6231,8 +6231,50 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
   catDlgDeleteTargetId = signal<string>('');
   catDlgSearch = signal<string>('');
 
+  /** All categories shown in Manage Categories: role-scoped + any read-only categories containing this teacher's questions */
+  catDlgAllCategories = computed(() => {
+    const scoped = this.roleScopedFlatCategories();
+    const scopedIds = new Set(scoped.map(c => c.id));
+    const allFlat = this.flatCategories();
+    const byId = new Map(allFlat.map(c => [c.id, c]));
+
+    const visibleQuestions = [
+      ...this.teacherBaseList(),
+      ...this.teacherLatestMyQuestions(),
+      ...this.assignedQuestions(),
+      ...this.assistantSubmissions(),
+    ];
+
+    const extraIds = new Set<string>();
+    for (const q of visibleQuestions) {
+      if (q.category_id && !scopedIds.has(q.category_id) && byId.has(q.category_id)) {
+        extraIds.add(q.category_id);
+        let curr = byId.get(q.category_id);
+        const seen = new Set<string>([q.category_id]);
+        while (curr?.parent_id && byId.has(curr.parent_id) && !seen.has(curr.parent_id)) {
+          seen.add(curr.parent_id);
+          if (!scopedIds.has(curr.parent_id)) {
+            extraIds.add(curr.parent_id);
+          }
+          curr = byId.get(curr.parent_id);
+        }
+      }
+    }
+
+    if (extraIds.size === 0) return scoped;
+    const combinedIds = new Set<string>([...scopedIds, ...extraIds]);
+    return allFlat.filter(c => combinedIds.has(c.id));
+  });
+
+  getCatDlgOwnershipLabel(cat: Category): string {
+    if (cat.is_global) return 'For all teachers';
+    const userId = this.supabaseService.currentUser()?.id;
+    if (userId && cat.created_by === userId) return 'Only for me';
+    return "Other teacher's category (read-only)";
+  }
+
   catDlgFilteredCategories = computed(() => {
-    const all = this.roleScopedFlatCategories();
+    const all = this.catDlgAllCategories();
     const q = this.catDlgSearch().trim().toLowerCase();
     if (!q) return all;
 

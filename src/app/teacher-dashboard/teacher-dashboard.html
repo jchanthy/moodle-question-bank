@@ -1408,7 +1408,9 @@
               </div>
 
               <p *ngIf="catDlgFilteredCategories().length === 0" class="catd-empty">
-                No categories match "{{ catDlgSearch() }}".
+                {{ catDlgSearch().trim()
+                  ? ('No categories match "' + catDlgSearch().trim() + '".')
+                  : 'You have no categories yet. Click Add a category to create one.' }}
               </p>
 
               <ul *ngIf="catDlgFilteredCategories().length > 0" class="catd-list">
@@ -1423,7 +1425,7 @@
                     <span class="catd-row-meta">
                       {{ activeViewCategoryCounts().get(cat.id) || 0 }}
                       {{ (activeViewCategoryCounts().get(cat.id) || 0) === 1 ? 'question' : 'questions' }}.
-                      {{ cat.is_global ? 'For all teachers' : 'Only for me' }}
+                      {{ getCatDlgOwnershipLabel(cat) }}
                     </span>
                   </div>
 
@@ -1448,11 +1450,11 @@
             <div class="catd-footer">
               <p class="catd-footer-text">
                 <ng-container *ngIf="catDlgSearch().trim(); else totalCatCount">
-                  Showing {{ catDlgFilteredCategories().length }} of {{ roleScopedFlatCategories().length }} categories
+                  Showing {{ catDlgFilteredCategories().length }} of {{ catDlgAllCategories().length }} categories
                 </ng-container>
                 <ng-template #totalCatCount>
-                  {{ roleScopedFlatCategories().length }}
-                  {{ roleScopedFlatCategories().length === 1 ? 'category' : 'categories' }}
+                  {{ catDlgAllCategories().length }}
+                  {{ catDlgAllCategories().length === 1 ? 'category' : 'categories' }}
                 </ng-template>
               </p>
               <button type="button" (click)="closeCategoryManager()" class="rr-btn-outline">
