@@ -1583,8 +1583,7 @@
                 [disabled]="!catDlgCanConfirmDelete()"
                 class="msd-btn-main"
                 [class.is-ready]="catDlgCanConfirmDelete()">
-                <app-loading-icon *ngIf="catDlgBusy()" [size]="24"></app-loading-icon>
-                <span>{{ catDlgBusy() ? 'Deleting…' : (catDlgDeletingQuestionCount() > 0 ? 'Move and delete' : 'Delete') }}</span>
+                {{ catDlgBusy() ? 'Deleting...' : (catDlgDeletingQuestionCount() > 0 ? 'Move and delete' : 'Delete') }}
               </button>
             </div>
           </ng-container>

@@ -6453,13 +6453,16 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
   catDlgMoveDestinations = computed(() => {
     const d = this.catDlgDeletingCategory();
     if (!d) return [];
-    const others = this.teacherMovableCategoryOptions()
+    const byId = new Map(this.categories().map(c => [c.id, c]));
+    return this.roleScopedFlatCategories()
       .filter(c => c.id !== d.id)
-      .map(c => ({ id: c.id, label: c.fullPath.replace(/ \/ /g, ' > ') }));
-    return [
-      ...others,
-      { id: this.UNCATEGORIZED_FILTER_ID, label: 'Uncategorized (no category)' },
-    ];
+      .map(c => {
+        const parent = c.parent_id ? byId.get(c.parent_id) : null;
+        const label = parent
+          ? `${this.formatCategoryName(parent.name)} > ${this.formatCategoryName(c.name)}`
+          : this.formatCategoryName(c.name);
+        return { id: c.id, label };
+      });
   });
 
   catDlgCanConfirmDelete = computed(() => {
@@ -6559,10 +6562,9 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
 
     try {
       if (qCount > 0 && moveToId) {
-        const targetCategoryId = moveToId === this.UNCATEGORIZED_FILTER_ID ? null : moveToId;
         const { error: moveErr } = await this.supabaseService.db
           .from('questions')
-          .update({ category_id: targetCategoryId })
+          .update({ category_id: moveToId })
           .eq('category_id', d.id);
         if (moveErr) throw moveErr;
       }
