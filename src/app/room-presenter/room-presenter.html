@@ -59,9 +59,9 @@
   <main class="flex-1 min-h-0 w-full max-w-6xl mx-auto px-6 sm:px-10 py-4 flex flex-col justify-center overflow-hidden">
 
     <!-- Loading State -->
-    <div *ngIf="loading()" class="text-center space-y-3">
-      <div class="w-10 h-10 border-4 border-indigo-400 border-t-transparent rounded-full animate-spin mx-auto"></div>
-      <p class="text-xs font-bold uppercase tracking-widest text-indigo-200">Loading Screen...</p>
+    <div *ngIf="loading()" class="flex flex-col items-center justify-center gap-5 text-center">
+      <app-loading-icon [size]="96" [dark]="true"></app-loading-icon>
+      <p class="text-base font-bold text-white">Loading…</p>
     </div>
 
     <!-- Error State -->

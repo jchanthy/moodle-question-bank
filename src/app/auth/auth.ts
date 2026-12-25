@@ -10,10 +10,12 @@ import { PasswordModule } from 'primeng/password';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 
+import { LoadingIconComponent } from '../components/loading-icon/loading-icon';
+
 @Component({
   selector: 'app-auth',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, ButtonModule, InputTextModule, PasswordModule, IconFieldModule, InputIconModule],
+  imports: [CommonModule, FormsModule, RouterModule, ButtonModule, InputTextModule, PasswordModule, IconFieldModule, InputIconModule, LoadingIconComponent],
   templateUrl: './auth.html',
   styleUrl: './auth.css'
 })

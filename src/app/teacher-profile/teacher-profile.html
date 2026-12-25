@@ -112,8 +112,12 @@
       </a>
     </div>
 
-    <div *ngIf="loading()" class="bg-white p-8 text-[#4d4d4d]">
-      Loading profile...
+    <div *ngIf="loading()" role="status" class="cadt-loading-page">
+      <app-loading-icon [size]="96"></app-loading-icon>
+      <div>
+        <b class="cadt-loading-title">Loading profile…</b>
+        <span class="cadt-loading-sub">Please wait.</span>
+      </div>
     </div>
 
     <!-- Two-Column Profile Layout -->
@@ -311,9 +315,10 @@
                 <button type="submit"
                   [disabled]="passwordSaving() || !newPassword || !confirmNewPassword || (hasEmailPasswordIdentity && !currentPassword)"
                   class="rr-btn-blue">
-                  {{ passwordSaving()
+                  <app-loading-icon *ngIf="passwordSaving()" [size]="24"></app-loading-icon>
+                  <span>{{ passwordSaving()
                     ? 'Updating…'
-                    : (hasEmailPasswordIdentity ? 'Update password' : 'Set password') }}
+                    : (hasEmailPasswordIdentity ? 'Update password' : 'Set password') }}</span>
                 </button>
 
                 <button type="button"
@@ -394,7 +399,8 @@
             [disabled]="saving() || !hasUnsavedChanges()"
             class="qf-action-btn qf-action-btn--send"
             [class.is-ready]="hasUnsavedChanges() && !saving()">
-            {{ saving() ? 'Saving…' : 'Save changes' }}
+            <app-loading-icon *ngIf="saving()" [size]="24"></app-loading-icon>
+            <span>{{ saving() ? 'Saving…' : 'Save changes' }}</span>
           </button>
           <p class="prof-save-hint">
             {{ hasUnsavedChanges() ? 'You have unsaved changes.' : 'No changes to save.' }}

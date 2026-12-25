@@ -26,6 +26,7 @@ import { QuestionCollaborationService } from '../services/question-collaboration
 import { QuestionReviewDrawerComponent, ReviewDrawerTab } from '../components/question-review-drawer/question-review-drawer';
 import { MoodleSyncDialogComponent } from '../components/moodle-sync-dialog/moodle-sync-dialog';
 import { MoodleSyncService } from '../services/moodle-sync.service';
+import { LoadingIconComponent } from '../components/loading-icon/loading-icon';
 
 interface Question {
   id: string;
@@ -99,7 +100,7 @@ interface Category {
   imports: [
     CommonModule, RouterModule, FormsModule,
     AutoCompleteModule, ToastModule, PaginatorModule, ButtonModule,
-    DialogModule, SelectModule, MatIcon, QuestionReviewDrawerComponent, MoodleSyncDialogComponent
+    DialogModule, SelectModule, MatIcon, QuestionReviewDrawerComponent, MoodleSyncDialogComponent, LoadingIconComponent
   ],
   providers: [MessageService],
   templateUrl: './admin-dashboard.html',

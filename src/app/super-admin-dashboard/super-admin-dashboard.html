@@ -122,9 +122,12 @@
     </div>
 
     <!-- Loading state -->
-    <div *ngIf="loading()" class="sa-loading-box">
-      <div class="sa-spinner"></div>
-      <span>Loading people and access…</span>
+    <div *ngIf="loading()" role="status" class="sa-loading-box">
+      <app-loading-icon [size]="96"></app-loading-icon>
+      <div>
+        <b class="cadt-loading-title">Loading people and access…</b>
+        <span class="cadt-loading-sub">Please wait.</span>
+      </div>
     </div>
 
     <!-- =============================================================== -->
@@ -380,7 +383,8 @@
               [disabled]="!canSavePerson()"
               class="sa-btn-save"
               [class.is-ready]="canSavePerson()">
-              {{ savingPerson() ? 'Saving…' : 'Save changes' }}
+              <app-loading-icon *ngIf="savingPerson()" [size]="24"></app-loading-icon>
+              <span>{{ savingPerson() ? 'Saving…' : 'Save changes' }}</span>
             </button>
             <button type="button" (click)="closeEditPerson()" class="sa-btn-outline">
               Cancel
@@ -411,8 +415,8 @@
           </p>
 
           <!-- Loading -->
-          <div *ngIf="moodleSyncLoading()" class="sa-moodle-loading">
-            <div class="sa-spinner"></div>
+          <div *ngIf="moodleSyncLoading()" role="status" class="sa-moodle-loading">
+            <app-loading-icon [size]="24"></app-loading-icon>
             <span>Checking Moodle staff list…</span>
           </div>
 
@@ -494,7 +498,8 @@
               [disabled]="moodleSyncLoading() || moodleSyncRunning() || moodleSelectedCount() === 0"
               class="sa-btn-save"
               [class.is-ready]="!moodleSyncLoading() && !moodleSyncRunning() && moodleSelectedCount() > 0">
-              {{ moodleSyncRunning() ? 'Syncing…' : ('Sync ' + moodleSelectedCount() + (moodleSelectedCount() === 1 ? ' person' : ' people')) }}
+              <app-loading-icon *ngIf="moodleSyncRunning()" [size]="24"></app-loading-icon>
+              <span>{{ moodleSyncRunning() ? 'Syncing…' : ('Sync ' + moodleSelectedCount() + (moodleSelectedCount() === 1 ? ' person' : ' people')) }}</span>
             </button>
             <button type="button" (click)="closeMoodleSyncPane()" class="sa-btn-outline">
               Cancel
@@ -620,7 +625,8 @@
                 [disabled]="!canSaveRole()"
                 class="sa-btn-save"
                 [class.is-ready]="canSaveRole()">
-                {{ savingRole() ? 'Saving…' : (rl.editingKey ? 'Save changes' : 'Add role') }}
+                <app-loading-icon *ngIf="savingRole()" [size]="24"></app-loading-icon>
+                <span>{{ savingRole() ? 'Saving…' : (rl.editingKey ? 'Save changes' : 'Add role') }}</span>
               </button>
               <button type="button" (click)="closeRoleEditor()" class="sa-btn-outline">
                 Cancel
@@ -880,7 +886,8 @@
           [disabled]="!canSavePay()"
           class="sa-btn-save sa-btn-save--auto"
           [class.is-ready]="canSavePay()">
-          {{ savingCompensation() ? 'Saving…' : 'Save changes' }}
+          <app-loading-icon *ngIf="savingCompensation()" [size]="24"></app-loading-icon>
+          <span>{{ savingCompensation() ? 'Saving…' : 'Save changes' }}</span>
         </button>
         <button *ngIf="payDirty()" type="button" (click)="undoPayChanges()" class="sa-btn-outline">
           Undo

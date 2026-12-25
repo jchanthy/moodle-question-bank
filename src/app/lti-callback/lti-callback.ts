@@ -3,11 +3,12 @@ import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { SupabaseService } from '../services/supabase.service';
 import { MoodleSyncService } from '../services/moodle-sync.service';
+import { LoadingIconComponent } from '../components/loading-icon/loading-icon';
 
 @Component({
   selector: 'app-lti-callback',
   standalone: true,
-  imports: [CommonModule, RouterModule],
+  imports: [CommonModule, RouterModule, LoadingIconComponent],
   template: `
     <div class="min-h-screen bg-[#f2f2f2] flex items-center justify-center p-6">
       <div class="bg-white border border-[#e6e6e6] border-t-4 border-t-[#3db5e6] shadow-lg max-w-md w-full p-8 text-center space-y-4">
@@ -19,7 +20,7 @@ import { MoodleSyncService } from '../services/moodle-sync.service';
           Verifying your Moodle session and course context. Please wait...
         </p>
         <div *ngIf="!error()" class="flex justify-center py-2">
-          <div class="w-7 h-7 border-2 border-[#3db5e6] border-t-transparent rounded-full animate-spin"></div>
+          <app-loading-icon [size]="48"></app-loading-icon>
         </div>
         <div *ngIf="error()" class="p-3 bg-[#fff2f1] border border-[#ff4539]/40 text-xs font-bold text-[#c22015]">
           {{ error() }}

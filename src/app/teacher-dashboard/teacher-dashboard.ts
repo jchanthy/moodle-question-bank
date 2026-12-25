@@ -24,6 +24,7 @@ import { QuestionCollaborationService, ReviewStage } from '../services/question-
 import { QuestionReviewDrawerComponent, ReviewDrawerTab } from '../components/question-review-drawer/question-review-drawer';
 import { MoodleSyncDialogComponent } from '../components/moodle-sync-dialog/moodle-sync-dialog';
 import { MoodleSyncService } from '../services/moodle-sync.service';
+import { LoadingIconComponent } from '../components/loading-icon/loading-icon';
 
 export interface Question {
   id: string;
@@ -92,7 +93,7 @@ export interface Category {
     CommonModule, RouterModule, FormsModule, ReactiveFormsModule,
     SelectModule, TableModule, DialogModule, 
     ToastModule, PaginatorModule, DrawerModule, ButtonModule,
-    MatIcon, QuestionReviewDrawerComponent, MoodleSyncDialogComponent
+    MatIcon, QuestionReviewDrawerComponent, MoodleSyncDialogComponent, LoadingIconComponent
   ],
   providers: [MessageService],
   templateUrl: './teacher-dashboard.html',

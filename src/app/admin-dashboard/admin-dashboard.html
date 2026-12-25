@@ -274,8 +274,12 @@
     </div>
 
     <!-- Loading State -->
-    <div *ngIf="loading()" class="bg-white p-8 text-[#4d4d4d]">
-      Loading questions...
+    <div *ngIf="loading()" role="status" class="cadt-loading-page">
+      <app-loading-icon [size]="96"></app-loading-icon>
+      <div>
+        <b class="cadt-loading-title">Loading questions…</b>
+        <span class="cadt-loading-sub">Please wait.</span>
+      </div>
     </div>
 
     <!-- =============================================================== -->
@@ -780,9 +784,10 @@
           [disabled]="!canReleaseToMoodle()"
           class="rr-release-btn"
           [class.is-ready]="canReleaseToMoodle()">
-          {{ releaseBusy()
+          <app-loading-icon *ngIf="releaseBusy()" [size]="24"></app-loading-icon>
+          <span>{{ releaseBusy()
             ? 'Sending to Moodle…'
-            : ('Release ' + chosenReleaseQuestions().length + ' ' + (chosenReleaseQuestions().length === 1 ? 'question' : 'questions') + ' to Moodle') }}
+            : ('Release ' + chosenReleaseQuestions().length + ' ' + (chosenReleaseQuestions().length === 1 ? 'question' : 'questions') + ' to Moodle') }}</span>
         </button>
 
         <p style="flex: 1 1 100%; margin: 0; line-height: 1.4; color: var(--grey-700)">
@@ -1379,7 +1384,7 @@
           <button (click)="batchSettleCurrentMonth()" [disabled]="batchSettling()"
             class="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-400 text-white px-5 py-2 font-black text-xs uppercase tracking-wider transition shadow-md shadow-emerald-100">
             <span *ngIf="!batchSettling()">💳</span>
-            <span *ngIf="batchSettling()" class="inline-block animate-spin w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full"></span>
+            <app-loading-icon *ngIf="batchSettling()" [size]="20" [dark]="true"></app-loading-icon>
             <span>{{ batchSettling() ? 'Settling...' : 'Settle Monthly Payroll' }}</span>
           </button>
 
@@ -2280,7 +2285,11 @@
         <p-button [label]="importLoading() ? 'Importing...' : 'Import ' + importPreview().length + ' Questions'" 
                   [loading]="importLoading()" 
                   [disabled]="importPreview().length === 0 || importLoading()" 
-                  (click)="confirmImport()" />
+                  (click)="confirmImport()">
+          <ng-template #loadingicon>
+            <app-loading-icon [size]="20" [dark]="true"></app-loading-icon>
+          </ng-template>
+        </p-button>
       </div>
     </div>
   </ng-template>
@@ -2412,7 +2421,11 @@
                 [loading]="savingCostSettings()" 
                 severity="success"
                 icon="pi pi-check"
-                (click)="saveAdminCostSettings()" />
+                (click)="saveAdminCostSettings()">
+        <ng-template #loadingicon>
+          <app-loading-icon [size]="20" [dark]="true"></app-loading-icon>
+        </ng-template>
+      </p-button>
     </div>
   </ng-template>
 </p-dialog>
@@ -2926,8 +2939,9 @@
       </button>
     </div>
 
-    <div *ngIf="loadingRoomResults()" class="py-12 text-center text-gray-400 text-xs font-bold uppercase tracking-wider">
-      Loading participant results...
+    <div *ngIf="loadingRoomResults()" role="status" class="py-12 flex flex-col items-center justify-center gap-4 text-center">
+      <app-loading-icon [size]="48"></app-loading-icon>
+      <span class="text-sm font-bold text-[#12284c]">Loading participant results…</span>
     </div>
 
     <div *ngIf="!loadingRoomResults() && roomParticipantsResults().length === 0" class="py-12 text-center text-gray-400 text-sm">
@@ -3492,7 +3506,8 @@
           [disabled]="!catDlgCanSave()"
           class="msd-btn-main"
           [class.is-ready]="catDlgCanSave()">
-          {{ catDlgBusy() ? 'Saving...' : (catDlgEditId() ? 'Save' : 'Add category') }}
+          <app-loading-icon *ngIf="catDlgBusy()" [size]="24"></app-loading-icon>
+          <span>{{ catDlgBusy() ? 'Saving…' : (catDlgEditId() ? 'Save' : 'Add category') }}</span>
         </button>
       </div>
     </ng-container>

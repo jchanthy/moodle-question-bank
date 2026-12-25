@@ -267,8 +267,12 @@
     </div>
 
     <!-- Loading State -->
-    <div *ngIf="loading()" class="bg-white p-8 text-[#4d4d4d]">
-      Loading questions...
+    <div *ngIf="loading()" role="status" class="cadt-loading-page">
+      <app-loading-icon [size]="96"></app-loading-icon>
+      <div>
+        <b class="cadt-loading-title">Loading questions…</b>
+        <span class="cadt-loading-sub">Please wait.</span>
+      </div>
     </div>
 
     <!-- =============================================================== -->
@@ -1007,7 +1011,8 @@
               (click)="importWizardFileInput.click()"
               [disabled]="importLoading()"
               class="imp-choose-btn">
-              {{ importLoading() ? 'Reading file...' : 'Choose a file' }}
+              <app-loading-icon *ngIf="importLoading()" [size]="24"></app-loading-icon>
+              <span>{{ importLoading() ? 'Reading file…' : 'Choose a file' }}</span>
             </button>
             <p class="imp-drop-hint">
               {{ importFileName() ? ('Selected: ' + importFileName()) : 'or drop it here' }}
@@ -1111,7 +1116,8 @@
               [disabled]="importLoading() || importPreview().length === 0"
               class="qf-btn-blue"
               style="min-height: 54px; padding: 0 28px; font-size: 17px">
-              {{ importLoading() ? 'Importing...' : ('Import ' + importPreview().length + ' ' + (importPreview().length === 1 ? 'question' : 'questions') + ' to drafts') }}
+              <app-loading-icon *ngIf="importLoading()" [size]="24"></app-loading-icon>
+              <span>{{ importLoading() ? 'Importing…' : ('Import ' + importPreview().length + ' ' + (importPreview().length === 1 ? 'question' : 'questions') + ' to drafts') }}</span>
             </button>
             <button *ngIf="importedGIFTText()"
               type="button"
@@ -1374,7 +1380,8 @@
                 [disabled]="!catDlgCanSave()"
                 class="msd-btn-main"
                 [class.is-ready]="catDlgCanSave()">
-                {{ catDlgBusy() ? 'Saving...' : (catDlgEditId() ? 'Save' : 'Add category') }}
+                <app-loading-icon *ngIf="catDlgBusy()" [size]="24"></app-loading-icon>
+                <span>{{ catDlgBusy() ? 'Saving…' : (catDlgEditId() ? 'Save' : 'Add category') }}</span>
               </button>
             </div>
           </ng-container>
@@ -1536,7 +1543,11 @@
     <p-button label="Move & Delete" severity="danger" 
               [loading]="loading()" 
               [disabled]="!deleteMoveToCategoryId() || loading()" 
-              (click)="confirmDeleteCategory()" />
+              (click)="confirmDeleteCategory()">
+      <ng-template #loadingicon>
+        <app-loading-icon [size]="20" [dark]="true"></app-loading-icon>
+      </ng-template>
+    </p-button>
   </ng-template>
 </p-dialog>
 

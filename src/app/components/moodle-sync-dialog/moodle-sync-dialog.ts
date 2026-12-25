@@ -23,6 +23,7 @@ import {
 } from '../../services/moodle-sync.service';
 import { ImportExportService, ParsedQuestion } from '../../services/import-export.service';
 import { SupabaseService } from '../../services/supabase.service';
+import { LoadingIconComponent } from '../loading-icon/loading-icon';
 
 interface IncomingMoodleQuestion {
   key: string;
@@ -42,7 +43,7 @@ interface SyncFinishSummary {
 @Component({
   selector: 'app-moodle-sync-dialog',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, LoadingIconComponent],
   template: `
     <div *ngIf="visible"
       class="msd-backdrop"
@@ -195,7 +196,8 @@ interface SyncFinishSummary {
 
             <!-- LOADING STATE -->
             <div *ngIf="loadingCourseData()" role="status" class="msd-status-box">
-              Reading the course from Moodle…
+              <app-loading-icon [size]="24"></app-loading-icon>
+              <span>Reading the course from Moodle…</span>
             </div>
 
             <!-- CONNECTION / SERVER ERROR STATE -->
@@ -364,7 +366,8 @@ interface SyncFinishSummary {
               [disabled]="!canSubmit()"
               class="msd-btn-main"
               [class.is-ready]="canSubmit()">
-              {{ mainButtonLabel() }}
+              <app-loading-icon *ngIf="syncing()" [size]="24"></app-loading-icon>
+              <span>{{ mainButtonLabel() }}</span>
             </button>
           </div>
         </div>

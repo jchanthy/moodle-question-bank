@@ -13,11 +13,12 @@ import { Subscription } from 'rxjs';
 
 import { AutoComplete } from 'primeng/autocomplete';
 import { SelectModule } from 'primeng/select';
+import { LoadingIconComponent } from '../components/loading-icon/loading-icon';
 
 @Component({
   selector: 'app-question-form',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterModule, AutoComplete, SelectModule],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterModule, AutoComplete, SelectModule, LoadingIconComponent],
   templateUrl: './question-form.html',
   styleUrl: './question-form.css'
 })

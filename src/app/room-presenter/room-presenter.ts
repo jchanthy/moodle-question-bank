@@ -7,11 +7,12 @@ import {
   TestRoomAdminItem,
   RoomParticipantResult
 } from '../services/pre-test.service';
+import { LoadingIconComponent } from '../components/loading-icon/loading-icon';
 
 @Component({
   selector: 'app-room-presenter',
   standalone: true,
-  imports: [CommonModule, RouterModule],
+  imports: [CommonModule, RouterModule, LoadingIconComponent],
   templateUrl: './room-presenter.html'
 })
 export class RoomPresenterComponent implements OnInit, OnDestroy {

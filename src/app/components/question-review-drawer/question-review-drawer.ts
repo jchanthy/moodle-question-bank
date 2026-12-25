@@ -21,13 +21,14 @@ import {
 import { KhmerSpellCheckService } from '../../services/khmer-spellcheck.service';
 import { PreTestService, DistractorAnalysisResult } from '../../services/pre-test.service';
 import { SupabaseService } from '../../services/supabase.service';
+import { LoadingIconComponent } from '../loading-icon/loading-icon';
 
 export type ReviewDrawerTab = 'quality' | 'comments' | 'diff' | 'audit' | 'psychometrics';
 
 @Component({
   selector: 'app-question-review-drawer',
   standalone: true,
-  imports: [CommonModule, FormsModule, DialogModule, DatePipe],
+  imports: [CommonModule, FormsModule, DialogModule, DatePipe, LoadingIconComponent],
   templateUrl: './question-review-drawer.html'
 })
 export class QuestionReviewDrawerComponent implements OnChanges {

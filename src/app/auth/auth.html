@@ -66,6 +66,9 @@
             [loading]="loading()"
             [disabled]="loading() || !email"
             styleClass="w-full font-extrabold text-sm uppercase tracking-wider">
+            <ng-template #loadingicon>
+              <app-loading-icon [size]="20" [dark]="true"></app-loading-icon>
+            </ng-template>
           </p-button>
           <button
             type="button"
@@ -145,6 +148,9 @@
           [loading]="loading()"
           [disabled]="loading() || !email || !password"
           styleClass="w-full font-extrabold text-sm uppercase tracking-wider mt-1">
+          <ng-template #loadingicon>
+            <app-loading-icon [size]="20" [dark]="true"></app-loading-icon>
+          </ng-template>
         </p-button>
       </form>
     </div>
@@ -250,6 +256,9 @@
           [loading]="loading()"
           [disabled]="loading() || !setupPassword || !confirmSetupPassword"
           styleClass="w-full font-extrabold text-xs uppercase tracking-widest">
+          <ng-template #loadingicon>
+            <app-loading-icon [size]="20" [dark]="true"></app-loading-icon>
+          </ng-template>
         </p-button>
       </div>
     </form>

@@ -10,10 +10,12 @@ import {
   TestRoomPublicInfo
 } from '../services/pre-test.service';
 
+import { LoadingIconComponent } from '../components/loading-icon/loading-icon';
+
 @Component({
   selector: 'app-test-runner',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule],
+  imports: [CommonModule, FormsModule, RouterModule, LoadingIconComponent],
   templateUrl: './test-runner.html',
   styleUrls: ['./test-runner.css']
 })

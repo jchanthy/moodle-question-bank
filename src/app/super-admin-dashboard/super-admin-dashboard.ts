@@ -6,6 +6,7 @@ import { SupabaseService, CompensationSettings, DEFAULT_COMPENSATION_SETTINGS } 
 import { NotificationService } from '../services/notification.service';
 import { MessageService } from 'primeng/api';
 import { ToastModule } from 'primeng/toast';
+import { LoadingIconComponent } from '../components/loading-icon/loading-icon';
 
 export interface CustomRole {
   name: string;        // Canonical key (e.g. 'super_admin', 'admin', 'teacher', 'assistant_teacher', or custom slug)
@@ -93,7 +94,7 @@ const DB_ALLOWED_ROLES = new Set(['super_admin', 'admin', 'qa_auditor', 'teacher
 @Component({
   selector: 'app-super-admin-dashboard',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, ToastModule],
+  imports: [CommonModule, FormsModule, RouterModule, ToastModule, LoadingIconComponent],
   providers: [MessageService],
   templateUrl: './super-admin-dashboard.html',
   styleUrl: './super-admin-dashboard.css'

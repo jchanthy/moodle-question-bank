@@ -212,7 +212,10 @@
               </button>
             </div>
 
-            <p *ngIf="loadingData()" class="qar-empty">Loading comments...</p>
+            <div *ngIf="loadingData()" role="status" class="cadt-loading-inline">
+              <app-loading-icon [size]="24"></app-loading-icon>
+              <span>Loading comments…</span>
+            </div>
 
             <p *ngIf="!loadingData() && filteredComments().length === 0" class="qar-empty">
               {{ commentFilter() === 'open_blockers'

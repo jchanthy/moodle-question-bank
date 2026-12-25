@@ -9,6 +9,7 @@ import { ToastModule } from 'primeng/toast';
 import { MessageService } from 'primeng/api';
 import { DialogModule } from 'primeng/dialog';
 import { SliderModule } from 'primeng/slider';
+import { LoadingIconComponent } from '../components/loading-icon/loading-icon';
 
 @Component({
   selector: 'app-teacher-profile',
@@ -20,7 +21,8 @@ import { SliderModule } from 'primeng/slider';
     ButtonModule,
     ToastModule,
     DialogModule,
-    SliderModule
+    SliderModule,
+    LoadingIconComponent
   ],
   providers: [MessageService],
   templateUrl: './teacher-profile.html',
