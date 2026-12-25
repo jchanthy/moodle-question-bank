@@ -1221,8 +1221,8 @@
               <select class="qf-select"
                 [ngModel]="importTargetCategoryId()"
                 (ngModelChange)="importTargetCategoryId.set($event)">
-                <option [ngValue]="null">Choose a category (or use default)</option>
-                <option *ngFor="let c of flatCategories()" [ngValue]="c.id">
+                <option [ngValue]="null">Uncategorized (or choose a category)</option>
+                <option *ngFor="let c of roleScopedFlatCategories()" [ngValue]="c.id">
                   {{ '— '.repeat(c.depth) }}{{ c.name }}
                 </option>
               </select>

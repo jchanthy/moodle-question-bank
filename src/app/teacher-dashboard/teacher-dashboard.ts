@@ -3498,8 +3498,9 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
 
   // Single source of truth for categories aligned with the logged-in user's role & specialization:
   // - admin / super_admin: all categories
-  // - teacher / assistant_teacher WITH specialization assigned: their assigned root categories (+ sub-categories) and own categories
-  // - teacher / assistant_teacher WITHOUT specialization: their own categories + Global categories (+ sub-categories under them)
+  // - teacher / assistant_teacher WITH specialization assigned: their assigned root categories (+ global/own sub-categories) and own categories
+  // - teacher / assistant_teacher WITHOUT specialization: their own categories + Global categories
+  // Never leaks another teacher's private (non-global) sub-categories under a global/assigned root.
   roleScopedCategories = computed(() => {
     const allCats = this.categories();
     const role = this.supabaseService.currentUserRole();
@@ -3512,25 +3513,37 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
     const byId = new Map(allCats.map(c => [c.id, c]));
 
     const allowedIds = new Set<string>();
+    const isOwnOrGlobal = (cat: Category | undefined): boolean =>
+      !!cat && (!!cat.is_global || (!!userId && cat.created_by === userId));
 
     if (specIds.length > 0) {
-      // Include every assigned specialization root and all nested sub-categories
+      // Include every assigned specialization root and any global/own sub-categories under it
       for (const specId of specIds) {
-        this.getCategoryBranchIds(specId).forEach(id => allowedIds.add(id));
+        if (byId.has(specId)) allowedIds.add(specId);
+        this.getCategoryBranchIds(specId).forEach(id => {
+          if (id === specId || isOwnOrGlobal(byId.get(id))) {
+            allowedIds.add(id);
+          }
+        });
       }
-      // Also include any category created by this teacher and its sub-categories
+      // Also include any category created by this teacher and its own/global sub-categories
       if (userId) {
         for (const c of allCats) {
           if (c.created_by === userId) {
-            this.getCategoryBranchIds(c.id).forEach(id => allowedIds.add(id));
+            this.getCategoryBranchIds(c.id).forEach(id => {
+              if (id === c.id || isOwnOrGlobal(byId.get(id))) {
+                allowedIds.add(id);
+              }
+            });
           }
         }
       }
     } else {
-      // No specialization restriction: allow own categories, Global categories, and sub-categories under them
+      // No specialization restriction: allow own categories and Global categories only
+      // (never pull in another teacher's private sub-category under a global root)
       for (const c of allCats) {
-        if (!!c.is_global || (!!userId && c.created_by === userId)) {
-          this.getCategoryBranchIds(c.id).forEach(id => allowedIds.add(id));
+        if (isOwnOrGlobal(c)) {
+          allowedIds.add(c.id);
         }
       }
     }
@@ -6748,30 +6761,30 @@ ANSWER: B`;
     const user = this.supabaseService.currentUser();
     if (!user) return;
 
-    let targetCategoryId = this.importTargetCategoryId();
+    let targetCategoryId: string | null = this.importTargetCategoryId() || null;
 
-    // Default fallbacks to prevent RLS policy violation due to null category_id insertion
+    // Only use selectedCategoryId if it belongs to this user's role-scoped categories
+    // (never silently fall back to flatCategories()[0] from another user)
+    const allowedCatIds = new Set(this.roleScopedFlatCategories().map(c => c.id));
+    if (targetCategoryId && !allowedCatIds.has(targetCategoryId)) {
+      targetCategoryId = null;
+    }
     if (!targetCategoryId) {
-      targetCategoryId = this.selectedCategoryId();
-    }
-    if (!targetCategoryId && this.flatCategories().length > 0) {
-      targetCategoryId = this.flatCategories()[0].id;
+      const selCat = this.selectedCategoryId();
+      if (selCat && allowedCatIds.has(selCat)) {
+        targetCategoryId = selCat;
+      }
     }
 
-    // Create a new category first if the user filled in the "Or Create New" input box
+    // Create a new category first if the user filled in the "Or create a new category" input box
     const newCatName = this.importNewCategoryName()?.trim();
-    if (!targetCategoryId && !newCatName) {
-      this.showToast('No subject category selected or available. Please configure or select a category before importing.', 'error');
-      this.importLoading.set(false);
-      return;
-    }
-
     if (newCatName) {
       try {
         const { data: newCat, error: catErr } = await this.supabaseService.db
           .from('question_categories')
           .insert({
             name: newCatName,
+            is_global: false,
             created_by: user.id,
             sort_order: this.categories().length
           })
@@ -6781,7 +6794,7 @@ ANSWER: B`;
         if (catErr) throw catErr;
         
         targetCategoryId = newCat.id;
-        console.log('Automatically created category during import:', newCatName, targetCategoryId);
+        await this.loadCategories();
       } catch (err: any) {
         console.error('Failed to create category during import:', err);
         this.showToast('Failed to create new category: ' + (err.message || err), 'error');
@@ -6860,8 +6873,7 @@ ANSWER: B`;
     this.importLoading.set(false);
     this.showImportModal.set(false);
     this.resetImport();
-    this.loadMyQuestions();
-    this.loadCategories();
+    await Promise.all([this.loadMyQuestions(), this.loadCategories()]);
   }
 
   showToast(message: string, type: 'success' | 'error' | 'info' = 'success', detail?: string) {

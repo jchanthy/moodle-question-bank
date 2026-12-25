@@ -995,33 +995,41 @@ export class MoodleSyncDialogComponent implements OnChanges {
     }
 
     const cleanName = (moodleCatName || '').trim() || 'Moodle Import';
-    const norm = cleanName.toLowerCase();
 
-    // 1. Check already-available local categories (exact name or leaf segment of path)
-    const existingLocal = this.allLocalCategories().find((c) => {
-      const full = (c.name || '').trim().toLowerCase();
-      const leaf = full.split('/').pop()?.trim() || full;
-      return full === norm || leaf === norm;
-    });
-    if (existingLocal) {
-      return existingLocal.id;
-    }
-
-    // 2. Check DB for an existing category owned by this user with the same name
-    const { data: existingRows } = await this.supabase.db
+    // 1. Prefer an existing category owned by this user with the same name
+    const { data: ownRows } = await this.supabase.db
       .from('question_categories')
       .select('id, name')
       .eq('created_by', userId)
       .ilike('name', cleanName)
       .limit(1);
 
-    if (existingRows && existingRows.length > 0) {
-      const found = existingRows[0];
-      this.createdLocalCategories.update((list) => [...list, { id: found.id, name: found.name }]);
+    if (ownRows && ownRows.length > 0) {
+      const found = ownRows[0];
+      this.createdLocalCategories.update((list) =>
+        list.some((c) => c.id === found.id) ? list : [...list, { id: found.id, name: found.name }]
+      );
       return found.id;
     }
 
-    // 3. Create a new local category automatically for this teacher
+    // 2. Otherwise match an existing Global category with the same name
+    // (never silently attach to another teacher's private sub-category)
+    const { data: globalRows } = await this.supabase.db
+      .from('question_categories')
+      .select('id, name')
+      .eq('is_global', true)
+      .ilike('name', cleanName)
+      .limit(1);
+
+    if (globalRows && globalRows.length > 0) {
+      const found = globalRows[0];
+      this.createdLocalCategories.update((list) =>
+        list.some((c) => c.id === found.id) ? list : [...list, { id: found.id, name: found.name }]
+      );
+      return found.id;
+    }
+
+    // 3. Create a new private local category owned by this teacher
     const { data: created, error } = await this.supabase.db
       .from('question_categories')
       .insert({
