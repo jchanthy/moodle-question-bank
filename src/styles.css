@@ -353,7 +353,7 @@ textarea[formControlName="question_text"],
 .rr-main input[type="checkbox"] { width: 20px; height: 20px; margin: 0; accent-color: var(--navy); cursor: pointer; }
 .rr-shell :focus-visible { outline: 3px solid var(--navy); outline-offset: 2px; }
 
-.rr-header { background: var(--white); border-bottom: 4px solid var(--blue); }
+.rr-header { position: relative; z-index: 40; background: var(--white); border-bottom: 4px solid var(--blue); }
 .rr-header-inner { padding: 0 clamp(16px, 2.2vw, 40px); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 36px; min-height: 76px; }
 .rr-logo { display: block; height: 44px; width: auto; margin: 14px 0; }
 .rr-nav { flex: 1 1 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 0 32px; }
@@ -2041,13 +2041,6 @@ textarea[formControlName="question_text"],
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  /* Prevent dropdowns (Notifications & Profile Menu) from overflowing 360px screens */
-  .rr-menu-panel,
-  .rr-user-bar .w-96 {
-    width: min(320px, calc(100vw - 24px)) !important;
-    max-width: calc(100vw - 24px);
   }
 
   /* Full-width action buttons in title rows */
@@ -4549,4 +4542,26 @@ textarea[formControlName="question_text"],
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+
+/* Mobile Header Dropdowns (Notifications, Apps, Profile) — anchor to full header width so they never clip off-screen */
+@media (max-width: 640px) {
+  .rr-user-bar > .relative,
+  .sa-menu-wrap {
+    position: static !important;
+  }
+
+  .rr-menu-panel,
+  .rr-user-bar .w-96,
+  .sa-dropdown {
+    left: 12px !important;
+    right: 12px !important;
+    top: calc(100% + 4px) !important;
+    width: auto !important;
+    max-width: none !important;
+    margin-top: 0 !important;
+    max-height: calc(100vh - 96px);
+    overflow-y: auto;
+  }
 }
