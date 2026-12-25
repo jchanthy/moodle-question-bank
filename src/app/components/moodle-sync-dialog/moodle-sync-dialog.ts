@@ -342,18 +342,59 @@ interface SyncFinishSummary {
                     This course has no questions yet.
                   </p>
 
-                  <ul *ngIf="incomingQuestions().length > 0" class="msd-q-list">
-                    <li *ngFor="let q of incomingQuestions()" class="msd-q-row" [class.is-dup]="q.alreadyHere">
-                      <label class="msd-q-label">
-                        <input type="checkbox"
-                          [checked]="selectedIncomingKeys().has(q.key)"
-                          (change)="toggleIncomingKey(q.key)"
-                          [disabled]="syncing()" />
-                        <span class="msd-q-text" lang="km">{{ q.title }}</span>
-                      </label>
-                      <span *ngIf="q.alreadyHere" class="msd-dup-tag">Already here</span>
-                    </li>
-                  </ul>
+                  <ng-container *ngIf="incomingQuestions().length > 0">
+                    <div class="msd-search-row">
+                      <input type="search"
+                        class="msd-input msd-search-input"
+                        aria-label="Search Moodle questions"
+                        placeholder="Search by question text, name, tag, or ID…"
+                        [ngModel]="questionSearch()"
+                        (ngModelChange)="questionSearch.set($event)"
+                        [disabled]="syncing()" />
+                      <button *ngIf="questionSearch().trim()"
+                        type="button"
+                        (click)="questionSearch.set('')"
+                        [disabled]="syncing()"
+                        class="msd-btn-outline">
+                        Clear
+                      </button>
+                    </div>
+
+                    <p *ngIf="questionSearch().trim()" role="status" class="msd-search-meta">
+                      Showing {{ filteredIncomingQuestions().length }} of {{ incomingQuestions().length }}
+                      {{ incomingQuestions().length === 1 ? 'question' : 'questions' }}
+                    </p>
+
+                    <div *ngIf="filteredIncomingQuestions().length === 0" class="msd-empty-search">
+                      <span>No questions match “{{ questionSearch().trim() }}”.</span>
+                      <button type="button" (click)="questionSearch.set('')" class="msd-link-btn">
+                        Clear search
+                      </button>
+                    </div>
+
+                    <ul *ngIf="filteredIncomingQuestions().length > 0" class="msd-q-list">
+                      <li *ngFor="let q of filteredIncomingQuestions()" class="msd-q-row" [class.is-dup]="q.alreadyHere">
+                        <label class="msd-q-label">
+                          <input type="checkbox"
+                            [checked]="selectedIncomingKeys().has(q.key)"
+                            (change)="toggleIncomingKey(q.key)"
+                            [disabled]="syncing()" />
+                          <span class="msd-q-body">
+                            <span class="msd-q-text" lang="km">{{ q.title }}</span>
+                            <span *ngIf="getDistinctName(q.parsed.name, q.title) || q.moodleId || getQuestionTags(q.parsed).length > 0"
+                              class="msd-q-meta">
+                              <span *ngIf="getDistinctName(q.parsed.name, q.title) as qName" class="msd-q-name" lang="km">
+                                {{ qName }}
+                              </span>
+                              <span *ngIf="q.moodleId" class="msd-q-id">ID: {{ q.moodleId }}</span>
+                              <span *ngFor="let tag of getQuestionTags(q.parsed)" class="msd-q-tag">#{{ tag }}</span>
+                            </span>
+                          </span>
+                        </label>
+                        <span *ngIf="q.alreadyHere" class="msd-dup-tag">Already here</span>
+                      </li>
+                    </ul>
+                  </ng-container>
                 </section>
               </ng-container>
 
@@ -378,7 +419,7 @@ interface SyncFinishSummary {
                 <section class="msd-section">
                   <div class="msd-label-row">
                     <h3 class="msd-section-title">Which questions do you want to send?</h3>
-                    <button *ngIf="readyQuestions.length > 0"
+                    <button *ngIf="filteredSendQuestions().length > 0"
                       type="button"
                       (click)="toggleChooseAllSend()"
                       [disabled]="syncing()"
@@ -391,17 +432,57 @@ interface SyncFinishSummary {
                     No approved questions are ready to send yet.
                   </p>
 
-                  <ul *ngIf="readyQuestions.length > 0" class="msd-q-list">
-                    <li *ngFor="let q of readyQuestions" class="msd-q-row">
-                      <label class="msd-q-label">
-                        <input type="checkbox"
-                          [checked]="selectedSendIds().has(q.id)"
-                          (change)="toggleSendId(q.id)"
-                          [disabled]="syncing()" />
-                        <span class="msd-q-text" lang="km">{{ stripHtml(q.question_text || q.name) }}</span>
-                      </label>
-                    </li>
-                  </ul>
+                  <ng-container *ngIf="readyQuestions.length > 0">
+                    <div class="msd-search-row">
+                      <input type="search"
+                        class="msd-input msd-search-input"
+                        aria-label="Search ready questions"
+                        placeholder="Search by question text, name, or tag…"
+                        [ngModel]="questionSearch()"
+                        (ngModelChange)="questionSearch.set($event)"
+                        [disabled]="syncing()" />
+                      <button *ngIf="questionSearch().trim()"
+                        type="button"
+                        (click)="questionSearch.set('')"
+                        [disabled]="syncing()"
+                        class="msd-btn-outline">
+                        Clear
+                      </button>
+                    </div>
+
+                    <p *ngIf="questionSearch().trim()" role="status" class="msd-search-meta">
+                      Showing {{ filteredSendQuestions().length }} of {{ readyQuestions.length }}
+                      {{ readyQuestions.length === 1 ? 'question' : 'questions' }}
+                    </p>
+
+                    <div *ngIf="filteredSendQuestions().length === 0" class="msd-empty-search">
+                      <span>No questions match “{{ questionSearch().trim() }}”.</span>
+                      <button type="button" (click)="questionSearch.set('')" class="msd-link-btn">
+                        Clear search
+                      </button>
+                    </div>
+
+                    <ul *ngIf="filteredSendQuestions().length > 0" class="msd-q-list">
+                      <li *ngFor="let q of filteredSendQuestions()" class="msd-q-row">
+                        <label class="msd-q-label">
+                          <input type="checkbox"
+                            [checked]="selectedSendIds().has(q.id)"
+                            (change)="toggleSendId(q.id)"
+                            [disabled]="syncing()" />
+                          <span class="msd-q-body">
+                            <span class="msd-q-text" lang="km">{{ stripHtml(q.question_text || q.name) }}</span>
+                            <span *ngIf="getDistinctName(q.name, stripHtml(q.question_text || q.name)) || getQuestionTags(q).length > 0"
+                              class="msd-q-meta">
+                              <span *ngIf="getDistinctName(q.name, stripHtml(q.question_text || q.name)) as qName" class="msd-q-name" lang="km">
+                                {{ qName }}
+                              </span>
+                              <span *ngFor="let tag of getQuestionTags(q)" class="msd-q-tag">#{{ tag }}</span>
+                            </span>
+                          </span>
+                        </label>
+                      </li>
+                    </ul>
+                  </ng-container>
                 </section>
               </ng-container>
 
@@ -506,21 +587,65 @@ export class MoodleSyncDialogComponent implements OnChanges {
   private lastRetryFn: (() => Promise<void>) | null = null;
   private existingMoodleIds = new Set<string>();
 
+  questionSearch = signal('');
+  private readyQuestionsSignal = signal<any[]>([]);
+
+  getQuestionTags(q: any): string[] {
+    const raw = q?.metadata?.tags ?? q?.metadata?.['tags'];
+    if (!Array.isArray(raw)) return [];
+    return raw.map((t: any) => String(t || '').trim()).filter(Boolean);
+  }
+
+  getDistinctName(name: string | undefined | null, displayText: string): string {
+    const n = String(name || '').trim();
+    if (!n) return '';
+    const d = String(displayText || '').trim();
+    if (!d) return '';
+    if (n.toLowerCase() === d.toLowerCase()) return '';
+    return n;
+  }
+
+  filteredIncomingQuestions = computed(() => {
+    const list = this.incomingQuestions();
+    const q = this.questionSearch().trim().toLowerCase();
+    if (!q) return list;
+    return list.filter((item) => {
+      const text = (item.title || '').toLowerCase();
+      const name = String(item.parsed?.name || '').toLowerCase();
+      const id = (item.moodleId || '').toLowerCase();
+      const tags = this.getQuestionTags(item.parsed).join(' ').toLowerCase();
+      return text.includes(q) || name.includes(q) || id.includes(q) || tags.includes(q);
+    });
+  });
+
+  filteredSendQuestions = computed(() => {
+    const list = this.readyQuestionsSignal();
+    const q = this.questionSearch().trim().toLowerCase();
+    if (!q) return list;
+    return list.filter((item) => {
+      const text = this.stripHtml(item?.question_text || '').toLowerCase();
+      const name = String(item?.name || '').toLowerCase();
+      const tags = this.getQuestionTags(item).join(' ').toLowerCase();
+      return text.includes(q) || name.includes(q) || tags.includes(q);
+    });
+  });
+
   selectableIncomingCount = computed(() =>
-    this.incomingQuestions().filter((q) => !q.alreadyHere).length
+    this.filteredIncomingQuestions().filter((q) => !q.alreadyHere).length
   );
 
   isAllIncomingSelected = computed(() => {
-    const nonDups = this.incomingQuestions().filter((q) => !q.alreadyHere);
+    const nonDups = this.filteredIncomingQuestions().filter((q) => !q.alreadyHere);
     if (nonDups.length === 0) return false;
     const picked = this.selectedIncomingKeys();
     return nonDups.every((q) => picked.has(q.key));
   });
 
   isAllSendSelected = computed(() => {
-    if (this.readyQuestions.length === 0) return false;
+    const list = this.filteredSendQuestions();
+    if (list.length === 0) return false;
     const picked = this.selectedSendIds();
-    return this.readyQuestions.every((q) => picked.has(q.id));
+    return list.every((q) => picked.has(q.id));
   });
 
   selectedCount = computed(() =>
@@ -571,7 +696,11 @@ export class MoodleSyncDialogComponent implements OnChanges {
   });
 
   ngOnChanges(changes: SimpleChanges) {
+    if (changes['readyQuestions']) {
+      this.readyQuestionsSignal.set(this.readyQuestions || []);
+    }
     if (changes['visible']?.currentValue === true) {
+      this.readyQuestionsSignal.set(this.readyQuestions || []);
       this.openInit();
     }
   }
@@ -585,6 +714,7 @@ export class MoodleSyncDialogComponent implements OnChanges {
     this.showItDetails.set(false);
     this.useLinkMode.set(false);
     this.courseLoaded.set(false);
+    this.questionSearch.set('');
     this.selectedCourseId.set(0);
     this.courseLinkInput.set('');
     this.qbanks.set([]);
@@ -669,6 +799,7 @@ export class MoodleSyncDialogComponent implements OnChanges {
 
   setMode(next: 'get' | 'send') {
     this.mode.set(next);
+    this.questionSearch.set('');
     this.connectionError.set(null);
     if (next === 'send' && this.selectedSendIds().size === 0 && this.readyQuestions.length > 0) {
       this.selectedSendIds.set(
@@ -730,6 +861,7 @@ export class MoodleSyncDialogComponent implements OnChanges {
     this.wrongLinkMessage.set(null);
     this.connectionError.set(null);
     this.courseLoaded.set(false);
+    this.questionSearch.set('');
     this.incomingQuestions.set([]);
     this.selectedIncomingKeys.set(new Set());
     if (!id) return;
@@ -764,6 +896,7 @@ export class MoodleSyncDialogComponent implements OnChanges {
     this.wrongLinkMessage.set(null);
     this.connectionError.set(null);
     this.courseLoaded.set(false);
+    this.questionSearch.set('');
     this.incomingQuestions.set([]);
     this.selectedIncomingKeys.set(new Set());
 
@@ -803,6 +936,7 @@ export class MoodleSyncDialogComponent implements OnChanges {
   async onSelectQbank(cmid: number) {
     const id = Number(cmid) || 0;
     this.selectedCmid.set(id);
+    this.questionSearch.set('');
     if (!id) return;
     this.loadingCourseData.set(true);
     this.connectionError.set(null);
@@ -819,6 +953,7 @@ export class MoodleSyncDialogComponent implements OnChanges {
   async onSelectSourceMoodleCategory(catId: number) {
     const id = Number(catId) || 0;
     this.selectedMoodleCategoryId.set(id);
+    this.questionSearch.set('');
     if (!id || !this.selectedCmid()) return;
     this.loadingCourseData.set(true);
     this.connectionError.set(null);
@@ -879,12 +1014,14 @@ export class MoodleSyncDialogComponent implements OnChanges {
   }
 
   toggleChooseAllIncoming() {
+    const visibleNonDups = this.filteredIncomingQuestions().filter((q) => !q.alreadyHere);
+    const next = new Set(this.selectedIncomingKeys());
     if (this.isAllIncomingSelected()) {
-      this.selectedIncomingKeys.set(new Set());
+      for (const q of visibleNonDups) next.delete(q.key);
     } else {
-      const nonDups = this.incomingQuestions().filter((q) => !q.alreadyHere).map((q) => q.key);
-      this.selectedIncomingKeys.set(new Set(nonDups));
+      for (const q of visibleNonDups) next.add(q.key);
     }
+    this.selectedIncomingKeys.set(next);
   }
 
   toggleSendId(id: string) {
@@ -895,17 +1032,22 @@ export class MoodleSyncDialogComponent implements OnChanges {
   }
 
   toggleChooseAllSend() {
+    const visible = this.filteredSendQuestions();
+    const next = new Set(this.selectedSendIds());
     if (this.isAllSendSelected()) {
-      this.selectedSendIds.set(new Set());
+      for (const q of visible) next.delete(q.id);
     } else {
-      this.selectedSendIds.set(
-      new Set(
-        this.readyQuestions
-          .filter((q) => !this.isQuestionUnchangedInMoodle(q))
-          .map((q) => q.id)
-      )
-    );
+      const hasSearch = !!this.questionSearch().trim();
+      for (const q of visible) {
+        if (hasSearch || !this.isQuestionUnchangedInMoodle(q)) {
+          next.add(q.id);
+        }
+      }
+      if (!hasSearch && visible.every((q) => !next.has(q.id))) {
+        for (const q of visible) next.add(q.id);
+      }
     }
+    this.selectedSendIds.set(next);
   }
 
   private handleConnectionError(err: any, noChangesMade: boolean) {

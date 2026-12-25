@@ -988,6 +988,74 @@ textarea[formControlName="question_text"],
   line-height: 1.4;
 }
 
+.msd-search-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.msd-search-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.msd-search-meta {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: #4d4d4d;
+}
+
+.msd-empty-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 14px 16px;
+  background: #f2f2f2;
+  color: #12284c;
+}
+
+.msd-q-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.msd-q-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 13px;
+  line-height: 1.3;
+  color: #4d4d4d;
+}
+
+.msd-q-name {
+  font-weight: 700;
+  color: #4d4d4d;
+}
+
+.msd-q-id {
+  padding: 1px 6px;
+  background: #f2f2f2;
+  border: 1px solid #cccccc;
+  color: #12284c;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.msd-q-tag {
+  padding: 1px 6px;
+  background: #eef9fe;
+  border: 1px solid #3cb4e5;
+  color: #12284c;
+  font-size: 12px;
+  font-weight: 700;
+}
+
 .msd-dup-tag {
   flex: none;
   padding: 2px 8px;
