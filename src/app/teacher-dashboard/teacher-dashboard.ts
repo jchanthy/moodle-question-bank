@@ -1412,6 +1412,7 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
   teacherBanner = signal<{
     message: string;
     undoQuestionId: string | null;
+    undoQuestionIds?: string[];
     previousStatus: Question['status'] | null;
     previousDeletedAt?: string | null;
   } | null>(null);
@@ -2239,27 +2240,211 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
     }
   }
 
-  async undoTeacherAction() {
-    const b = this.teacherBanner();
-    if (!b?.undoQuestionId || !b.previousStatus || this.teacherActionBusy()) return;
+  canPermanentlyDeleteQuestion(q: Question | null | undefined): boolean {
+    if (!q || !q.deleted_at) return false;
+    const user = this.supabaseService.currentUser();
+    const role = this.supabaseService.currentUserRole();
+    const isAdmin = role === 'admin' || role === 'super_admin';
+    const isOwner = !!user && (q.created_by === user.id || q.metadata?.author_id === user.id);
+    if (!isOwner && !isAdmin) return false;
+    // Protect approved, pending, testing, paid, or Moodle-released questions
+    if (q.status !== 'draft' && q.status !== 'rejected') return false;
+    const meta: any = q.metadata || {};
+    if (meta.paid_at || meta.moodle_synced_at || meta.moodle_export_course_id) return false;
+    return true;
+  }
+
+  teacherSelectedPermanentDeleteCount = computed(() => {
+    const ids = this.teacherSelectedIds();
+    if (ids.size === 0) return 0;
+    return this.teacherFilteredList().filter(q => ids.has(q.id) && this.canPermanentlyDeleteQuestion(q)).length;
+  });
+
+  async bulkArchiveSelectedTeacherQuestions() {
+    if (this.teacherActionBusy()) return;
+    const ids = Array.from(this.teacherSelectedIds()).filter(id =>
+      this.teacherFilteredList().some(q => q.id === id && !q.deleted_at)
+    );
+    if (ids.length === 0) return;
+
+    this.teacherActionBusy.set(true);
+    try {
+      const nowIso = new Date().toISOString();
+      const { error } = await this.supabaseService.db
+        .from('questions')
+        .update({ deleted_at: nowIso })
+        .in('id', ids);
+      if (error) throw error;
+
+      const idSet = new Set(ids);
+      this.allQuestions.update(items =>
+        items.map(item => idSet.has(item.id) ? { ...item, deleted_at: nowIso } : item)
+      );
+      this.clearTeacherSelection();
+      this.teacherBanner.set({
+        message: `${ids.length} ${ids.length === 1 ? 'question' : 'questions'} moved to the archive. Moodle is not changed.`,
+        undoQuestionId: null,
+        undoQuestionIds: ids,
+        previousStatus: null,
+        previousDeletedAt: null
+      });
+    } catch (err: any) {
+      this.showToast(err?.message || 'Could not archive selected questions.', 'error');
+    } finally {
+      this.teacherActionBusy.set(false);
+    }
+  }
+
+  async bulkRestoreSelectedTeacherQuestions() {
+    if (this.teacherActionBusy()) return;
+    const ids = Array.from(this.teacherSelectedIds()).filter(id =>
+      this.teacherFilteredList().some(q => q.id === id && !!q.deleted_at)
+    );
+    if (ids.length === 0) return;
+
     this.teacherActionBusy.set(true);
     try {
       const { error } = await this.supabaseService.db
         .from('questions')
-        .update({
-          status: b.previousStatus,
-          deleted_at: b.previousDeletedAt ?? null
-        })
-        .eq('id', b.undoQuestionId);
+        .update({ deleted_at: null, status: 'draft' })
+        .in('id', ids);
       if (error) throw error;
 
+      const idSet = new Set(ids);
       this.allQuestions.update(items =>
-        items.map(item =>
-          item.id === b.undoQuestionId
-            ? { ...item, status: b.previousStatus!, deleted_at: b.previousDeletedAt ?? null }
-            : item
-        )
+        items.map(item => idSet.has(item.id) ? { ...item, deleted_at: null, status: 'draft' } : item)
       );
+      this.clearTeacherSelection();
+      this.teacherBanner.set({
+        message: `${ids.length} ${ids.length === 1 ? 'question' : 'questions'} moved back to your drafts.`,
+        undoQuestionId: null,
+        previousStatus: null
+      });
+    } catch (err: any) {
+      this.showToast(err?.message || 'Could not restore selected questions.', 'error');
+    } finally {
+      this.teacherActionBusy.set(false);
+    }
+  }
+
+  async teacherDeleteQuestionPermanently(q: Question) {
+    if (this.teacherActionBusy() || !this.canPermanentlyDeleteQuestion(q)) return;
+    const ok = window.confirm(
+      'Delete this archived draft permanently?\n\nThis cannot be undone. Questions already in Moodle will not be affected.'
+    );
+    if (!ok) return;
+
+    this.teacherActionBusy.set(true);
+    try {
+      const { error } = await this.supabaseService.db
+        .from('questions')
+        .delete()
+        .eq('id', q.id);
+      if (error) throw error;
+
+      this.allQuestions.update(items => items.filter(item => item.id !== q.id));
+      if (this.teacherOpenId() === q.id) {
+        this.teacherOpenId.set(null);
+      }
+      this.teacherSelectedIds.update(prev => {
+        if (!prev.has(q.id)) return prev;
+        const next = new Set(prev);
+        next.delete(q.id);
+        return next;
+      });
+      this.teacherBanner.set({
+        message: 'Archived draft deleted permanently.',
+        undoQuestionId: null,
+        previousStatus: null
+      });
+    } catch (err: any) {
+      this.showToast(err?.message || 'Could not permanently delete question.', 'error');
+    } finally {
+      this.teacherActionBusy.set(false);
+    }
+  }
+
+  async bulkDeleteSelectedTeacherQuestions() {
+    if (this.teacherActionBusy()) return;
+    const eligible = this.teacherFilteredList().filter(
+      q => this.teacherSelectedIds().has(q.id) && this.canPermanentlyDeleteQuestion(q)
+    );
+    if (eligible.length === 0) return;
+
+    const ok = window.confirm(
+      `Delete ${eligible.length} archived draft ${eligible.length === 1 ? 'question' : 'questions'} permanently?\n\nThis cannot be undone. Questions already in Moodle will not be affected.`
+    );
+    if (!ok) return;
+
+    this.teacherActionBusy.set(true);
+    try {
+      const ids = eligible.map(q => q.id);
+      const { error } = await this.supabaseService.db
+        .from('questions')
+        .delete()
+        .in('id', ids);
+      if (error) throw error;
+
+      const idSet = new Set(ids);
+      this.allQuestions.update(items => items.filter(item => !idSet.has(item.id)));
+      this.clearTeacherSelection();
+      this.teacherBanner.set({
+        message: `${ids.length} archived draft ${ids.length === 1 ? 'question' : 'questions'} deleted permanently.`,
+        undoQuestionId: null,
+        previousStatus: null
+      });
+    } catch (err: any) {
+      this.showToast(err?.message || 'Could not delete selected questions.', 'error');
+    } finally {
+      this.teacherActionBusy.set(false);
+    }
+  }
+
+  async undoTeacherAction() {
+    const b = this.teacherBanner();
+    const bulkIds = b?.undoQuestionIds?.length ? b.undoQuestionIds : null;
+    if (!b || (!b.undoQuestionId && !bulkIds) || this.teacherActionBusy()) return;
+    this.teacherActionBusy.set(true);
+    try {
+      if (bulkIds) {
+        const patch: Record<string, any> = { deleted_at: b.previousDeletedAt ?? null };
+        if (b.previousStatus) patch['status'] = b.previousStatus;
+        const { error } = await this.supabaseService.db
+          .from('questions')
+          .update(patch)
+          .in('id', bulkIds);
+        if (error) throw error;
+
+        const idSet = new Set(bulkIds);
+        this.allQuestions.update(items =>
+          items.map(item =>
+            idSet.has(item.id)
+              ? {
+                  ...item,
+                  ...(b.previousStatus ? { status: b.previousStatus } : {}),
+                  deleted_at: b.previousDeletedAt ?? null
+                }
+              : item
+          )
+        );
+      } else if (b.undoQuestionId && b.previousStatus) {
+        const { error } = await this.supabaseService.db
+          .from('questions')
+          .update({
+            status: b.previousStatus,
+            deleted_at: b.previousDeletedAt ?? null
+          })
+          .eq('id', b.undoQuestionId);
+        if (error) throw error;
+
+        this.allQuestions.update(items =>
+          items.map(item =>
+            item.id === b.undoQuestionId
+              ? { ...item, status: b.previousStatus!, deleted_at: b.previousDeletedAt ?? null }
+              : item
+          )
+        );
+      }
       this.teacherBanner.set(null);
     } catch (err: any) {
       this.showToast(err?.message || 'Undo failed.', 'error');

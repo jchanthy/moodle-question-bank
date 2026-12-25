@@ -258,7 +258,7 @@
     <!-- Status / Undo Banner -->
     <div *ngIf="teacherBanner() as banner" role="status" class="rr-status-banner">
       <b>{{ banner.message }}</b>
-      <button *ngIf="banner.undoQuestionId" type="button"
+      <button *ngIf="banner.undoQuestionId || (banner.undoQuestionIds && banner.undoQuestionIds.length > 0)" type="button"
         (click)="undoTeacherAction()"
         [disabled]="teacherActionBusy()"
         class="rr-status-undo">
@@ -405,6 +405,7 @@
           </button>
 
           <div class="rr-bulk-controls">
+            <ng-container *ngIf="teacherTab() !== 'old'">
             <select aria-label="Target category for selected questions"
               class="rr-select"
               style="min-width: 210px; max-width: 300px"
@@ -445,6 +446,35 @@
               <app-loading-icon *ngIf="teacherMovingCategory()" [size]="20"></app-loading-icon>
               <span>{{ teacherMovingCategory() ? 'Moving…' : 'Move' }}</span>
             </button>
+
+            <button *ngIf="teacherTab() === 'draft'"
+              type="button"
+              (click)="bulkArchiveSelectedTeacherQuestions()"
+              [disabled]="teacherActionBusy() || teacherMovingCategory()"
+              class="rr-btn-outline">
+              <app-loading-icon *ngIf="teacherActionBusy()" [size]="20"></app-loading-icon>
+              <span>Move to archive</span>
+            </button>
+            </ng-container>
+
+            <ng-container *ngIf="teacherTab() === 'old'">
+              <button type="button"
+                (click)="bulkRestoreSelectedTeacherQuestions()"
+                [disabled]="teacherActionBusy()"
+                class="rr-btn-blue">
+                <app-loading-icon *ngIf="teacherActionBusy()" [size]="20"></app-loading-icon>
+                <span>Restore to drafts</span>
+              </button>
+
+              <button *ngIf="teacherSelectedPermanentDeleteCount() > 0"
+                type="button"
+                (click)="bulkDeleteSelectedTeacherQuestions()"
+                [disabled]="teacherActionBusy()"
+                class="rr-btn-outline"
+                style="border-color: #b91c1c; color: #b91c1c">
+                Delete permanently ({{ teacherSelectedPermanentDeleteCount() }})
+              </button>
+            </ng-container>
           </div>
         </div>
 
@@ -484,12 +514,36 @@
                 <ng-container *ngIf="teacherRowMoveId() !== q.id">
                   <div class="rr-cat-cell">
                     <span>{{ getTeacherCategoryFullPath(q.category_id) }}</span>
-                    <button *ngIf="teacherTab() !== 'peer'"
-                      type="button"
-                      (click)="startTeacherRowMove(q)"
-                      class="rr-cat-move-link">
-                      Move
-                    </button>
+                    <div *ngIf="teacherTab() !== 'peer'" class="flex flex-wrap items-center gap-3">
+                      <button *ngIf="teacherTab() !== 'old'"
+                        type="button"
+                        (click)="startTeacherRowMove(q)"
+                        class="rr-cat-move-link">
+                        Move
+                      </button>
+                      <button *ngIf="teacherTab() === 'draft'"
+                        type="button"
+                        (click)="teacherArchiveQuestion(q)"
+                        [disabled]="teacherActionBusy()"
+                        class="rr-cat-move-link">
+                        Archive
+                      </button>
+                      <button *ngIf="teacherTab() === 'old'"
+                        type="button"
+                        (click)="teacherRestoreQuestion(q)"
+                        [disabled]="teacherActionBusy()"
+                        class="rr-cat-move-link">
+                        Restore
+                      </button>
+                      <button *ngIf="teacherTab() === 'old' && canPermanentlyDeleteQuestion(q)"
+                        type="button"
+                        (click)="teacherDeleteQuestionPermanently(q)"
+                        [disabled]="teacherActionBusy()"
+                        class="rr-cat-move-link"
+                        style="color: #b91c1c">
+                        Delete
+                      </button>
+                    </div>
                   </div>
                 </ng-container>
                 <div *ngIf="teacherRowMoveId() === q.id" class="flex flex-col gap-2">
@@ -1035,9 +1089,20 @@
               <button type="button"
                 (click)="teacherRestoreQuestion(cur)"
                 [disabled]="teacherActionBusy()"
-                class="rr-decision-btn">
+                class="rr-decision-btn is-primary">
                 Move back to my drafts
               </button>
+              <button *ngIf="canPermanentlyDeleteQuestion(cur)"
+                type="button"
+                (click)="teacherDeleteQuestionPermanently(cur)"
+                [disabled]="teacherActionBusy()"
+                class="rr-decision-btn"
+                style="border-color: #b91c1c; color: #b91c1c">
+                Delete permanently
+              </button>
+              <p *ngIf="canPermanentlyDeleteQuestion(cur)" style="margin: 2px 0 0; font-size: 13px; color: var(--grey-700); line-height: 1.4">
+                Only removes this draft here. Questions in Moodle are not changed.
+              </p>
             </ng-container>
           </div>
 
