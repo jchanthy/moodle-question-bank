@@ -14,6 +14,7 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { SelectModule } from 'primeng/select';
 import {
   MoodleCategoryItem,
   MoodleCourseItem,
@@ -43,7 +44,7 @@ interface SyncFinishSummary {
 @Component({
   selector: 'app-moodle-sync-dialog',
   standalone: true,
-  imports: [CommonModule, FormsModule, LoadingIconComponent],
+  imports: [CommonModule, FormsModule, SelectModule, LoadingIconComponent],
   template: `
     <div *ngIf="visible"
       class="msd-backdrop"
@@ -155,18 +156,21 @@ interface SyncFinishSummary {
 
               <!-- Course Dropdown -->
               <div *ngIf="!useLinkMode()" class="msd-field-row">
-                <select id="msd-course-select"
-                  class="msd-select"
+                <p-select inputId="msd-course-select"
+                  [options]="courseSelectOptions()"
                   [ngModel]="selectedCourseId()"
                   (ngModelChange)="onSelectCourse($event)"
-                  [disabled]="loadingCourses() || loadingCourseData() || syncing()">
-                  <option [ngValue]="0">
-                    {{ loadingCourses() ? 'Reading the course from Moodle…' : 'Choose a course' }}
-                  </option>
-                  <option *ngFor="let c of courses()" [ngValue]="c.id">
-                    {{ c.fullname }}
-                  </option>
-                </select>
+                  optionLabel="label"
+                  optionValue="id"
+                  [filter]="true"
+                  filterBy="label"
+                  filterPlaceholder="Search Moodle course..."
+                  [placeholder]="loadingCourses() ? 'Reading the course from Moodle…' : 'Choose a course'"
+                  appendTo="body"
+                  [disabled]="loadingCourses() || loadingCourseData() || syncing()"
+                  styleClass="rr-cat-select rr-cat-select--full msd-p-select"
+                  panelStyleClass="rr-cat-panel msd-cat-panel">
+                </p-select>
               </div>
 
               <!-- Link / Course ID Input + Find -->
@@ -227,13 +231,20 @@ interface SyncFinishSummary {
               <!-- Multiple Question Banks in Course (only if > 1) -->
               <section *ngIf="qbanks().length > 1" class="msd-section">
                 <label for="msd-qbank-select" class="msd-field-label">Moodle question bank</label>
-                <select id="msd-qbank-select"
-                  class="msd-select"
+                <p-select inputId="msd-qbank-select"
+                  [options]="qbanks()"
                   [ngModel]="selectedCmid()"
                   (ngModelChange)="onSelectQbank($event)"
-                  [disabled]="syncing()">
-                  <option *ngFor="let qb of qbanks()" [ngValue]="qb.cmid">{{ qb.name }}</option>
-                </select>
+                  optionLabel="name"
+                  optionValue="cmid"
+                  [filter]="qbanks().length > 5"
+                  filterBy="name"
+                  placeholder="Choose a question bank"
+                  appendTo="body"
+                  [disabled]="syncing()"
+                  styleClass="rr-cat-select rr-cat-select--full msd-p-select"
+                  panelStyleClass="rr-cat-panel msd-cat-panel">
+                </p-select>
               </section>
 
               <!-- GET MODE: CATEGORY + QUESTIONS -->
@@ -242,15 +253,21 @@ interface SyncFinishSummary {
                   <div class="msd-cat-grid" [class.is-single]="moodleCategories().length <= 1">
                     <div *ngIf="moodleCategories().length > 1" class="msd-field-group">
                       <label for="msd-source-cat" class="msd-field-label">From Moodle category</label>
-                      <select id="msd-source-cat"
-                        class="msd-select"
+                      <p-select inputId="msd-source-cat"
+                        [options]="moodleCategoryOptions()"
                         [ngModel]="selectedMoodleCategoryId()"
                         (ngModelChange)="onSelectSourceMoodleCategory($event)"
-                        [disabled]="syncing()">
-                        <option *ngFor="let cat of moodleCategories()" [ngValue]="cat.id">
-                          {{ cat.fullPath || cat.name }} ({{ cat.questioncount }})
-                        </option>
-                      </select>
+                        optionLabel="label"
+                        optionValue="id"
+                        [filter]="true"
+                        filterBy="label"
+                        filterPlaceholder="Search Moodle category..."
+                        placeholder="Choose a Moodle category"
+                        appendTo="body"
+                        [disabled]="syncing()"
+                        styleClass="rr-cat-select rr-cat-select--full msd-p-select"
+                        panelStyleClass="rr-cat-panel msd-cat-panel">
+                      </p-select>
                     </div>
 
                     <div class="msd-field-group">
@@ -264,18 +281,21 @@ interface SyncFinishSummary {
                           {{ showInlineNewCategory() ? 'Cancel new category' : '+ New category' }}
                         </button>
                       </div>
-                      <select id="msd-local-cat"
-                        class="msd-select"
+                      <p-select inputId="msd-local-cat"
+                        [options]="localCategorySelectOptions()"
                         [ngModel]="targetLocalCategoryId()"
                         (ngModelChange)="targetLocalCategoryId.set($event)"
-                        [disabled]="syncing() || creatingCategory()">
-                        <option [ngValue]="AUTO_MOODLE_CATEGORY">
-                          {{ selectedMoodleCategoryName()
-                            ? ('Use Moodle category name (“' + selectedMoodleCategoryName() + '”)')
-                            : 'Use Moodle category name automatically' }}
-                        </option>
-                        <option *ngFor="let c of allLocalCategories()" [ngValue]="c.id">{{ c.name }}</option>
-                      </select>
+                        optionLabel="label"
+                        optionValue="id"
+                        [filter]="true"
+                        filterBy="label"
+                        filterPlaceholder="Search category..."
+                        placeholder="Choose a category"
+                        appendTo="body"
+                        [disabled]="syncing() || creatingCategory()"
+                        styleClass="rr-cat-select rr-cat-select--full msd-p-select"
+                        panelStyleClass="rr-cat-panel msd-cat-panel">
+                      </p-select>
 
                       <!-- Inline Create New Local Category -->
                       <div *ngIf="showInlineNewCategory()" class="msd-inline-cat-box">
@@ -292,13 +312,20 @@ interface SyncFinishSummary {
                           </label>
                           <label class="msd-field-group">
                             <span class="msd-field-label" style="font-size: 14px">Parent category (optional)</span>
-                            <select class="msd-select"
+                            <p-select
+                              [options]="inlineParentCategoryOptions()"
                               [ngModel]="inlineNewCategoryParentId()"
                               (ngModelChange)="inlineNewCategoryParentId.set($event)"
-                              [disabled]="creatingCategory()">
-                              <option [ngValue]="null">None (top-level)</option>
-                              <option *ngFor="let c of allLocalCategories()" [ngValue]="c.id">{{ c.name }}</option>
-                            </select>
+                              optionLabel="label"
+                              optionValue="id"
+                              [filter]="allLocalCategories().length > 5"
+                              filterBy="label"
+                              placeholder="None (top-level)"
+                              appendTo="body"
+                              [disabled]="creatingCategory()"
+                              styleClass="rr-cat-select rr-cat-select--full msd-p-select"
+                              panelStyleClass="rr-cat-panel msd-cat-panel">
+                            </p-select>
                           </label>
                         </div>
                         <p *ngIf="inlineCategoryError()" role="alert" class="msd-inline-cat-err">
@@ -404,16 +431,21 @@ interface SyncFinishSummary {
                   <label for="msd-moodle-cat" class="msd-section-title msd-block-label">
                     Put them in this Moodle category
                   </label>
-                  <select id="msd-moodle-cat"
-                    class="msd-select"
+                  <p-select inputId="msd-moodle-cat"
+                    [options]="moodleSendCategoryOptions()"
                     [ngModel]="selectedMoodleCategoryId()"
                     (ngModelChange)="selectedMoodleCategoryId.set(+$event)"
-                    [disabled]="syncing()">
-                    <option [ngValue]="0">Choose a Moodle category</option>
-                    <option *ngFor="let cat of moodleCategories()" [ngValue]="cat.id">
-                      {{ cat.fullPath || cat.name }} ({{ cat.questioncount }})
-                    </option>
-                  </select>
+                    optionLabel="label"
+                    optionValue="id"
+                    [filter]="true"
+                    filterBy="label"
+                    filterPlaceholder="Search Moodle category..."
+                    placeholder="Choose a Moodle category"
+                    appendTo="body"
+                    [disabled]="syncing()"
+                    styleClass="rr-cat-select rr-cat-select--full msd-p-select"
+                    panelStyleClass="rr-cat-panel msd-cat-panel">
+                  </p-select>
                 </section>
 
                 <section class="msd-section">
@@ -574,6 +606,38 @@ export class MoodleSyncDialogComponent implements OnChanges {
     const cat = this.moodleCategories().find((c) => c.id === id);
     return (cat?.name || '').trim();
   });
+
+  courseSelectOptions = computed(() => [
+    { id: 0, label: this.loadingCourses() ? 'Reading the course from Moodle…' : 'Choose a course' },
+    ...this.courses().map((c) => ({ id: c.id, label: c.fullname })),
+  ]);
+
+  inlineParentCategoryOptions = computed(() => [
+    { id: null as string | null, label: 'None (top-level)' },
+    ...this.allLocalCategories().map((c) => ({ id: c.id as string | null, label: c.name })),
+  ]);
+
+  moodleCategoryOptions = computed(() =>
+    this.moodleCategories().map((cat) => ({
+      id: cat.id,
+      label: `${cat.fullPath || cat.name} (${cat.questioncount})`,
+    }))
+  );
+
+  moodleSendCategoryOptions = computed(() => [
+    { id: 0, label: 'Choose a Moodle category' },
+    ...this.moodleCategoryOptions(),
+  ]);
+
+  localCategorySelectOptions = computed(() => [
+    {
+      id: this.AUTO_MOODLE_CATEGORY,
+      label: this.selectedMoodleCategoryName()
+        ? `Use Moodle category name (“${this.selectedMoodleCategoryName()}”)`
+        : 'Use Moodle category name automatically',
+    },
+    ...this.allLocalCategories().map((c) => ({ id: c.id, label: c.name })),
+  ]);
 
   incomingQuestions = signal<IncomingMoodleQuestion[]>([]);
   selectedIncomingKeys = signal<Set<string>>(new Set());
