@@ -1492,16 +1492,50 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
     return [...result, ...items, ...extraCats];
   });
 
-  /** Categories available as destinations when moving teacher questions */
+  /** Categories available as destinations when moving teacher questions (aligned with Filter & Category Manager) */
   teacherMovableCategoryOptions = computed(() => {
     const all = this.categories();
     const byId = new Map<string, Category>(all.map(c => [c.id, c]));
-    return this.roleScopedFlatCategories().map(c => ({
+    return this.catDlgAllCategories().map(c => ({
       id: c.id,
       fullPath: this.buildCategoryFullPath(c, byId),
       label: this.formatCategoryName(c.name),
     }));
   });
+
+  /** If all selected questions in the bulk list share one category (or all are uncategorized), returns it so the Move dropdown excludes it */
+  teacherBulkCommonCategoryId = computed<string | undefined>(() => {
+    const sel = this.teacherSelectedIds();
+    if (sel.size === 0) return undefined;
+    const byId = new Map<string, Question>(this.teacherBaseList().map(q => [q.id, q]));
+    let common: string | undefined = undefined;
+    let first = true;
+    for (const id of sel) {
+      const q = byId.get(id);
+      if (!q) continue;
+      const val = q.category_id || this.UNCATEGORIZED_FILTER_ID;
+      if (first) {
+        common = val;
+        first = false;
+      } else if (common !== val) {
+        return undefined;
+      }
+    }
+    return common;
+  });
+
+  teacherBulkMoveOptions = computed(() => {
+    const common = this.teacherBulkCommonCategoryId();
+    if (!common || common === this.UNCATEGORIZED_FILTER_ID) {
+      return this.teacherMovableCategoryOptions();
+    }
+    return this.teacherMovableCategoryOptions().filter(c => c.id !== common);
+  });
+
+  getTeacherMoveOptionsExcluding(currentCatId: string | null | undefined) {
+    if (!currentCatId) return this.teacherMovableCategoryOptions();
+    return this.teacherMovableCategoryOptions().filter(c => c.id !== currentCatId);
+  }
 
   // Teacher list bulk-move & single-question move state
   teacherSelectedIds = signal<Set<string>>(new Set());
@@ -1930,7 +1964,7 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
     this.teacherStudentView.set(false);
     this.resetTeacherStudentTry();
     this.teacherBanner.set(null);
-    this.teacherDetailMoveTarget.set(q.category_id || this.UNCATEGORIZED_FILTER_ID);
+    this.teacherDetailMoveTarget.set('');
     this.teacherDetailNewCatName.set('');
   }
 
@@ -1944,7 +1978,7 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
     this.teacherOpenId.set(nextQ.id);
     this.teacherStudentView.set(false);
     this.resetTeacherStudentTry();
-    this.teacherDetailMoveTarget.set(nextQ.category_id || this.UNCATEGORIZED_FILTER_ID);
+    this.teacherDetailMoveTarget.set('');
     this.teacherDetailNewCatName.set('');
   }
 
@@ -1992,7 +2026,7 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
 
   startTeacherRowMove(q: Question) {
     this.teacherRowMoveId.set(q.id);
-    this.teacherRowMoveTarget.set(q.category_id || this.UNCATEGORIZED_FILTER_ID);
+    this.teacherRowMoveTarget.set('');
     this.teacherRowNewCatName.set('');
   }
 
@@ -2006,6 +2040,8 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
     if (this.teacherMovingCategory() || this.teacherSelectedIds().size === 0) return false;
     const target = this.teacherBulkMoveTarget();
     if (!target) return false;
+    const common = this.teacherBulkCommonCategoryId();
+    if (common && target === common) return false;
     if (target === this.NEW_CATEGORY_SENTINEL) {
       return !!this.teacherBulkNewCatName().trim();
     }
@@ -2027,6 +2063,7 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
   async saveTeacherRowMove(q: Question) {
     if (this.teacherMovingCategory()) return;
     const target = this.teacherRowMoveTarget();
+    if (!target) return;
     if (target === this.NEW_CATEGORY_SENTINEL && !this.teacherRowNewCatName().trim()) return;
     await this.executeTeacherMoveCategory([q.id], target, this.teacherRowNewCatName(), null);
     this.cancelTeacherRowMove();
@@ -2035,9 +2072,10 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
   async saveTeacherDetailMove(cur: Question) {
     if (this.teacherMovingCategory()) return;
     const target = this.teacherDetailMoveTarget();
+    if (!target) return;
     if (target === this.NEW_CATEGORY_SENTINEL && !this.teacherDetailNewCatName().trim()) return;
-    const newCatId = await this.executeTeacherMoveCategory([cur.id], target, this.teacherDetailNewCatName(), null);
-    this.teacherDetailMoveTarget.set(newCatId || this.UNCATEGORIZED_FILTER_ID);
+    await this.executeTeacherMoveCategory([cur.id], target, this.teacherDetailNewCatName(), null);
+    this.teacherDetailMoveTarget.set('');
     this.teacherDetailNewCatName.set('');
   }
 

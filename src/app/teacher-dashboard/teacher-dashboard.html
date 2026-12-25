@@ -413,8 +413,8 @@
               [disabled]="teacherMovingCategory()">
               <option value="">Move to category…</option>
               <option [value]="NEW_CATEGORY_SENTINEL">+ Create new category…</option>
-              <option [value]="UNCATEGORIZED_FILTER_ID">Uncategorized</option>
-              <option *ngFor="let c of teacherMovableCategoryOptions()" [value]="c.id">{{ c.fullPath }}</option>
+              <option *ngIf="teacherBulkCommonCategoryId() !== UNCATEGORIZED_FILTER_ID" [value]="UNCATEGORIZED_FILTER_ID">Uncategorized</option>
+              <option *ngFor="let c of teacherBulkMoveOptions()" [value]="c.id">{{ c.fullPath }}</option>
             </select>
 
             <ng-container *ngIf="teacherBulkMoveTarget() === NEW_CATEGORY_SENTINEL">
@@ -499,12 +499,10 @@
                     [ngModel]="teacherRowMoveTarget()"
                     (ngModelChange)="teacherRowMoveTarget.set($event)"
                     [disabled]="teacherMovingCategory()">
-                    <option *ngIf="q.category_id && !isCategoryInMovableOptions(q.category_id)" [value]="q.category_id">
-                      {{ getTeacherCategoryFullPath(q.category_id) }} (current)
-                    </option>
+                    <option value="">Move to category…</option>
                     <option [value]="NEW_CATEGORY_SENTINEL">+ Create new category…</option>
-                    <option [value]="UNCATEGORIZED_FILTER_ID">Uncategorized</option>
-                    <option *ngFor="let c of teacherMovableCategoryOptions()" [value]="c.id">{{ c.fullPath }}</option>
+                    <option *ngIf="!!q.category_id" [value]="UNCATEGORIZED_FILTER_ID">Uncategorized</option>
+                    <option *ngFor="let c of getTeacherMoveOptionsExcluding(q.category_id)" [value]="c.id">{{ c.fullPath }}</option>
                   </select>
                   <input *ngIf="teacherRowMoveTarget() === NEW_CATEGORY_SENTINEL"
                     type="text"
@@ -518,7 +516,7 @@
                   <div class="flex items-center gap-2">
                     <button type="button"
                       (click)="saveTeacherRowMove(q)"
-                      [disabled]="teacherMovingCategory() || (teacherRowMoveTarget() === NEW_CATEGORY_SENTINEL && !teacherRowNewCatName().trim())"
+                      [disabled]="teacherMovingCategory() || !teacherRowMoveTarget() || (teacherRowMoveTarget() === NEW_CATEGORY_SENTINEL && !teacherRowNewCatName().trim())"
                       class="rr-btn-blue"
                       style="min-height: 34px; padding: 0 12px; font-size: 13px">
                       <app-loading-icon *ngIf="teacherMovingCategory()" [size]="16"></app-loading-icon>
@@ -1046,7 +1044,7 @@
           <!-- Quick Category Change (Single Question Detail) -->
           <div *ngIf="teacherTab() !== 'peer'" class="rr-aside-cat-box">
             <label for="teacher-detail-cat" style="font-weight: 700; font-size: 15px; color: var(--navy)">
-              Category
+              Category: {{ getTeacherCategoryFullPath(cur.category_id) }}
             </label>
             <div class="rr-aside-cat-row">
               <select id="teacher-detail-cat"
@@ -1055,16 +1053,14 @@
                 [ngModel]="teacherDetailMoveTarget()"
                 (ngModelChange)="teacherDetailMoveTarget.set($event)"
                 [disabled]="teacherMovingCategory()">
-                <option *ngIf="cur.category_id && !isCategoryInMovableOptions(cur.category_id)" [value]="cur.category_id">
-                  {{ getTeacherCategoryFullPath(cur.category_id) }} (current)
-                </option>
+                <option value="">Move to category…</option>
                 <option [value]="NEW_CATEGORY_SENTINEL">+ Create new category…</option>
-                <option [value]="UNCATEGORIZED_FILTER_ID">Uncategorized</option>
-                <option *ngFor="let c of teacherMovableCategoryOptions()" [value]="c.id">{{ c.fullPath }}</option>
+                <option *ngIf="!!cur.category_id" [value]="UNCATEGORIZED_FILTER_ID">Uncategorized</option>
+                <option *ngFor="let c of getTeacherMoveOptionsExcluding(cur.category_id)" [value]="c.id">{{ c.fullPath }}</option>
               </select>
               <button type="button"
                 (click)="saveTeacherDetailMove(cur)"
-                [disabled]="teacherMovingCategory() || (teacherDetailMoveTarget() === (cur.category_id || UNCATEGORIZED_FILTER_ID)) || (teacherDetailMoveTarget() === NEW_CATEGORY_SENTINEL && !teacherDetailNewCatName().trim())"
+                [disabled]="teacherMovingCategory() || !teacherDetailMoveTarget() || (teacherDetailMoveTarget() === NEW_CATEGORY_SENTINEL && !teacherDetailNewCatName().trim())"
                 class="rr-btn-blue"
                 style="min-height: 48px; padding: 0 16px">
                 <app-loading-icon *ngIf="teacherMovingCategory()" [size]="20"></app-loading-icon>
