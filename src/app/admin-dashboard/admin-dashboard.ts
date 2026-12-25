@@ -6082,13 +6082,17 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     const d = this.catDlgDeletingCategory();
     if (!d) return [];
     const byId = new Map(this.categories().map(c => [c.id, c]));
-    return this.flatCategories()
+    const others = this.flatCategories()
       .filter(c => c.id !== d.id)
       .map(c => {
         const parent = c.parent_id ? byId.get(c.parent_id) : null;
         const label = parent ? `${parent.name} > ${c.name}` : c.name;
         return { id: c.id, label };
       });
+    return [
+      ...others,
+      { id: '__uncategorized__', label: 'Uncategorized (no category)' },
+    ];
   });
 
   catDlgCanConfirmDelete = computed(() => {
@@ -6183,7 +6187,8 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
 
     this.catDlgBusy.set(true);
     try {
-      const targetId = this.catDlgDeleteTargetId() || null;
+      const rawTarget = this.catDlgDeleteTargetId();
+      const targetId = !rawTarget || rawTarget === '__uncategorized__' ? null : rawTarget;
       if (this.catDlgDeletingQuestionCount() > 0) {
         const { error: moveErr } = await this.supabaseService.db
           .from('questions')
