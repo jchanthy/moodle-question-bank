@@ -2148,6 +2148,12 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     if (this.releaseLoadingCategories()) {
       return 'Loading Moodle question bank categories…';
     }
+    if (!this.releaseMoodleCmid()) {
+      return 'This Moodle course has no Question bank activity yet (Quiz-level categories are private to the Quiz). In Moodle, open the course → More → Question banks → add a Question bank and category, then click Refresh.';
+    }
+    if (this.releaseMoodleCategories().length === 0) {
+      return 'This Moodle question bank has no categories yet. Create a category in Moodle, then click Refresh.';
+    }
     if (!this.releaseSelectedCategoryId()) {
       return 'Choose a Moodle question category for this course.';
     }

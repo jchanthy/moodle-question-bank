@@ -228,6 +228,42 @@ interface SyncFinishSummary {
             <!-- 4. SHOWN ONLY AFTER COURSE HAS LOADED -->
             <ng-container *ngIf="courseLoaded() && !loadingCourseData()">
 
+              <!-- No Question Bank or No Categories Guidance -->
+              <div *ngIf="qbanks().length === 0" role="alert" class="msd-alert">
+                <span class="msd-fix-badge">Fix</span>
+                <div style="flex: 1 1 240px; display: flex; flex-direction: column; gap: 8px">
+                  <span>
+                    This Moodle course has no <strong>Question bank</strong> activity yet (categories created inside a Quiz are private to that Quiz).
+                    In Moodle, open this course → <strong>More → Question banks</strong> → create a Question bank and category, then click Refresh.
+                  </span>
+                  <div>
+                    <button type="button"
+                      (click)="refreshSelectedCourse()"
+                      [disabled]="loadingCourseData() || syncing()"
+                      class="msd-btn-outline">
+                      Refresh course
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div *ngIf="qbanks().length > 0 && moodleCategories().length === 0" role="alert" class="msd-alert">
+                <span class="msd-fix-badge">Fix</span>
+                <div style="flex: 1 1 240px; display: flex; flex-direction: column; gap: 8px">
+                  <span>
+                    The selected Moodle question bank has no categories yet. Create a category inside it in Moodle, then click Refresh.
+                  </span>
+                  <div>
+                    <button type="button"
+                      (click)="refreshSelectedCourse()"
+                      [disabled]="loadingCourseData() || syncing()"
+                      class="msd-btn-outline">
+                      Refresh categories
+                    </button>
+                  </div>
+                </div>
+              </div>
+
               <!-- Multiple Question Banks in Course (only if > 1) -->
               <section *ngIf="qbanks().length > 1" class="msd-section">
                 <label for="msd-qbank-select" class="msd-field-label">Moodle question bank</label>
@@ -732,6 +768,12 @@ export class MoodleSyncDialogComponent implements OnChanges {
     if (!this.courseLoaded()) {
       return 'Choose a Moodle course first.';
     }
+    if (this.qbanks().length === 0) {
+      return 'This Moodle course has no Question bank yet. Add one in Moodle, then click Refresh.';
+    }
+    if (this.moodleCategories().length === 0) {
+      return 'This Moodle question bank has no categories yet.';
+    }
     if (this.mode() === 'get') {
       if (!this.targetLocalCategoryId()) return 'Choose a category to save them in.';
       if (this.incomingQuestions().length === 0) return 'This course has no questions yet.';
@@ -916,6 +958,14 @@ export class MoodleSyncDialogComponent implements OnChanges {
       this.handleConnectionError(err, true);
     } finally {
       this.loadingCourses.set(false);
+    }
+  }
+
+  async refreshSelectedCourse() {
+    if (this.useLinkMode() && this.courseLinkInput().trim()) {
+      await this.findCourseByLink();
+    } else if (this.selectedCourseId()) {
+      await this.onSelectCourse(this.selectedCourseId());
     }
   }
 

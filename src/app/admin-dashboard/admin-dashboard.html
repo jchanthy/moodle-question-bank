@@ -794,6 +794,13 @@
 
         <p style="flex: 1 1 100%; margin: 0; line-height: 1.4; color: var(--grey-700)">
           {{ getReleaseHelpText() }}
+          <button *ngIf="releaseSelectedExam() && !releaseLoadingCategories() && releaseMoodleCategories().length === 0"
+            type="button"
+            (click)="onReleaseExamSelected(releaseSelectedExam())"
+            class="rr-inline-link"
+            style="min-height: 28px; margin-left: 8px; font-weight: 700">
+            Refresh
+          </button>
         </p>
       </div>
 
