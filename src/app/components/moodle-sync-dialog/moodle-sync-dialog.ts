@@ -26,12 +26,21 @@ import { ImportExportService, ParsedQuestion } from '../../services/import-expor
 import { SupabaseService } from '../../services/supabase.service';
 import { LoadingIconComponent } from '../loading-icon/loading-icon';
 
+interface ExistingLocalQuestionRef {
+  id: string;
+  status: string;
+  parent_id: string | null;
+  version: number;
+}
+
 interface IncomingMoodleQuestion {
   key: string;
   moodleId: string;
   title: string;
   qtype: string;
   alreadyHere: boolean;
+  existingQuestionId?: string;
+  existingQuestionStatus?: string;
   parsed: ParsedQuestion;
 }
 
@@ -441,7 +450,7 @@ interface SyncFinishSummary {
                           <input type="checkbox"
                             [checked]="selectedIncomingKeys().has(q.key)"
                             (change)="toggleIncomingKey(q.key)"
-                            [disabled]="syncing()" />
+                            [disabled]="syncing() || q.alreadyHere" />
                           <span class="msd-q-body">
                             <span class="msd-q-text" lang="km">{{ q.title }}</span>
                             <span *ngIf="getDistinctName(q.parsed.name, q.title) || q.moodleId || getQuestionTags(q.parsed).length > 0"
@@ -454,7 +463,17 @@ interface SyncFinishSummary {
                             </span>
                           </span>
                         </label>
-                        <span *ngIf="q.alreadyHere" class="msd-dup-tag">Already here</span>
+                        <span *ngIf="q.alreadyHere" style="display: inline-flex; align-items: center; gap: 10px; flex: none">
+                          <span class="msd-dup-tag">Already here</span>
+                          <button *ngIf="q.existingQuestionId"
+                            type="button"
+                            (click)="onClickOpenExisting(q)"
+                            [disabled]="syncing()"
+                            class="msd-link-btn"
+                            style="font-size: 14px; min-height: 28px">
+                            Open to edit
+                          </button>
+                        </span>
                       </li>
                     </ul>
                   </ng-container>
@@ -592,6 +611,7 @@ export class MoodleSyncDialogComponent implements OnChanges {
   @Output() visibleChange = new EventEmitter<boolean>();
   @Output() syncCompleted = new EventEmitter<{ direction: 'push' | 'pull'; count: number }>();
   @Output() categoryCreated = new EventEmitter<{ id: string; name: string }>();
+  @Output() openExistingQuestion = new EventEmitter<{ id: string; status: string }>();
 
   readonly AUTO_MOODLE_CATEGORY = '__auto_moodle__';
 
@@ -685,8 +705,8 @@ export class MoodleSyncDialogComponent implements OnChanges {
   finishSummary = signal<SyncFinishSummary | null>(null);
 
   private lastRetryFn: (() => Promise<void>) | null = null;
-  private existingMoodleIds = new Set<string>();
-  private existingContentKeys = new Set<string>();
+  private existingByMoodleId = new Map<string, ExistingLocalQuestionRef>();
+  private existingByContentKey = new Map<string, ExistingLocalQuestionRef>();
 
   questionSearch = signal('');
   private readyQuestionsSignal = signal<any[]>([]);
@@ -941,44 +961,76 @@ export class MoodleSyncDialogComponent implements OnChanges {
   }
 
   private async loadExistingMoodleIds() {
-    this.existingMoodleIds.clear();
-    this.existingContentKeys.clear();
+    this.existingByMoodleId.clear();
+    this.existingByContentKey.clear();
     const currentUserId = this.supabase.currentUser()?.id || null;
     const PAGE_SIZE = 1000;
+    const allRows: any[] = [];
     try {
       let from = 0;
       while (true) {
         const { data, error } = await this.supabase.db
           .from('questions')
-          .select('id, parent_id, qtype, name, question_text, created_by, metadata')
+          .select('id, parent_id, version, status, qtype, name, question_text, created_by, metadata')
           .is('deleted_at', null)
           .range(from, from + PAGE_SIZE - 1);
 
         if (error || !data || data.length === 0) break;
+        allRows.push(...data);
+        if (data.length < PAGE_SIZE) break;
+        from += PAGE_SIZE;
+      }
 
-        for (const row of data as any[]) {
-          const meta = row?.metadata || {};
-          const candidates = [
-            meta.moodle_question_id,
-            meta.moodle_id_number,
-            row?.id ? `idg-${row.id}` : null,
-            row?.parent_id ? `idg-${row.parent_id}` : null,
-          ];
-          for (const c of candidates) {
-            if (c && String(c).trim()) {
-              this.existingMoodleIds.add(String(c).trim());
-            }
-          }
+      // Track the latest version per question family so "Open to edit" jumps to the newest version
+      const latestByFamily = new Map<string, ExistingLocalQuestionRef>();
+      for (const row of allRows) {
+        if (!row?.id) continue;
+        const familyId = String(row.parent_id || row.id);
+        const ver = Number(row.version || 1);
+        const existing = latestByFamily.get(familyId);
+        if (!existing || ver >= existing.version) {
+          latestByFamily.set(familyId, {
+            id: String(row.id),
+            status: String(row.status || 'draft'),
+            parent_id: row.parent_id ? String(row.parent_id) : null,
+            version: ver,
+          });
+        }
+      }
 
-          if (currentUserId && (row?.created_by === currentUserId || meta?.author_id === currentUserId)) {
-            this.existingContentKeys.add(
-              this.makeContentKey(row?.qtype, row?.question_text, row?.name)
-            );
+      const upsertRef = (map: Map<string, ExistingLocalQuestionRef>, key: string, ref: ExistingLocalQuestionRef) => {
+        const prev = map.get(key);
+        if (!prev || ref.version >= prev.version) {
+          map.set(key, ref);
+        }
+      };
+
+      for (const row of allRows) {
+        if (!row?.id) continue;
+        const familyId = String(row.parent_id || row.id);
+        const latestRef = latestByFamily.get(familyId) || {
+          id: String(row.id),
+          status: String(row.status || 'draft'),
+          parent_id: row.parent_id ? String(row.parent_id) : null,
+          version: Number(row.version || 1),
+        };
+        const meta = row?.metadata || {};
+        const candidates = [
+          meta.moodle_question_id,
+          meta.moodle_id_number,
+          row?.id ? `idg-${row.id}` : null,
+          row?.parent_id ? `idg-${row.parent_id}` : null,
+        ];
+        for (const c of candidates) {
+          if (c && String(c).trim()) {
+            upsertRef(this.existingByMoodleId, String(c).trim(), latestRef);
           }
         }
 
-        if (data.length < PAGE_SIZE) break;
-        from += PAGE_SIZE;
+        if (currentUserId && (row?.created_by === currentUserId || meta?.author_id === currentUserId)) {
+          const contentKey = this.makeContentKey(row?.qtype, row?.question_text, row?.name);
+          upsertRef(this.existingByContentKey, contentKey, latestRef);
+        }
       }
     } catch {}
   }
@@ -1160,9 +1212,10 @@ export class MoodleSyncDialogComponent implements OnChanges {
     const items: IncomingMoodleQuestion[] = parsed.map((pq, idx) => {
       const moodleId = String(pq.id_number || '').trim();
       const contentKey = this.makeContentKey(pq.qtype, pq.question_text, pq.name);
-      const alreadyHere =
-        (!!moodleId && this.existingMoodleIds.has(moodleId)) ||
-        this.existingContentKeys.has(contentKey);
+      const matched =
+        (moodleId ? this.existingByMoodleId.get(moodleId) : undefined) ||
+        this.existingByContentKey.get(contentKey);
+      const alreadyHere = !!matched;
       const title = this.stripHtml(pq.question_text || pq.name) || `Question ${idx + 1}`;
       return {
         key: moodleId || `idx_${idx}_${title.slice(0, 24)}`,
@@ -1170,6 +1223,8 @@ export class MoodleSyncDialogComponent implements OnChanges {
         title,
         qtype: pq.qtype || 'multichoice',
         alreadyHere,
+        existingQuestionId: matched?.id,
+        existingQuestionStatus: matched?.status,
         parsed: pq,
       };
     });
@@ -1178,7 +1233,18 @@ export class MoodleSyncDialogComponent implements OnChanges {
     this.selectedIncomingKeys.set(new Set(items.filter((i) => !i.alreadyHere).map((i) => i.key)));
   }
 
+  onClickOpenExisting(q: IncomingMoodleQuestion) {
+    if (!q.existingQuestionId || this.syncing()) return;
+    this.openExistingQuestion.emit({
+      id: q.existingQuestionId,
+      status: q.existingQuestionStatus || 'draft',
+    });
+    this.visibleChange.emit(false);
+  }
+
   toggleIncomingKey(key: string) {
+    const item = this.incomingQuestions().find((q) => q.key === key);
+    if (item?.alreadyHere) return;
     const next = new Set(this.selectedIncomingKeys());
     if (next.has(key)) next.delete(key);
     else next.add(key);
@@ -1438,11 +1504,17 @@ export class MoodleSyncDialogComponent implements OnChanges {
           }
         }
 
+        const newRef: ExistingLocalQuestionRef = {
+          id: String(newQ.id),
+          status: 'draft',
+          parent_id: null,
+          version: 1,
+        };
         if (item.moodleId) {
-          this.existingMoodleIds.add(item.moodleId);
+          this.existingByMoodleId.set(item.moodleId, newRef);
         }
-        this.existingMoodleIds.add(`idg-${newQ.id}`);
-        this.existingContentKeys.add(this.makeContentKey(savedQtype, pq.question_text, savedName));
+        this.existingByMoodleId.set(`idg-${newQ.id}`, newRef);
+        this.existingByContentKey.set(this.makeContentKey(savedQtype, pq.question_text, savedName), newRef);
         succeeded++;
       }
 

@@ -158,6 +158,31 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
     }
   }
 
+  onOpenExistingFromMoodleSync(evt: { id: string; status: string }) {
+    this.showMoodleSyncDialog.set(false);
+    if (evt.status === 'draft' || evt.status === 'rejected') {
+      this.router.navigate(['/teacher/edit-question', evt.id]);
+      return;
+    }
+    const found =
+      this.allQuestions().find(q => q.id === evt.id) ||
+      this.allQuestions().find(q => q.parent_id === evt.id);
+    if (found) {
+      if (found.status === 'approved') {
+        this.switchTeacherTab('ready');
+      } else if (found.status === 'pending_review' || found.status === 'testing') {
+        this.switchTeacherTab('review');
+      } else if (found.status === 'rejected') {
+        this.switchTeacherTab('fix');
+      } else {
+        this.switchTeacherTab('draft');
+      }
+      this.openTeacherQuestion(found);
+      return;
+    }
+    this.router.navigate(['/teacher/edit-question', evt.id]);
+  }
+
   // Collaborative QA Review & Comments Drawer State
   showReviewDrawer = signal(false);
   activeReviewQuestion = signal<Question | null>(null);

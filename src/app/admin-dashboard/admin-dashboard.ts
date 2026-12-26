@@ -126,6 +126,22 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     }
   }
 
+  onOpenExistingFromMoodleSync(evt: { id: string; status: string }) {
+    this.showMoodleSyncDialog.set(false);
+    if (evt.status === 'draft' || evt.status === 'rejected') {
+      this.router.navigate(['/teacher/edit-question', evt.id]);
+      return;
+    }
+    const found =
+      this.allQuestions().find(q => q.id === evt.id) ||
+      this.allQuestions().find(q => q.parent_id === evt.id);
+    if (found) {
+      this.openReviewDrawer(found, 'diff');
+      return;
+    }
+    this.router.navigate(['/teacher/edit-question', evt.id]);
+  }
+
   // Collaborative QA Review & Audit Drawer State
   showReviewDrawer = signal(false);
   activeReviewQuestion = signal<Question | null>(null);

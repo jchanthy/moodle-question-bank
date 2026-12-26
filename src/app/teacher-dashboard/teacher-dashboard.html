@@ -2090,5 +2090,6 @@
   [defaultMode]="filterStatus() === 'approved' ? 'push' : 'pull'"
   [initialMode]="filterStatus() === 'approved' ? 'send' : 'get'"
   (categoryCreated)="loadCategories()"
+  (openExistingQuestion)="onOpenExistingFromMoodleSync($event)"
   (syncCompleted)="onMoodleSyncCompleted($event)">
 </app-moodle-sync-dialog>
