@@ -35,25 +35,31 @@ class list_qbanks extends external_api {
         self::validate_context($coursecontext);
 
         $modinfo = get_fast_modinfo($params['courseid']);
-        $instances = $modinfo->get_instances_of('qbank');
+        $sources = [
+            ['modname' => 'qbank', 'prefix' => ''],
+            ['modname' => 'quiz',  'prefix' => 'Quiz: '],
+        ];
 
         $result = [];
-        foreach ($instances as $cm) {
-            if ($cm->deletioninprogress) {
-                continue;
+        foreach ($sources as $src) {
+            $instances = $modinfo->get_instances_of($src['modname']);
+            foreach ($instances as $cm) {
+                if ($cm->deletioninprogress) {
+                    continue;
+                }
+                $modcontext = context_module::instance($cm->id);
+                if (!has_capability('moodle/question:viewall', $modcontext)
+                    && !has_capability('moodle/question:viewmine', $modcontext)
+                    && !has_capability('moodle/question:add', $modcontext)) {
+                    continue;
+                }
+                $result[] = [
+                    'cmid' => (int) $cm->id,
+                    'instanceid' => (int) $cm->instance,
+                    'contextid' => (int) $modcontext->id,
+                    'name' => $src['prefix'] . format_string($cm->name, true, ['context' => $modcontext]),
+                ];
             }
-            $modcontext = context_module::instance($cm->id);
-            if (!has_capability('moodle/question:viewall', $modcontext)
-                && !has_capability('moodle/question:viewmine', $modcontext)
-                && !has_capability('moodle/question:add', $modcontext)) {
-                continue;
-            }
-            $result[] = [
-                'cmid' => (int) $cm->id,
-                'instanceid' => (int) $cm->instance,
-                'contextid' => (int) $modcontext->id,
-                'name' => format_string($cm->name, true, ['context' => $modcontext]),
-            ];
         }
 
         return $result;

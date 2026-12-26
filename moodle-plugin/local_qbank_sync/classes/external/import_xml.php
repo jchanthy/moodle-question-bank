@@ -58,7 +58,10 @@ class import_xml extends external_api {
             }
         }
 
-        $cm = get_coursemodule_from_id('qbank', $params['cmid'], 0, false, MUST_EXIST);
+        $cm = get_coursemodule_from_id('', $params['cmid'], 0, false, MUST_EXIST);
+        if (!in_array($cm->modname, ['qbank', 'quiz'], true)) {
+            throw new moodle_exception('invalidcoursemodule', 'error');
+        }
         $course = $DB->get_record('course', ['id' => $cm->course], '*', MUST_EXIST);
         $modcontext = context_module::instance($cm->id);
 
