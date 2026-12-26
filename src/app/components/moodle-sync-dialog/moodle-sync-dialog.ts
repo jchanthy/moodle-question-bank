@@ -1095,12 +1095,31 @@ export class MoodleSyncDialogComponent implements OnChanges {
   }
 
   private async loadIncomingQuestionsFromCategory(courseid: number, cmid: number, categoryid: number) {
-    const res = await this.moodleSync.pullXmlFromMoodle({
-      courseid,
-      cmid,
-      categoryid,
-      logSync: false,
-    });
+    // Skip exporting XML when the Moodle category has 0 questions (Moodle's export_xml throws `noquestions`)
+    const cat = this.moodleCategories().find((c) => c.id === categoryid);
+    if (cat && Number(cat.questioncount || 0) === 0) {
+      this.incomingQuestions.set([]);
+      this.selectedIncomingKeys.set(new Set());
+      return;
+    }
+
+    let res: { xml?: string };
+    try {
+      res = await this.moodleSync.pullXmlFromMoodle({
+        courseid,
+        cmid,
+        categoryid,
+        logSync: false,
+      });
+    } catch (err: any) {
+      const msg = `${err?.details || ''} ${err?.message || ''}`.toLowerCase();
+      if (msg.includes('noquestions') || msg.includes('no questions were found')) {
+        this.incomingQuestions.set([]);
+        this.selectedIncomingKeys.set(new Set());
+        return;
+      }
+      throw err;
+    }
     const parsed = this.importExport.parseMoodleXML(res.xml || '');
     const items: IncomingMoodleQuestion[] = parsed.map((pq, idx) => {
       const moodleId = String(pq.id_number || '').trim();
