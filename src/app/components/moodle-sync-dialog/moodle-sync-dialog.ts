@@ -686,6 +686,7 @@ export class MoodleSyncDialogComponent implements OnChanges {
 
   private lastRetryFn: (() => Promise<void>) | null = null;
   private existingMoodleIds = new Set<string>();
+  private existingContentKeys = new Set<string>();
 
   questionSearch = signal('');
   private readyQuestionsSignal = signal<any[]>([]);
@@ -928,21 +929,57 @@ export class MoodleSyncDialogComponent implements OnChanges {
     return (html || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
   }
 
+  private makeContentKey(
+    qtype: string | undefined | null,
+    questionText: string | undefined | null,
+    name: string | undefined | null
+  ): string {
+    const qt = String(qtype || 'multichoice').trim().toLowerCase();
+    const txt = this.stripHtml(questionText).toLowerCase();
+    const n = String(name || '').trim().toLowerCase();
+    return `${qt}|${txt}|${n}`;
+  }
+
   private async loadExistingMoodleIds() {
     this.existingMoodleIds.clear();
+    this.existingContentKeys.clear();
+    const currentUserId = this.supabase.currentUser()?.id || null;
+    const PAGE_SIZE = 1000;
     try {
-      const { data } = await this.supabase.db
-        .from('questions')
-        .select('metadata')
-        .is('deleted_at', null);
-      for (const row of data || []) {
-        const meta = (row as any)?.metadata || {};
-        const candidates = [meta.moodle_question_id, meta.moodle_id_number];
-        for (const c of candidates) {
-          if (c && String(c).trim()) {
-            this.existingMoodleIds.add(String(c).trim());
+      let from = 0;
+      while (true) {
+        const { data, error } = await this.supabase.db
+          .from('questions')
+          .select('id, parent_id, id_number, qtype, name, question_text, created_by, metadata')
+          .is('deleted_at', null)
+          .range(from, from + PAGE_SIZE - 1);
+
+        if (error || !data || data.length === 0) break;
+
+        for (const row of data as any[]) {
+          const meta = row?.metadata || {};
+          const candidates = [
+            meta.moodle_question_id,
+            meta.moodle_id_number,
+            row?.id_number,
+            row?.id ? `idg-${row.id}` : null,
+            row?.parent_id ? `idg-${row.parent_id}` : null,
+          ];
+          for (const c of candidates) {
+            if (c && String(c).trim()) {
+              this.existingMoodleIds.add(String(c).trim());
+            }
+          }
+
+          if (currentUserId && (row?.created_by === currentUserId || meta?.author_id === currentUserId)) {
+            this.existingContentKeys.add(
+              this.makeContentKey(row?.qtype, row?.question_text, row?.name)
+            );
           }
         }
+
+        if (data.length < PAGE_SIZE) break;
+        from += PAGE_SIZE;
       }
     } catch {}
   }
@@ -1123,7 +1160,10 @@ export class MoodleSyncDialogComponent implements OnChanges {
     const parsed = this.importExport.parseMoodleXML(res.xml || '');
     const items: IncomingMoodleQuestion[] = parsed.map((pq, idx) => {
       const moodleId = String(pq.id_number || '').trim();
-      const alreadyHere = !!moodleId && this.existingMoodleIds.has(moodleId);
+      const contentKey = this.makeContentKey(pq.qtype, pq.question_text, pq.name);
+      const alreadyHere =
+        (!!moodleId && this.existingMoodleIds.has(moodleId)) ||
+        this.existingContentKeys.has(contentKey);
       const title = this.stripHtml(pq.question_text || pq.name) || `Question ${idx + 1}`;
       return {
         key: moodleId || `idx_${idx}_${title.slice(0, 24)}`,
@@ -1350,13 +1390,16 @@ export class MoodleSyncDialogComponent implements OnChanges {
 
       for (const item of chosen) {
         const pq = item.parsed;
+        const savedName = pq.name || item.title.slice(0, 80);
+        const savedQtype = pq.qtype || 'multichoice';
         const { data: newQ, error: qErr } = await this.supabase.db
           .from('questions')
           .insert({
-            name: pq.name || item.title.slice(0, 80),
+            name: savedName,
             question_text: pq.question_text,
-            qtype: pq.qtype || 'multichoice',
+            qtype: savedQtype,
             status: 'draft',
+            id_number: item.moodleId || null,
             category_id: resolvedLocalCategoryId,
             created_by: user.id,
             metadata: {
@@ -1400,6 +1443,8 @@ export class MoodleSyncDialogComponent implements OnChanges {
         if (item.moodleId) {
           this.existingMoodleIds.add(item.moodleId);
         }
+        this.existingMoodleIds.add(`idg-${newQ.id}`);
+        this.existingContentKeys.add(this.makeContentKey(savedQtype, pq.question_text, savedName));
         succeeded++;
       }
 
