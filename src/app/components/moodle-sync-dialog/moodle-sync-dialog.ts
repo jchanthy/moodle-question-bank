@@ -950,7 +950,7 @@ export class MoodleSyncDialogComponent implements OnChanges {
       while (true) {
         const { data, error } = await this.supabase.db
           .from('questions')
-          .select('id, parent_id, id_number, qtype, name, question_text, created_by, metadata')
+          .select('id, parent_id, qtype, name, question_text, created_by, metadata')
           .is('deleted_at', null)
           .range(from, from + PAGE_SIZE - 1);
 
@@ -961,7 +961,6 @@ export class MoodleSyncDialogComponent implements OnChanges {
           const candidates = [
             meta.moodle_question_id,
             meta.moodle_id_number,
-            row?.id_number,
             row?.id ? `idg-${row.id}` : null,
             row?.parent_id ? `idg-${row.parent_id}` : null,
           ];
@@ -1399,7 +1398,6 @@ export class MoodleSyncDialogComponent implements OnChanges {
             question_text: pq.question_text,
             qtype: savedQtype,
             status: 'draft',
-            id_number: item.moodleId || null,
             category_id: resolvedLocalCategoryId,
             created_by: user.id,
             metadata: {
