@@ -584,7 +584,7 @@ export class QuestionCollaborationService {
     const nowIso = new Date().toISOString();
 
     const sourceMeta = sourceQuestion.metadata || {};
-    const newMeta = {
+    const newMeta: Record<string, any> = {
       ...sourceMeta,
       author_id: sourceMeta.author_id || sourceQuestion.created_by,
       author_name: sourceMeta.author_name || '',
@@ -595,6 +595,11 @@ export class QuestionCollaborationService {
       modified_at: nowIso,
       reviews: [] // New version starts with clean review state
     };
+    // Preserve moodle_id_number & moodle_question_id so Moodle updates in place,
+    // but clear sync/release markers so the new version is always recognized as needing release.
+    delete newMeta['moodle_synced_hash'];
+    delete newMeta['moodle_released_at'];
+    delete newMeta['moodle_released_exam'];
 
     const { data: created, error: insErr } = await this.supabase.db
       .from('questions')

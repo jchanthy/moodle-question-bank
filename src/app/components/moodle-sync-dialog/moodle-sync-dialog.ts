@@ -1534,12 +1534,21 @@ export class MoodleSyncDialogComponent implements OnChanges {
       t: String(a?.answer_text || '').trim(),
       f: Number(a?.fraction ?? 0),
       fb: String(a?.feedback || '').trim(),
+      x: Math.round(Number(a?.x) || 0),
+      y: Math.round(Number(a?.y) || 0),
     }));
+    const meta = q?.metadata || {};
+    const tags = Array.isArray(meta.tags)
+      ? meta.tags.map((t: any) => String(t || '').trim()).filter(Boolean).sort()
+      : [];
     return JSON.stringify({
       n: String(q?.name || '').trim(),
       qt: String(q?.question_text || '').trim(),
       gf: String(q?.general_feedback || '').trim(),
       tp: String(q?.qtype || ''),
+      img: String(meta.image_url || '').trim(),
+      drops: meta.ddimageortext_drops ?? null,
+      tags,
       a: answers,
     });
   }

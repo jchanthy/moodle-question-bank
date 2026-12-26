@@ -158,17 +158,22 @@ class import_xml extends external_api {
             $importedcount = count($newqids);
 
             // Helper to compare two imported questions for identical content (so unchanged re-uploads do not bump version).
+            // Only applies to simple question_answers-based types; complex types (ddimageortext, ddmarker, match,
+            // ddwtos, gapselect, gapfill, etc.) store data in separate qtype tables/files so we always bump version.
+            $simpleqtypes = ['multichoice', 'truefalse', 'shortanswer', 'numerical', 'essay'];
             $normalize = function (?string $s): string {
                 return trim(preg_replace('/\s+/', ' ', (string) $s));
             };
-            $isSameContent = function (int $qidA, int $qidB) use ($DB, $normalize): bool {
+            $isSameContent = function (int $qidA, int $qidB) use ($DB, $normalize, $simpleqtypes): bool {
                 $qa = $DB->get_record('question', ['id' => $qidA], 'id, name, questiontext, generalfeedback, qtype, defaultmark');
                 $qb = $DB->get_record('question', ['id' => $qidB], 'id, name, questiontext, generalfeedback, qtype, defaultmark');
                 if (!$qa || !$qb) {
                     return false;
                 }
+                if ($qa->qtype !== $qb->qtype || !in_array($qa->qtype, $simpleqtypes, true)) {
+                    return false;
+                }
                 if (
-                    $qa->qtype !== $qb->qtype ||
                     $normalize($qa->name) !== $normalize($qb->name) ||
                     $normalize($qa->questiontext) !== $normalize($qb->questiontext) ||
                     $normalize($qa->generalfeedback) !== $normalize($qb->generalfeedback) ||
@@ -189,6 +194,14 @@ class import_xml extends external_api {
                     ) {
                         return false;
                     }
+                }
+                // Compare question tags so tag edits also trigger a new version.
+                $tagsa = array_values(\core_tag_tag::get_item_tags_array('core_question', 'question', $qidA));
+                $tagsb = array_values(\core_tag_tag::get_item_tags_array('core_question', 'question', $qidB));
+                sort($tagsa);
+                sort($tagsb);
+                if ($tagsa !== $tagsb) {
+                    return false;
                 }
                 return true;
             };
