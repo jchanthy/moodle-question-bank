@@ -25,6 +25,7 @@ import { QuestionReviewDrawerComponent, ReviewDrawerTab } from '../components/qu
 import { MoodleSyncDialogComponent } from '../components/moodle-sync-dialog/moodle-sync-dialog';
 import { MoodleSyncService } from '../services/moodle-sync.service';
 import { LoadingIconComponent } from '../components/loading-icon/loading-icon';
+import { environment } from '../../environments/environment';
 
 export interface Question {
   id: string;
@@ -4649,7 +4650,11 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
     if (!q) return '';
     if (q.status === 'pending_review') return 'Locked in Admin Review — click Withdraw to return to Draft and edit';
     if (q.status === 'pending_teacher_review') return 'Locked in Teacher Review — click Withdraw to return to Draft and edit';
-    if (q.status === 'testing') return 'Locked in Pre-Testing Pool (Admin calibration)';
+    if (q.status === 'testing') {
+      return environment.features.testPool
+        ? 'Locked in Pre-Testing Pool (Admin calibration)'
+        : 'Locked for Admin review';
+    }
     if (q.status === 'approved') return 'Frozen (Ready) — use QA Review to create Draft v+1';
     return 'Read-only';
   }

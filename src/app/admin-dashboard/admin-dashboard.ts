@@ -959,8 +959,13 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     return t ? this.questionTypeCounts().find(tc => tc.type === t) || null : null;
   });
   // Tabs (extended with 'moodle' for Step 3: In Moodle)
+  readonly testPoolEnabled = environment.features.testPool;
   activeTab = signal<'pending' | 'approved' | 'moodle' | 'rejected' | 'draft' | 'testing'>(
-    (sessionStorage.getItem('admin_active_tab') as any) || 'pending'
+    (() => {
+      const saved = sessionStorage.getItem('admin_active_tab') as any;
+      if (saved === 'testing' && !environment.features.testPool) return 'pending';
+      return saved || 'pending';
+    })()
   );
 
   // --- REDESIGNED REVIEW & RELEASE WORKFLOW STATE ---
@@ -1866,6 +1871,9 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   }
 
   switchReviewStep(tab: 'pending' | 'approved' | 'moodle' | 'rejected' | 'draft' | 'testing') {
+    if (tab === 'testing' && !this.testPoolEnabled) {
+      tab = 'pending';
+    }
     this.activeTab.set(tab);
     this.listPage.set(1);
     this.reviewSendingBack.set(false);
@@ -3044,7 +3052,7 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
       untracked(() => {
         if (view === 'questions') {
           this.loadQuestionsForActiveTab();
-          if (this.activeTab() === 'testing') {
+          if (this.activeTab() === 'testing' && this.testPoolEnabled) {
             this.loadTestRooms();
           }
         } else if (view === 'tags') {
@@ -4692,6 +4700,7 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   // ---------------------------------------------------------------------------
 
   async loadTestRooms() {
+    if (!this.testPoolEnabled) return;
     this.loadingRooms.set(true);
     try {
       const rooms = await this.preTestService.listRooms();

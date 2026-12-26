@@ -108,7 +108,8 @@
             (click)="activeTab.set('diff')">
             History
           </button>
-          <button type="button"
+          <button *ngIf="testPoolEnabled"
+            type="button"
             class="qar-tab"
             [class.is-active]="activeTab() === 'psychometrics'"
             [attr.aria-pressed]="activeTab() === 'psychometrics'"
@@ -332,7 +333,7 @@
         <!-- ======================================================= -->
         <!-- TAB 4: TEST RESULTS                                     -->
         <!-- ======================================================= -->
-        <ng-container *ngIf="activeTab() === 'psychometrics'">
+        <ng-container *ngIf="testPoolEnabled && activeTab() === 'psychometrics'">
           <h3 class="qar-section-title">What people chose in the test</h3>
           <p class="qar-section-sub">
             <ng-container *ngIf="distractorData() as d; else noTestAttempts">

@@ -14,6 +14,7 @@ import { Subscription } from 'rxjs';
 import { AutoComplete } from 'primeng/autocomplete';
 import { SelectModule } from 'primeng/select';
 import { LoadingIconComponent } from '../components/loading-icon/loading-icon';
+import { environment } from '../../environments/environment';
 
 @Component({
   selector: 'app-question-form',
@@ -132,7 +133,9 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
       return 'Submitted for Teacher Review (read-only). Click "Withdraw to Draft" to make changes.';
     }
     if (status === 'testing') {
-      return 'Currently in the Pre-Testing Pool for live calibration — only Admins can edit.';
+      return environment.features.testPool
+        ? 'Currently in the Pre-Testing Pool for live calibration — only Admins can edit.'
+        : 'Currently locked for Admin review — only Admins can edit.';
     }
     if (status === 'approved') {
       return 'This question is Approved (Ready) and frozen. Create a Draft v+1 from QA Review to revise it.';

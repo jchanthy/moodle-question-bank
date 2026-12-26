@@ -22,6 +22,7 @@ import { KhmerSpellCheckService } from '../../services/khmer-spellcheck.service'
 import { PreTestService, DistractorAnalysisResult } from '../../services/pre-test.service';
 import { SupabaseService } from '../../services/supabase.service';
 import { LoadingIconComponent } from '../loading-icon/loading-icon';
+import { environment } from '../../../environments/environment';
 
 export type ReviewDrawerTab = 'quality' | 'comments' | 'diff' | 'audit' | 'psychometrics';
 
@@ -32,6 +33,7 @@ export type ReviewDrawerTab = 'quality' | 'comments' | 'diff' | 'audit' | 'psych
   templateUrl: './question-review-drawer.html'
 })
 export class QuestionReviewDrawerComponent implements OnChanges {
+  readonly testPoolEnabled = environment.features.testPool;
   private qualityService = inject(QuestionQualityService);
   private collabService = inject(QuestionCollaborationService);
   private spellService = inject(KhmerSpellCheckService);
@@ -309,7 +311,10 @@ export class QuestionReviewDrawerComponent implements OnChanges {
 
   ngOnChanges(changes: SimpleChanges) {
     if ((changes['visible'] || changes['question']) && this.visible && this.question) {
-      const tab = this.initialTab === 'audit' ? 'diff' : (this.initialTab || 'comments');
+      let tab: ReviewDrawerTab = this.initialTab === 'audit' ? 'diff' : (this.initialTab || 'comments');
+      if (tab === 'psychometrics' && !this.testPoolEnabled) {
+        tab = 'quality';
+      }
       this.activeTab.set(tab);
       this.showMobileQuestion.set(false);
       this.selectedAboutTarget.set('all');
@@ -456,7 +461,9 @@ export class QuestionReviewDrawerComponent implements OnChanges {
         this.collabService.loadReviews(q.id, q.metadata),
         this.collabService.loadAuditLogs(familyId),
         this.collabService.loadVersionFamily(familyId),
-        this.preTestService.getDistractorAnalysis(q.id)
+        this.testPoolEnabled
+          ? this.preTestService.getDistractorAnalysis(q.id)
+          : Promise.resolve(null)
       ]);
 
       this.comments.set(comments);

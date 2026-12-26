@@ -246,7 +246,8 @@
         [class.is-active]="activeTab() === 'rejected'">
         Sent back to teacher ({{ sentBackQuestions().length }})
       </button>
-      <button type="button"
+      <button *ngIf="testPoolEnabled"
+        type="button"
         (click)="switchReviewStep('testing')"
         [attr.aria-pressed]="activeTab() === 'testing'"
         class="rr-side-btn"
@@ -668,7 +669,8 @@
               [class.is-primary]="currentReviewProblemCount() > 0">
               Send back to teacher
             </button>
-            <button type="button"
+            <button *ngIf="testPoolEnabled"
+              type="button"
               (click)="performReviewDecision('testing')"
               [disabled]="reviewActionBusy()"
               class="rr-decision-btn">
@@ -981,10 +983,10 @@
     <!-- =============================================================== -->
     <!-- SIDE LIST: TEST POOL                                            -->
     <!-- =============================================================== -->
-    <section *ngIf="!loading() && activeTab() === 'testing'" aria-label="Test pool">
+    <section *ngIf="testPoolEnabled && !loading() && activeTab() === 'testing'" aria-label="Test pool">
       <div id="rr-table-top" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px">
         <h2 class="rr-list-heading" style="margin: 0">Test pool</h2>
-        <button type="button" (click)="openCreateRoomModal()" class="rr-btn-primary" style="min-height: 44px">
+        <button type="button" (click)="openCreateRoomModal()" class="rr-btn-blue" style="min-height: 44px">
           Make a test room
         </button>
       </div>
@@ -2557,6 +2559,7 @@
   </div>
 </div>
 
+<ng-container *ngIf="testPoolEnabled">
 <!-- ============================================================= -->
 <!-- MODAL 1: MAKE A TEST ROOM (CADT DESIGN SYSTEM)                -->
 <!-- ============================================================= -->
@@ -2716,7 +2719,8 @@
           [disabled]="!canMakeTestRoom()"
           class="trd-btn-go"
           [class.is-ready]="canMakeTestRoom()">
-          {{ creatingRoom() ? 'Making room...' : 'Make the room' }}
+          <app-loading-icon *ngIf="creatingRoom()" [size]="20"></app-loading-icon>
+          <span>{{ creatingRoom() ? 'Making room…' : 'Make the room' }}</span>
         </button>
       </div>
     </ng-container>
@@ -3281,6 +3285,7 @@
     </div>
   </div>
 </p-dialog>
+</ng-container>
 
 <!-- COLLABORATIVE QA REVIEW, COMMENTS, DIFF & AUDIT DRAWER -->
 <app-question-review-drawer
