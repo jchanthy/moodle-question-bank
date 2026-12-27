@@ -186,6 +186,14 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
     return this.moodleSyncService.needsMoodleUpdate(q);
   }
 
+  getMoodleDestinationLabel(q: Question | null | undefined): string {
+    const target = this.moodleSyncService.getLinkedMoodleTarget(q?.metadata);
+    if (!target) return '';
+    if (target.courseName) return target.courseName;
+    if (target.categoryName) return target.categoryName;
+    return target.courseId ? `Course #${target.courseId} (category #${target.categoryId})` : `Category #${target.categoryId}`;
+  }
+
   async quickUpdateQuestionInMoodle(q: Question) {
     const target = this.moodleSyncService.getLinkedMoodleTarget(q?.metadata);
     if (!target || this.updatingMoodleQuestionId()) return;
