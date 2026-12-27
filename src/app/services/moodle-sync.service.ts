@@ -294,4 +294,56 @@ export class MoodleSyncService {
     });
     return res.result;
   }
+
+  /** Extract a previously linked Moodle destination (released or imported) from question metadata */
+  getLinkedMoodleTarget(meta: any): {
+    courseId: number;
+    cmid: number;
+    categoryId: number;
+    courseName: string;
+    categoryName: string;
+  } | null {
+    if (!meta || typeof meta !== 'object') return null;
+    const cmid = Number(meta.moodle_released_cmid || meta.moodle_import_cmid || 0);
+    const categoryId = Number(meta.moodle_released_category_id || meta.moodle_import_category_id || 0);
+    if (!cmid || !categoryId) return null;
+    const courseId = Number(meta.moodle_released_course_id || meta.moodle_import_course_id || 0);
+    const courseName = String(meta.moodle_released_exam || '').trim();
+    const categoryName = String(meta.moodle_import_category_name || '').trim();
+    return { courseId, cmid, categoryId, courseName, categoryName };
+  }
+
+  /** Stable content fingerprint matching moodle-sync-dialog so edits are accurately detected */
+  computeQuestionFingerprint(q: any): string {
+    const answers = (q?.answers || []).map((a: any) => ({
+      t: String(a?.answer_text || '').trim(),
+      f: Number(a?.fraction ?? 0),
+      fb: String(a?.feedback || '').trim(),
+      x: Math.round(Number(a?.x) || 0),
+      y: Math.round(Number(a?.y) || 0),
+    }));
+    const meta = q?.metadata || {};
+    const tags = Array.isArray(meta.tags)
+      ? meta.tags.map((t: any) => String(t || '').trim()).filter(Boolean).sort()
+      : [];
+    return JSON.stringify({
+      n: String(q?.name || '').trim(),
+      qt: String(q?.question_text || '').trim(),
+      gf: String(q?.general_feedback || '').trim(),
+      tp: String(q?.qtype || ''),
+      img: String(meta.image_url || '').trim(),
+      drops: meta.ddimageortext_drops ?? null,
+      tags,
+      a: answers,
+    });
+  }
+
+  /** True when an approved question has a linked Moodle target and unsynced local changes */
+  needsMoodleUpdate(q: any): boolean {
+    if (!q || q.status !== 'approved') return false;
+    if (!this.getLinkedMoodleTarget(q.metadata)) return false;
+    const syncedHash = q.metadata?.moodle_synced_hash;
+    if (!syncedHash) return true;
+    return syncedHash !== this.computeQuestionFingerprint(q);
+  }
 }

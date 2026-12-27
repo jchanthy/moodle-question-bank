@@ -158,7 +158,80 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
     }
   }
 
-  onOpenExistingFromMoodleSync(evt: { id: string; status: string }) {
+  openingDraftId = signal<string | null>(null);
+  updatingMoodleQuestionId = signal<string | null>(null);
+
+  async editOrBranchQuestion(q: Question) {
+    if (!q?.id || this.openingDraftId()) return;
+    if (q.status === 'draft' || q.status === 'rejected') {
+      this.router.navigate(['/teacher/edit-question', q.id]);
+      return;
+    }
+    this.openingDraftId.set(q.id);
+    try {
+      const res = await this.collabService.getOrCreateEditableDraft(q);
+      if (!res.ok || !res.draftId) {
+        this.showToast(res.error || 'Could not open editable draft.', 'error');
+        return;
+      }
+      this.router.navigate(['/teacher/edit-question', res.draftId]);
+    } catch (err: any) {
+      this.showToast(err?.message || 'Could not open editable draft.', 'error');
+    } finally {
+      this.openingDraftId.set(null);
+    }
+  }
+
+  canQuickUpdateInMoodle(q: Question | null | undefined): boolean {
+    return this.moodleSyncService.needsMoodleUpdate(q);
+  }
+
+  async quickUpdateQuestionInMoodle(q: Question) {
+    const target = this.moodleSyncService.getLinkedMoodleTarget(q?.metadata);
+    if (!target || this.updatingMoodleQuestionId()) return;
+
+    this.updatingMoodleQuestionId.set(q.id);
+    try {
+      const answersMap = new Map<string, any[]>();
+      answersMap.set(q.id, q.answers || []);
+      const xml = this.importExportService.exportMoodleXML([q], answersMap, this.categories());
+      const res = await this.moodleSyncService.pushItems({
+        courseid: target.courseId,
+        cmid: target.cmid,
+        categoryid: target.categoryId,
+        localCategoryId: q.category_id || null,
+        items: [{ id: q.id, name: this.teacherStripHtml(q.question_text || q.name) || q.id, xml }],
+      });
+      if (!res.succeeded?.length) {
+        throw new Error(res.failed?.[0]?.reason || 'Moodle did not accept the update.');
+      }
+
+      const nowIso = new Date().toISOString();
+      const updatedMeta = {
+        ...(q.metadata || {}),
+        moodle_released_at: nowIso,
+        moodle_released_course_id: target.courseId,
+        moodle_released_cmid: target.cmid,
+        moodle_released_category_id: target.categoryId,
+        moodle_synced_hash: this.moodleSyncService.computeQuestionFingerprint(q),
+      };
+      await this.supabaseService.db
+        .from('questions')
+        .update({ metadata: updatedMeta })
+        .eq('id', q.id);
+
+      this.allQuestions.update(list =>
+        list.map(item => (item.id === q.id ? { ...item, metadata: updatedMeta } : item))
+      );
+      this.showToast('Updated in Moodle!', 'success');
+    } catch (err: any) {
+      this.showToast(err?.message || 'Could not update in Moodle.', 'error');
+    } finally {
+      this.updatingMoodleQuestionId.set(null);
+    }
+  }
+
+  async onOpenExistingFromMoodleSync(evt: { id: string; status: string }) {
     this.showMoodleSyncDialog.set(false);
     if (evt.status === 'draft' || evt.status === 'rejected') {
       this.router.navigate(['/teacher/edit-question', evt.id]);
@@ -167,10 +240,12 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
     const found =
       this.allQuestions().find(q => q.id === evt.id) ||
       this.allQuestions().find(q => q.parent_id === evt.id);
+    if (found && found.status === 'approved') {
+      await this.editOrBranchQuestion(found);
+      return;
+    }
     if (found) {
-      if (found.status === 'approved') {
-        this.switchTeacherTab('ready');
-      } else if (found.status === 'pending_review' || found.status === 'testing') {
+      if (found.status === 'pending_review' || found.status === 'testing') {
         this.switchTeacherTab('review');
       } else if (found.status === 'rejected') {
         this.switchTeacherTab('fix');

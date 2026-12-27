@@ -654,4 +654,39 @@ export class QuestionCollaborationService {
 
     return { ok: true, newQuestion: created };
   }
+
+  /**
+   * 1-click Edit helper: returns an existing editable Draft/Rejected version in the same family
+   * (avoiding duplicate v3/v4 drafts), or branches a new Draft v+1 preserving Moodle linkage.
+   */
+  async getOrCreateEditableDraft(
+    sourceQuestion: any,
+    reason = 'Opened for editing'
+  ): Promise<{ ok: boolean; draftId?: string; reused?: boolean; error?: string }> {
+    if (!sourceQuestion?.id) return { ok: false, error: 'Invalid question' };
+
+    if (sourceQuestion.status === 'draft' || sourceQuestion.status === 'rejected') {
+      return { ok: true, draftId: String(sourceQuestion.id), reused: true };
+    }
+
+    const familyId = sourceQuestion.parent_id || sourceQuestion.id;
+    const { data: existingDrafts } = await this.supabase.db
+      .from('questions')
+      .select('id, version, status')
+      .or(`id.eq.${familyId},parent_id.eq.${familyId}`)
+      .is('deleted_at', null)
+      .in('status', ['draft', 'rejected'])
+      .order('version', { ascending: false })
+      .limit(1);
+
+    if (existingDrafts && existingDrafts.length > 0 && existingDrafts[0]?.id) {
+      return { ok: true, draftId: String(existingDrafts[0].id), reused: true };
+    }
+
+    const res = await this.branchNewDraftVersion(sourceQuestion, reason);
+    if (!res.ok || !res.newQuestion?.id) {
+      return { ok: false, error: res.error || 'Could not create editable draft' };
+    }
+    return { ok: true, draftId: String(res.newQuestion.id), reused: false };
+  }
 }

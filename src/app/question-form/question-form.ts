@@ -8,6 +8,7 @@ import { NotificationService } from '../services/notification.service';
 import { KhmerSpellCheckService, SpellCheckToken, SpellCheckReport, SophatTerm } from '../services/khmer-spellcheck.service';
 import { QuestionQualityService, QualityGateReport, BLOOM_LEVELS } from '../services/question-quality.service';
 import { QuestionCollaborationService } from '../services/question-collaboration.service';
+import { MoodleSyncService } from '../services/moodle-sync.service';
 import { debounceTime } from 'rxjs/operators';
 import { Subscription } from 'rxjs';
 
@@ -33,9 +34,14 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
   public spellCheckService = inject(KhmerSpellCheckService);
   public qualityService = inject(QuestionQualityService);
   private collabService = inject(QuestionCollaborationService);
+  private moodleSync = inject(MoodleSyncService);
   readonly bloomLevels = BLOOM_LEVELS;
   loadedRowVersion = signal<number | null>(null);
   loadedUpdatedAt = signal<string | null>(null);
+  loadedMetadata = signal<Record<string, any>>({});
+  linkedMoodleTarget = computed(() => this.moodleSync.getLinkedMoodleTarget(this.loadedMetadata()));
+  savingMoodleUpdate = signal(false);
+  private lastSavedTargetId: string | null = null;
 
   loading = signal(false);
   uploading = signal(false);
@@ -1695,6 +1701,7 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
       this.questionId.set(id);
       this.loadedRowVersion.set(question.row_version ?? null);
       this.loadedUpdatedAt.set(question.updated_at ?? null);
+      this.loadedMetadata.set(question.metadata || {});
 
       const { data: answers, error: aError } = await this.supabase.db
         .from('answers')
@@ -3389,6 +3396,79 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
     await this.saveQuestion('approved', false);
   }
 
+  async saveAndApprove() {
+    if (this.loading() || this.savingMoodleUpdate()) return;
+    this.submitErrorMessage.set(null);
+    this.ensureQuestionNameBeforeSave();
+    await this.saveQuestion('approved', false, { approved_at: new Date().toISOString() });
+  }
+
+  async saveApproveAndUpdateMoodle() {
+    const target = this.linkedMoodleTarget();
+    if (!target || this.loading() || this.savingMoodleUpdate()) return;
+    this.submitErrorMessage.set(null);
+    this.ensureQuestionNameBeforeSave();
+
+    this.savingMoodleUpdate.set(true);
+    try {
+      const ok = await this.saveQuestion(
+        'approved',
+        false,
+        { approved_at: new Date().toISOString() },
+        false,
+        true
+      );
+      if (!ok || !this.lastSavedTargetId) return;
+
+      const savedId = this.lastSavedTargetId;
+      const [{ data: savedQ }, { data: savedAnswers }] = await Promise.all([
+        this.supabase.db.from('questions').select('*').eq('id', savedId).single(),
+        this.supabase.db.from('answers').select('*').eq('question_id', savedId),
+      ]);
+      if (!savedQ) throw new Error('Could not reload approved question for Moodle sync.');
+
+      const fullQ = { ...savedQ, answers: savedAnswers || [] };
+      const answersMap = new Map<string, any[]>();
+      answersMap.set(savedQ.id, savedAnswers || []);
+      const xml = this.importExport.exportMoodleXML([fullQ], answersMap, this.formCategories());
+
+      const pushRes = await this.moodleSync.pushItems({
+        courseid: target.courseId,
+        cmid: target.cmid,
+        categoryid: target.categoryId,
+        localCategoryId: savedQ.category_id || null,
+        items: [{ id: savedQ.id, name: savedQ.name || savedQ.id, xml }],
+      });
+
+      if (!pushRes.succeeded?.length) {
+        const failReason = pushRes.failed?.[0]?.reason || 'Moodle did not accept the updated question.';
+        throw new Error(failReason);
+      }
+
+      const nowIso = new Date().toISOString();
+      const updatedMeta = {
+        ...(savedQ.metadata || {}),
+        moodle_released_at: nowIso,
+        moodle_released_course_id: target.courseId,
+        moodle_released_cmid: target.cmid,
+        moodle_released_category_id: target.categoryId,
+        moodle_synced_hash: this.moodleSync.computeQuestionFingerprint(fullQ),
+      };
+      await this.supabase.db
+        .from('questions')
+        .update({ metadata: updatedMeta })
+        .eq('id', savedId);
+
+      this.showToast('Saved, approved, and updated in Moodle!', 'success');
+      sessionStorage.setItem('last_edited_question_id', savedId);
+      this.router.navigate([this.isAdmin ? '/admin' : '/teacher']);
+    } catch (err: any) {
+      this.showToast('Approved locally, but Moodle update failed: ' + (err?.message || err), 'error');
+    } finally {
+      this.savingMoodleUpdate.set(false);
+    }
+  }
+
   onVersionChange(event: Event) {
     const target = event.target as HTMLSelectElement;
     const newId = target.value;
@@ -3403,7 +3483,8 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
     status: 'draft' | 'pending_review' | 'approved' | 'rejected' | 'pending_teacher_review', 
     continueEditing: boolean = false, 
     extraMetadata: any = {},
-    forceInPlace: boolean = false
+    forceInPlace: boolean = false,
+    skipNavigate: boolean = false
   ): Promise<boolean> {
     if (this.questionForm.invalid) return false;
     this.loading.set(true);
@@ -3707,6 +3788,20 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
       }
 
       // 3. Sync Assignments Table if this was a review action
+      this.lastSavedTargetId = targetId;
+      if (status === 'approved') {
+        try {
+          await this.collabService.logAuditEvent({
+            familyId: formValue.parent_id || targetId,
+            questionId: targetId,
+            action: 'status_approved',
+            fromStatus: currentStatus || 'draft',
+            toStatus: 'approved',
+          });
+        } catch (auditErr) {
+          console.warn('Approval audit log failed:', auditErr);
+        }
+      }
       if (status === 'approved' || status === 'rejected') {
         try {
           await this.supabase.db
@@ -3776,13 +3871,20 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
       }
 
       // 4. Show success toast
-      if (continueEditing) {
-        this.showToast('Changes saved. You can continue editing.', 'success');
-      } else if (status !== 'approved' && status !== 'rejected') {
-        this.showToast(status === 'pending_review' ? 'Question submitted for review!' : 'Changes saved!');
+      if (!skipNavigate) {
+        if (continueEditing) {
+          this.showToast('Changes saved. You can continue editing.', 'success');
+        } else if (status === 'approved') {
+          this.showToast('Question saved and approved!', 'success');
+        } else if (status !== 'rejected') {
+          this.showToast(status === 'pending_review' ? 'Question submitted for review!' : 'Changes saved!');
+        }
       }
-      
+
       // 4. Navigation logic
+      if (skipNavigate) {
+        return true;
+      }
       if (continueEditing) {
         // Stay on the form — navigate to new ID if branched, otherwise just reload
         if (targetId !== questionId) {

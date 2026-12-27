@@ -152,6 +152,14 @@
       <span>{{ lockReason }}</span>
     </div>
 
+    <!-- Branched Draft Version Notice -->
+    <div *ngIf="!isLocked() && (questionForm.get('version')?.value || 1) > 1 && (questionForm.get('status')?.value === 'draft' || questionForm.get('status')?.value === 'rejected')"
+      class="qf-lock-banner"
+      style="border-left-color: #3cb4e5">
+      <b class="qf-badge" style="background: #eef9fe; border: 1px solid #3cb4e5">v{{ questionForm.get('version')?.value }}</b>
+      <span>Editing draft v{{ questionForm.get('version')?.value }} — the published version stays live until approved.</span>
+    </div>
+
     <!-- 3-Step Chevron Bar -->
     <div role="group" aria-label="Steps" class="qf-steps">
       <button type="button"
@@ -1021,7 +1029,32 @@
 
         <!-- Action Buttons -->
         <div class="qf-side-actions">
-          <button type="submit"
+          <!-- Admin direct approve / update in Moodle actions -->
+          <ng-container *ngIf="isAdmin">
+            <button *ngIf="linkedMoodleTarget()"
+              type="button"
+              (click)="saveApproveAndUpdateMoodle()"
+              [disabled]="loading() || savingMoodleUpdate() || isLocked() || wizardFixCount() > 0"
+              class="qf-action-btn qf-action-btn--send"
+              [class.is-ready]="wizardFixCount() === 0 && !isLocked()">
+              <app-loading-icon *ngIf="savingMoodleUpdate()" [size]="24"></app-loading-icon>
+              <span>{{ savingMoodleUpdate() ? 'Updating in Moodle…' : 'Save, Approve & Update in Moodle' }}</span>
+            </button>
+
+            <button type="button"
+              (click)="saveAndApprove()"
+              [disabled]="loading() || savingMoodleUpdate() || isLocked() || wizardFixCount() > 0"
+              class="qf-action-btn"
+              [class.qf-action-btn--send]="!linkedMoodleTarget()"
+              [class.is-ready]="!linkedMoodleTarget() && wizardFixCount() === 0 && !isLocked()">
+              <app-loading-icon *ngIf="loading() && !savingMoodleUpdate()" [size]="24"></app-loading-icon>
+              <span>{{ loading() && !savingMoodleUpdate() ? 'Saving…' : 'Save & Approve' }}</span>
+            </button>
+          </ng-container>
+
+          <!-- Teacher submit for review action -->
+          <button *ngIf="!isAdmin"
+            type="submit"
             [disabled]="loading() || isLocked() || wizardFixCount() > 0"
             class="qf-action-btn qf-action-btn--send"
             [class.is-ready]="wizardFixCount() === 0 && !isLocked()">
@@ -1040,7 +1073,7 @@
 
           <button type="button"
             (click)="saveDraft()"
-            [disabled]="loading() || isLocked()"
+            [disabled]="loading() || savingMoodleUpdate() || isLocked()"
             class="qf-action-btn">
             Save draft
           </button>

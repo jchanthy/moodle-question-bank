@@ -1049,10 +1049,22 @@
               <p style="margin: 0 0 8px; line-height: 1.4">
                 To change it, make a new version. The approved one stays the same until the new one is approved.
               </p>
+              <button *ngIf="canQuickUpdateInMoodle(cur)"
+                type="button"
+                (click)="quickUpdateQuestionInMoodle(cur)"
+                [disabled]="updatingMoodleQuestionId() === cur.id"
+                class="rr-decision-btn is-primary"
+                style="display: inline-flex; align-items: center; gap: 10px">
+                <app-loading-icon *ngIf="updatingMoodleQuestionId() === cur.id" [size]="20"></app-loading-icon>
+                <span>{{ updatingMoodleQuestionId() === cur.id ? 'Updating in Moodle…' : 'Update in Moodle' }}</span>
+              </button>
               <button type="button"
-                (click)="openReviewDrawer(cur, 'diff')"
-                class="rr-decision-btn">
-                Make a new version
+                (click)="editOrBranchQuestion(cur)"
+                [disabled]="openingDraftId() === cur.id"
+                class="rr-decision-btn"
+                style="display: inline-flex; align-items: center; gap: 10px">
+                <app-loading-icon *ngIf="openingDraftId() === cur.id" [size]="20"></app-loading-icon>
+                <span>{{ openingDraftId() === cur.id ? 'Opening draft…' : 'Edit (make new version)' }}</span>
               </button>
             </ng-container>
 
