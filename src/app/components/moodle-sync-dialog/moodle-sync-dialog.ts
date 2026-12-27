@@ -671,6 +671,7 @@ export class MoodleSyncDialogComponent implements OnChanges {
   targetLocalCategoryId = signal<string | null>(null);
 
   // Inline local category creation state
+  private localCategoriesSignal = signal<{ id: string; name: string }[]>([]);
   createdLocalCategories = signal<{ id: string; name: string }[]>([]);
   showInlineNewCategory = signal(false);
   inlineNewCategoryName = signal('');
@@ -680,7 +681,7 @@ export class MoodleSyncDialogComponent implements OnChanges {
 
   allLocalCategories = computed(() => {
     const merged = new Map<string, { id: string; name: string }>();
-    for (const c of this.localCategories || []) {
+    for (const c of this.localCategoriesSignal()) {
       merged.set(c.id, c);
     }
     for (const c of this.createdLocalCategories()) {
@@ -903,10 +904,14 @@ export class MoodleSyncDialogComponent implements OnChanges {
   });
 
   ngOnChanges(changes: SimpleChanges) {
+    if (changes['localCategories']) {
+      this.localCategoriesSignal.set(this.localCategories || []);
+    }
     if (changes['readyQuestions']) {
       this.readyQuestionsSignal.set(this.readyQuestions || []);
     }
     if (changes['visible']?.currentValue === true) {
+      this.localCategoriesSignal.set(this.localCategories || []);
       this.readyQuestionsSignal.set(this.readyQuestions || []);
       this.openInit();
     }

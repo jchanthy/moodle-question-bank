@@ -138,7 +138,7 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
   moodleSyncLocalCategories = computed(() => {
     const all = this.categories();
     const byId = new Map<string, Category>(all.map(c => [c.id, c]));
-    return this.roleScopedFlatCategories().map(c => ({
+    return this.catDlgAllCategories().map(c => ({
       id: c.id,
       name: this.buildCategoryFullPath(c, byId)
     }));
