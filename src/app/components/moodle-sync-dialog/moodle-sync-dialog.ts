@@ -506,13 +506,22 @@ interface SyncFinishSummary {
                 <section class="msd-section">
                   <div class="msd-label-row">
                     <h3 class="msd-section-title">Which questions do you want to send?</h3>
-                    <button *ngIf="filteredSendQuestions().length > 0"
-                      type="button"
-                      (click)="toggleChooseAllSend()"
-                      [disabled]="syncing()"
-                      class="msd-link-btn">
-                      {{ isAllSendSelected() ? 'Clear all' : 'Choose all' }}
-                    </button>
+                    <div *ngIf="readyQuestions.length > 0" style="display: inline-flex; align-items: center; gap: 14px">
+                      <button *ngIf="filteredSendQuestions().length > 0 && !isAllSendSelected()"
+                        type="button"
+                        (click)="chooseAllVisibleSend()"
+                        [disabled]="syncing()"
+                        class="msd-link-btn">
+                        Choose all{{ (sendCategoryFilter() || questionSearch().trim()) ? ' shown' : '' }} ({{ filteredSendQuestions().length }})
+                      </button>
+                      <button *ngIf="selectedSendIds().size > 0"
+                        type="button"
+                        (click)="clearAllSend()"
+                        [disabled]="syncing()"
+                        class="msd-link-btn">
+                        Clear all ({{ selectedSendIds().size }})
+                      </button>
+                    </div>
                   </div>
 
                   <p *ngIf="readyQuestions.length === 0" class="msd-empty-text">
@@ -520,6 +529,25 @@ interface SyncFinishSummary {
                   </p>
 
                   <ng-container *ngIf="readyQuestions.length > 0">
+                    <div *ngIf="sendCategoryFilterOptions().length > 1" class="msd-field-group" style="margin-bottom: 4px">
+                      <label for="msd-send-cat-filter" class="msd-field-label" style="font-size: 14px">Filter by category</label>
+                      <p-select inputId="msd-send-cat-filter"
+                        [options]="sendCategoryFilterOptions()"
+                        [ngModel]="sendCategoryFilter()"
+                        (ngModelChange)="sendCategoryFilter.set($event || '')"
+                        optionLabel="label"
+                        optionValue="id"
+                        [filter]="sendCategoryFilterOptions().length > 6"
+                        filterBy="label"
+                        filterPlaceholder="Search category..."
+                        placeholder="All categories"
+                        appendTo="body"
+                        [disabled]="syncing()"
+                        styleClass="rr-cat-select rr-cat-select--full msd-p-select"
+                        panelStyleClass="rr-cat-panel msd-cat-panel">
+                      </p-select>
+                    </div>
+
                     <div class="msd-search-row">
                       <input type="search"
                         class="msd-input msd-search-input"
@@ -537,15 +565,16 @@ interface SyncFinishSummary {
                       </button>
                     </div>
 
-                    <p *ngIf="questionSearch().trim()" role="status" class="msd-search-meta">
+                    <p *ngIf="questionSearch().trim() || sendCategoryFilter()" role="status" class="msd-search-meta">
                       Showing {{ filteredSendQuestions().length }} of {{ readyQuestions.length }}
                       {{ readyQuestions.length === 1 ? 'question' : 'questions' }}
+                      <ng-container *ngIf="selectedSendIds().size > 0"> · {{ selectedSendIds().size }} selected</ng-container>
                     </p>
 
                     <div *ngIf="filteredSendQuestions().length === 0" class="msd-empty-search">
-                      <span>No questions match “{{ questionSearch().trim() }}”.</span>
-                      <button type="button" (click)="questionSearch.set('')" class="msd-link-btn">
-                        Clear search
+                      <span>No questions match the current filter.</span>
+                      <button type="button" (click)="questionSearch.set(''); sendCategoryFilter.set('')" class="msd-link-btn">
+                        Reset filters
                       </button>
                     </div>
 
@@ -558,8 +587,11 @@ interface SyncFinishSummary {
                             [disabled]="syncing()" />
                           <span class="msd-q-body">
                             <span class="msd-q-text" lang="km">{{ stripHtml(q.question_text || q.name) }}</span>
-                            <span *ngIf="getDistinctName(q.name, stripHtml(q.question_text || q.name)) || getQuestionTags(q).length > 0"
+                            <span *ngIf="getSendQuestionCategoryLabel(q) || getDistinctName(q.name, stripHtml(q.question_text || q.name)) || getQuestionTags(q).length > 0"
                               class="msd-q-meta">
+                              <span *ngIf="!sendCategoryFilter() && getSendQuestionCategoryLabel(q) as catLbl" class="msd-q-id">
+                                {{ catLbl }}
+                              </span>
                               <span *ngIf="getDistinctName(q.name, stripHtml(q.question_text || q.name)) as qName" class="msd-q-name" lang="km">
                                 {{ qName }}
                               </span>
@@ -709,7 +741,49 @@ export class MoodleSyncDialogComponent implements OnChanges {
   private existingByContentKey = new Map<string, ExistingLocalQuestionRef>();
 
   questionSearch = signal('');
+  sendCategoryFilter = signal('');
   private readyQuestionsSignal = signal<any[]>([]);
+
+  readonly SEND_UNCATEGORIZED_ID = '__uncategorized__';
+
+  getSendQuestionCategoryLabel(q: any): string {
+    const catId = q?.category_id;
+    if (!catId) return 'Uncategorized';
+    const match = this.allLocalCategories().find((c) => c.id === catId);
+    return match?.name || '';
+  }
+
+  sendCategoryFilterOptions = computed(() => {
+    const list = this.readyQuestionsSignal();
+    const counts = new Map<string, number>();
+    let uncatCount = 0;
+    for (const q of list) {
+      if (q?.category_id) {
+        counts.set(q.category_id, (counts.get(q.category_id) || 0) + 1);
+      } else {
+        uncatCount++;
+      }
+    }
+
+    const nameById = new Map(this.allLocalCategories().map((c) => [c.id, c.name]));
+    const opts: { id: string; label: string }[] = [
+      { id: '', label: `All categories (${list.length})` },
+    ];
+
+    const catEntries: { id: string; name: string; count: number }[] = [];
+    for (const [id, count] of counts.entries()) {
+      catEntries.push({ id, name: nameById.get(id) || 'Other category', count });
+    }
+    catEntries.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
+
+    for (const entry of catEntries) {
+      opts.push({ id: entry.id, label: `${entry.name} (${entry.count})` });
+    }
+    if (uncatCount > 0) {
+      opts.push({ id: this.SEND_UNCATEGORIZED_ID, label: `Uncategorized (${uncatCount})` });
+    }
+    return opts;
+  });
 
   getQuestionTags(q: any): string[] {
     const raw = q?.metadata?.tags ?? q?.metadata?.['tags'];
@@ -740,7 +814,13 @@ export class MoodleSyncDialogComponent implements OnChanges {
   });
 
   filteredSendQuestions = computed(() => {
-    const list = this.readyQuestionsSignal();
+    let list = this.readyQuestionsSignal();
+    const catFilter = this.sendCategoryFilter();
+    if (catFilter === this.SEND_UNCATEGORIZED_ID) {
+      list = list.filter((item) => !item?.category_id);
+    } else if (catFilter) {
+      list = list.filter((item) => item?.category_id === catFilter);
+    }
     const q = this.questionSearch().trim().toLowerCase();
     if (!q) return list;
     return list.filter((item) => {
@@ -842,6 +922,7 @@ export class MoodleSyncDialogComponent implements OnChanges {
     this.useLinkMode.set(false);
     this.courseLoaded.set(false);
     this.questionSearch.set('');
+    this.sendCategoryFilter.set('');
     this.selectedCourseId.set(0);
     this.courseLinkInput.set('');
     this.qbanks.set([]);
@@ -927,6 +1008,7 @@ export class MoodleSyncDialogComponent implements OnChanges {
   setMode(next: 'get' | 'send') {
     this.mode.set(next);
     this.questionSearch.set('');
+    this.sendCategoryFilter.set('');
     this.connectionError.set(null);
     if (next === 'send' && this.selectedSendIds().size === 0 && this.readyQuestions.length > 0) {
       this.selectedSendIds.set(
@@ -1064,6 +1146,7 @@ export class MoodleSyncDialogComponent implements OnChanges {
     this.connectionError.set(null);
     this.courseLoaded.set(false);
     this.questionSearch.set('');
+    this.sendCategoryFilter.set('');
     this.incomingQuestions.set([]);
     this.selectedIncomingKeys.set(new Set());
     if (!id) return;
@@ -1099,6 +1182,7 @@ export class MoodleSyncDialogComponent implements OnChanges {
     this.connectionError.set(null);
     this.courseLoaded.set(false);
     this.questionSearch.set('');
+    this.sendCategoryFilter.set('');
     this.incomingQuestions.set([]);
     this.selectedIncomingKeys.set(new Set());
 
@@ -1269,23 +1353,26 @@ export class MoodleSyncDialogComponent implements OnChanges {
     this.selectedSendIds.set(next);
   }
 
-  toggleChooseAllSend() {
+  chooseAllVisibleSend() {
     const visible = this.filteredSendQuestions();
     const next = new Set(this.selectedSendIds());
-    if (this.isAllSendSelected()) {
-      for (const q of visible) next.delete(q.id);
-    } else {
-      const hasSearch = !!this.questionSearch().trim();
-      for (const q of visible) {
-        if (hasSearch || !this.isQuestionUnchangedInMoodle(q)) {
-          next.add(q.id);
-        }
-      }
-      if (!hasSearch && visible.every((q) => !next.has(q.id))) {
-        for (const q of visible) next.add(q.id);
-      }
-    }
+    for (const q of visible) next.add(q.id);
     this.selectedSendIds.set(next);
+  }
+
+  clearAllSend() {
+    this.selectedSendIds.set(new Set());
+  }
+
+  toggleChooseAllSend() {
+    if (this.isAllSendSelected()) {
+      const visible = this.filteredSendQuestions();
+      const next = new Set(this.selectedSendIds());
+      for (const q of visible) next.delete(q.id);
+      this.selectedSendIds.set(next);
+    } else {
+      this.chooseAllVisibleSend();
+    }
   }
 
   private handleConnectionError(err: any, noChangesMade: boolean) {

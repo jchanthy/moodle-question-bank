@@ -116,11 +116,9 @@ export class TeacherDashboardComponent implements OnInit, OnDestroy {
   // Moodle 5.0+ LTI & Question Bank Sync Modal
   showMoodleSyncDialog = signal(false);
 
-  readyQuestionsForMoodleSync = computed(() => {
-    const filteredApproved = this.filteredQuestions().filter(q => q.status === 'approved');
-    if (filteredApproved.length > 0) return filteredApproved;
-    return this.allQuestions().filter(q => q.status === 'approved');
-  });
+  readyQuestionsForMoodleSync = computed(() =>
+    this.teacherLatestMyQuestions().filter(q => q.status === 'approved')
+  );
 
   readonly UNCATEGORIZED_FILTER_ID = '__uncategorized__';
   readonly NEW_CATEGORY_SENTINEL = '__new_category__';
