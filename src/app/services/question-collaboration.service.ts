@@ -450,6 +450,8 @@ export class QuestionCollaborationService {
     };
     if (nextStatus === 'approved') {
       updatedMeta.approved_at = nowIso;
+      updatedMeta.approved_by = this.supabase.currentUserName || 'Admin';
+      updatedMeta.approved_by_id = user.id;
     }
     if (params.summary && (params.decision === 'changes_requested' || params.decision === 'rejected')) {
       updatedMeta.rejection_reason = params.summary;
@@ -600,6 +602,9 @@ export class QuestionCollaborationService {
     delete newMeta['moodle_synced_hash'];
     delete newMeta['moodle_released_at'];
     delete newMeta['moodle_released_exam'];
+    delete newMeta['approved_at'];
+    delete newMeta['approved_by'];
+    delete newMeta['approved_by_id'];
 
     const { data: created, error: insErr } = await this.supabase.db
       .from('questions')

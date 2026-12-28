@@ -884,18 +884,19 @@
       <table *ngIf="filteredReadyToReleaseQuestions().length > 0" class="rr-table">
         <thead>
           <tr>
-            <th scope="col" style="width: 6%">
+            <th scope="col" style="width: 5%">
               <input type="checkbox"
                 aria-label="Select or deselect all shown questions"
                 [checked]="allFilteredReleaseChecked()"
                 [indeterminate]="someFilteredReleaseChecked()"
                 (change)="toggleAllFilteredReleaseQuestions()">
             </th>
-            <th scope="col" style="width: 7%">No.</th>
-            <th scope="col" style="width: 45%">Question</th>
-            <th scope="col" style="width: 13%">Type</th>
-            <th scope="col" style="width: 17%">Category</th>
-            <th scope="col" style="width: 12%">Actions</th>
+            <th scope="col" style="width: 6%">No.</th>
+            <th scope="col" style="width: 36%">Question</th>
+            <th scope="col" style="width: 12%">Type</th>
+            <th scope="col" style="width: 15%">Category</th>
+            <th scope="col" style="width: 16%">Approved</th>
+            <th scope="col" style="width: 10%">Actions</th>
           </tr>
         </thead>
         <tbody>
@@ -912,6 +913,14 @@
             </th>
             <td>{{ getQuestionTypeDisplay(q.qtype) }}</td>
             <td>{{ getCategoryName(q.category_id) || 'Uncategorized' }}</td>
+            <td>
+              <div class="font-semibold text-[#12284c]">{{ getQuestionApprovedBy(q) }}</div>
+              <div *ngIf="getQuestionApprovedAt(q) as approvedAt"
+                class="text-xs text-[#64748b] mt-0.5"
+                [title]="(approvedAt | date:'medium') || ''">
+                {{ approvedAt | date:'MMM d, y' }}
+              </div>
+            </td>
             <td>
               <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
                 <button *ngIf="canQuickUpdateInMoodle(q)"

@@ -51,6 +51,9 @@ interface Question {
     assigned_to_id?: string;
     assigned_to_name?: string;
     assigned_reviewers?: { id: string, name: string }[];
+    approved_at?: string;
+    approved_by?: string;
+    approved_by_id?: string | null;
     paid_at?: string;
     paid_by?: string;
     settlement_period?: string;
@@ -1893,6 +1896,68 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     return 'Revision requested';
   }
 
+  approvalAuditMap = signal<Record<string, { actor_name: string; created_at: string }>>({});
+
+  getQuestionApprovedBy(q: Question): string {
+    const meta = q.metadata || {};
+    if (meta['approved_by']) return String(meta['approved_by']);
+    const audit = this.approvalAuditMap()[q.id];
+    if (audit?.actor_name) return audit.actor_name;
+    const reviews: any[] = Array.isArray(meta['reviews']) ? meta['reviews'] : [];
+    const approvedReview = reviews.find(r => r?.decision === 'approved' && r?.reviewer_name);
+    if (approvedReview?.reviewer_name) return String(approvedReview.reviewer_name);
+    if (meta['reviewed_by']) return String(meta['reviewed_by']);
+    return '—';
+  }
+
+  getQuestionApprovedAt(q: Question): string | null {
+    const meta = q.metadata || {};
+    if (meta['approved_at']) return String(meta['approved_at']);
+    const audit = this.approvalAuditMap()[q.id];
+    if (audit?.created_at) return audit.created_at;
+    const reviews: any[] = Array.isArray(meta['reviews']) ? meta['reviews'] : [];
+    const approvedReview = reviews.find(r => r?.decision === 'approved' && r?.reviewed_at);
+    if (approvedReview?.reviewed_at) return String(approvedReview.reviewed_at);
+    return q.updated_at || null;
+  }
+
+  private async loadApprovalAuditLookup(questions: Question[]) {
+    const missingIds = questions
+      .filter(q => q.status === 'approved' && !q.metadata?.['approved_by'])
+      .map(q => q.id);
+
+    if (missingIds.length === 0) return;
+
+    try {
+      const map: Record<string, { actor_name: string; created_at: string }> = {
+        ...this.approvalAuditMap()
+      };
+      const chunkSize = 200;
+      for (let i = 0; i < missingIds.length; i += chunkSize) {
+        const chunk = missingIds.slice(i, i + chunkSize);
+        const { data, error } = await this.supabaseService.db
+          .from('question_audit_logs')
+          .select('question_id, actor_name, created_at')
+          .in('question_id', chunk)
+          .eq('action', 'status_approved')
+          .order('created_at', { ascending: false });
+
+        if (error || !data) continue;
+        for (const row of data as any[]) {
+          if (row.question_id && !map[row.question_id]) {
+            map[row.question_id] = {
+              actor_name: row.actor_name || 'Admin',
+              created_at: row.created_at
+            };
+          }
+        }
+      }
+      this.approvalAuditMap.set(map);
+    } catch {
+      // Safe fallback if question_audit_logs table is unavailable
+    }
+  }
+
   // Table Pagination State (shared across Release, In Moodle, Sent back, Test pool, Teacher drafts)
   readonly listPageSizeOptions = [5, 10, 20, 50, 100];
   listPage = signal<number>(1);
@@ -2039,6 +2104,8 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
 
       if (targetStatus === 'approved') {
         updatedMetadata.approved_at = nowIso;
+        updatedMetadata.approved_by = this.supabaseService.currentUserName || 'Admin';
+        updatedMetadata.approved_by_id = this.supabaseService.currentUser()?.id || null;
         bannerText = `Question ${displayNum} approved. It is ready to release.`;
       } else if (targetStatus === 'testing') {
         updatedMetadata.pretest_origin = 'review';
@@ -3651,6 +3718,7 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
         .filter(q => q.name !== '__SYSTEM_USER_RECORDS__')
         .map(q => this.sanitizeQuestionGlyphs(q));
       this.allQuestions.set(questions);
+      void this.loadApprovalAuditLookup(questions);
 
       // Keep only selected question IDs that still exist in the active tab
       const currentSelected = this.selectedQuestionIds();
@@ -4565,7 +4633,9 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     } else if (question && status === 'approved') {
       extraMetadata = {
         ...(question.metadata || {}),
-        approved_at: nowIso
+        approved_at: nowIso,
+        approved_by: this.supabaseService.currentUserName || 'Admin',
+        approved_by_id: this.supabaseService.currentUser()?.id || null
       };
     }
 

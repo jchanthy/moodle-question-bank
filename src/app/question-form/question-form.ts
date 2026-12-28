@@ -3393,14 +3393,22 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
   }
 
   async markAsReady() {
-    await this.saveQuestion('approved', false);
+    await this.saveQuestion('approved', false, {
+      approved_at: new Date().toISOString(),
+      approved_by: this.supabase.currentUserName || 'Admin',
+      approved_by_id: this.supabase.currentUser()?.id || null
+    });
   }
 
   async saveAndApprove() {
     if (this.loading() || this.savingMoodleUpdate()) return;
     this.submitErrorMessage.set(null);
     this.ensureQuestionNameBeforeSave();
-    await this.saveQuestion('approved', false, { approved_at: new Date().toISOString() });
+    await this.saveQuestion('approved', false, {
+      approved_at: new Date().toISOString(),
+      approved_by: this.supabase.currentUserName || 'Admin',
+      approved_by_id: this.supabase.currentUser()?.id || null
+    });
   }
 
   async saveApproveAndUpdateMoodle() {
@@ -3414,7 +3422,11 @@ export class QuestionFormComponent implements OnInit, OnDestroy {
       const ok = await this.saveQuestion(
         'approved',
         false,
-        { approved_at: new Date().toISOString() },
+        {
+          approved_at: new Date().toISOString(),
+          approved_by: this.supabase.currentUserName || 'Admin',
+          approved_by_id: this.supabase.currentUser()?.id || null
+        },
         false,
         true
       );
