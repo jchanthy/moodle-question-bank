@@ -2353,8 +2353,8 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     this.releaseSkippedIds.set(next);
   }
 
-  async loadReleaseExamsIfNeeded() {
-    if (this.releaseExamOptions().length > 0 || this.releaseLoadingExams()) return;
+  async loadReleaseExamsIfNeeded(force: boolean = false) {
+    if ((!force && this.releaseExamOptions().length > 0) || this.releaseLoadingExams()) return;
     this.releaseLoadingExams.set(true);
     try {
       const courses = await this.moodleSyncService.listCourses('');
@@ -3328,6 +3328,9 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
 
       untracked(() => {
         if (view === 'questions') {
+          if (tab === 'approved') {
+            this.loadReleaseExamsIfNeeded();
+          }
           if (tab === 'testing' && this.testPoolEnabled) {
             this.loadTestRooms();
           }
