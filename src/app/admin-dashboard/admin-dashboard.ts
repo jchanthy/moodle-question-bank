@@ -268,7 +268,6 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   async onReviewDrawerStatusChanged(evt: { questionId: string; newStatus: string; message: string }) {
     this.showToast(evt.message, 'success');
     await this.loadAllQuestionsData();
-    this.loadQuestionsForActiveTab();
     this.loadQuestionTypeCounts();
     const updated = this.allQuestions().find(item => item.id === evt.questionId) || null;
     if (updated) this.activeReviewQuestion.set(updated);
@@ -3319,25 +3318,17 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
       });
     });
 
-    // Effect for data list (triggers on tab, page, or filter changes)
+    // Effect for secondary view data (test rooms / tags) without re-fetching all questions
     effect(() => {
       const userRole = this.supabaseService.currentUserRole();
       if (userRole !== 'admin') return;
 
-      // Track dependencies
-      this.activeTab();
-      this.currentPage();
-      this.pageSize();
-      this.debouncedSearch();
-      this.filterTeacher();
-      this.filterQtype();
-      this.filterCategory();
       const view = this.currentView();
-      
+      const tab = this.activeTab();
+
       untracked(() => {
         if (view === 'questions') {
-          this.loadQuestionsForActiveTab();
-          if (this.activeTab() === 'testing' && this.testPoolEnabled) {
+          if (tab === 'testing' && this.testPoolEnabled) {
             this.loadTestRooms();
           }
         } else if (view === 'tags') {
@@ -3358,7 +3349,7 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
         this.loading.set(true);
         try {
           await Promise.all([
-            this.loadAllQuestionsData(),
+            this.loadAllQuestionsData(false),
             this.loadQuestionTypeCounts(),
             this.loadCategories(),
             this.loadTeachers(),
@@ -3804,91 +3795,107 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     this.currentPage.set(1);
   }
 
-  async loadAllQuestionsData() {
-    this.loading.set(true);
-    try {
-      const data = await this.fetchAllRows<Question>((from, to) =>
-        this.supabaseService.db
-          .from('questions')
-          .select('*, answers(*)')
-          .is('deleted_at', null)
-          .order('created_at', { ascending: false })
-          .order('id', { ascending: true })
-          .range(from, to)
-      );
+  private questionsLoadInFlight: Promise<void> | null = null;
 
-      const questions = data
-        .filter(q => q.name !== '__SYSTEM_USER_RECORDS__')
-        .map(q => this.sanitizeQuestionGlyphs(q));
-      this.allQuestions.set(questions);
-      void this.loadApprovalAuditLookup(questions);
-
-      // Keep only selected question IDs that still exist in the active tab
-      const currentSelected = this.selectedQuestionIds();
-      if (currentSelected.size > 0) {
-        const expectedStatus = this.activeTab() === 'pending' ? 'pending_review' :
-                               this.activeTab() === 'approved' ? 'approved' :
-                               this.activeTab() === 'rejected' ? 'rejected' :
-                               this.activeTab() === 'testing' ? 'testing' : 'draft';
-        const validIds = new Set<string>();
-        questions.forEach(item => {
-          if (currentSelected.has(item.id) && item.status === expectedStatus) {
-            validIds.add(item.id);
-          }
-        });
-        if (validIds.size !== currentSelected.size) {
-          this.selectedQuestionIds.set(validIds);
-        }
-      }
-
-      // Also sync type counts
-      this.loadQuestionTypeCounts();
-
-      // Restore focus & continue on the edited question in Review queue
-      const lastId = sessionStorage.getItem('last_edited_question_id');
-      if (lastId) {
-        // Prefer exact match, or latest version in the same family
-        const exact = questions.find(item => item.id === lastId);
-        const familyId = exact ? (exact.parent_id || exact.id) : lastId;
-        const familyVersions = questions
-          .filter(item => item.id === familyId || item.parent_id === familyId)
-          .sort((a, b) => (b.version || 0) - (a.version || 0));
-        const q = familyVersions[0] || exact;
-
-        if (q) {
-          const tab = (q.status === 'pending_review' || (q.status as string) === 'assigned') ? 'pending' : 
-                      q.status === 'approved' ? 'approved' :
-                      q.status === 'rejected' ? 'rejected' :
-                      q.status === 'testing' ? 'testing' : 'draft';
-          
-          // Only auto-switch tab if there is no active selection in the current tab
-          if (this.selectedQuestionIds().size === 0) {
-            this.activeTab.set(tab);
-          }
-
-          // Restore Step 1 Review queue position directly to this question
-          if (tab === 'pending') {
-            this.reviewCurrentId.set(q.id);
-            sessionStorage.setItem('admin_review_current_id', q.id);
-          }
-
-          setTimeout(() => {
-            const list = this.filteredQuestions();
-            const matchingIndex = list.findIndex(item => item.id === q.id || item.parent_id === q.id);
-            
-            if (matchingIndex !== -1) {
-              const targetPage = Math.floor(matchingIndex / this.pageSize()) + 1;
-              this.currentPage.set(targetPage);
-              this.scrollToQuestion(q.id);
-            }
-          }, 100);
-        }
-      }
-    } catch (e) {
-      console.error('Error loading all questions:', e);
-    } finally {
-      this.loading.set(false);
+  async loadAllQuestionsData(manageLoading: boolean = true): Promise<void> {
+    if (this.questionsLoadInFlight) {
+      return this.questionsLoadInFlight;
     }
+
+    const run = async () => {
+      if (manageLoading) {
+        this.loading.set(true);
+      }
+      try {
+        const data = await this.fetchAllRows<Question>((from, to) =>
+          this.supabaseService.db
+            .from('questions')
+            .select('*, answers(*)')
+            .is('deleted_at', null)
+            .order('created_at', { ascending: false })
+            .order('id', { ascending: true })
+            .range(from, to)
+        );
+
+        const questions = data
+          .filter(q => q.name !== '__SYSTEM_USER_RECORDS__')
+          .map(q => this.sanitizeQuestionGlyphs(q));
+        this.allQuestions.set(questions);
+        void this.loadApprovalAuditLookup(questions);
+
+        // Keep only selected question IDs that still exist in the active tab
+        const currentSelected = this.selectedQuestionIds();
+        if (currentSelected.size > 0) {
+          const expectedStatus = this.activeTab() === 'pending' ? 'pending_review' :
+                                 this.activeTab() === 'approved' ? 'approved' :
+                                 this.activeTab() === 'rejected' ? 'rejected' :
+                                 this.activeTab() === 'testing' ? 'testing' : 'draft';
+          const validIds = new Set<string>();
+          questions.forEach(item => {
+            if (currentSelected.has(item.id) && item.status === expectedStatus) {
+              validIds.add(item.id);
+            }
+          });
+          if (validIds.size !== currentSelected.size) {
+            this.selectedQuestionIds.set(validIds);
+          }
+        }
+
+        // Also sync type counts
+        this.loadQuestionTypeCounts();
+
+        // Restore focus & continue on the edited question in Review queue
+        const lastId = sessionStorage.getItem('last_edited_question_id');
+        if (lastId) {
+          // Prefer exact match, or latest version in the same family
+          const exact = questions.find(item => item.id === lastId);
+          const familyId = exact ? (exact.parent_id || exact.id) : lastId;
+          const familyVersions = questions
+            .filter(item => item.id === familyId || item.parent_id === familyId)
+            .sort((a, b) => (b.version || 0) - (a.version || 0));
+          const q = familyVersions[0] || exact;
+
+          if (q) {
+            const tab = (q.status === 'pending_review' || (q.status as string) === 'assigned') ? 'pending' : 
+                        q.status === 'approved' ? 'approved' :
+                        q.status === 'rejected' ? 'rejected' :
+                        q.status === 'testing' ? 'testing' : 'draft';
+            
+            // Only auto-switch tab if there is no active selection in the current tab
+            if (this.selectedQuestionIds().size === 0) {
+              this.activeTab.set(tab);
+            }
+
+            // Restore Step 1 Review queue position directly to this question
+            if (tab === 'pending') {
+              this.reviewCurrentId.set(q.id);
+              sessionStorage.setItem('admin_review_current_id', q.id);
+            }
+
+            setTimeout(() => {
+              const list = this.filteredQuestions();
+              const matchingIndex = list.findIndex(item => item.id === q.id || item.parent_id === q.id);
+              
+              if (matchingIndex !== -1) {
+                const targetPage = Math.floor(matchingIndex / this.pageSize()) + 1;
+                this.currentPage.set(targetPage);
+                this.scrollToQuestion(q.id);
+              }
+            }, 100);
+          }
+        }
+      } catch (e) {
+        console.error('Error loading all questions:', e);
+      } finally {
+        if (manageLoading) {
+          this.loading.set(false);
+        }
+        this.questionsLoadInFlight = null;
+      }
+    };
+
+    this.questionsLoadInFlight = run();
+    return this.questionsLoadInFlight;
   }
 
 
@@ -4556,7 +4563,6 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
 
     if (!error) {
       this.messageService.add({ severity: 'success', summary: 'Success', detail: 'Question marked as paid' });
-      this.loadQuestionsForActiveTab();
       this.loadAllQuestionsData();
     }
   }
@@ -4816,7 +4822,6 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
         this.selectedQuestionIds.set(next);
       }
 
-      this.loadQuestionsForActiveTab();
       this.loadAllQuestionsData();
       this.loadQuestionTypeCounts();
     }
@@ -5716,7 +5721,6 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
 
       this.resetQuickQuestionForm();
       await this.loadAllQuestionsData();
-      this.loadQuestionsForActiveTab();
       this.roomManageTab.set('active');
     } catch (err: any) {
       this.messageService.add({
@@ -6075,7 +6079,6 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
         this.selectedQuestionIds.set(next);
       }
 
-      this.loadQuestionsForActiveTab();
       this.loadAllQuestionsData();
       this.loadQuestionTypeCounts();
     } catch (err: any) {
@@ -6862,7 +6865,6 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     this.resetImport();
     
     // Refresh admin data
-    this.loadQuestionsForActiveTab();
     this.loadAllQuestionsData();
   }
 
