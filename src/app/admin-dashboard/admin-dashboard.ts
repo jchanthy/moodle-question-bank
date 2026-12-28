@@ -64,6 +64,8 @@ interface Question {
   };
   created_at: string;
   updated_at?: string;
+  approved_at?: string | null;
+  approved_by?: string | null;
   created_by: string;
   category_id: string | null;
   parent_id: string | null;
@@ -1897,22 +1899,32 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   }
 
   approvalAuditMap = signal<Record<string, { actor_name: string; created_at: string }>>({});
+  private approverProfileMap = signal<Record<string, string>>({});
 
   getQuestionApprovedBy(q: Question): string {
     const meta = q.metadata || {};
     if (meta['approved_by']) return String(meta['approved_by']);
     const audit = this.approvalAuditMap()[q.id];
     if (audit?.actor_name) return audit.actor_name;
+    if (q.approved_by) {
+      const fromProfiles = this.approverProfileMap()[q.approved_by];
+      if (fromProfiles) return fromProfiles;
+      const teacher = this.availableTeachers().find(t => t.id === q.approved_by);
+      if (teacher?.name) return teacher.name;
+    }
     const reviews: any[] = Array.isArray(meta['reviews']) ? meta['reviews'] : [];
     const approvedReview = reviews.find(r => r?.decision === 'approved' && r?.reviewer_name);
     if (approvedReview?.reviewer_name) return String(approvedReview.reviewer_name);
     if (meta['reviewed_by']) return String(meta['reviewed_by']);
+    if (meta['modified_by']) return String(meta['modified_by']);
+    if (meta['author_name']) return String(meta['author_name']);
     return '—';
   }
 
   getQuestionApprovedAt(q: Question): string | null {
     const meta = q.metadata || {};
     if (meta['approved_at']) return String(meta['approved_at']);
+    if (q.approved_at) return String(q.approved_at);
     const audit = this.approvalAuditMap()[q.id];
     if (audit?.created_at) return audit.created_at;
     const reviews: any[] = Array.isArray(meta['reviews']) ? meta['reviews'] : [];
@@ -1921,17 +1933,47 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     return q.updated_at || null;
   }
 
+  private extractApproverFromNotificationMessage(message?: string | null): string | null {
+    if (!message) return null;
+    const match = message.match(/^(.+?)\s+(?:has\s+)?approved\b/i);
+    return match?.[1]?.trim() || null;
+  }
+
   private async loadApprovalAuditLookup(questions: Question[]) {
-    const missingIds = questions
-      .filter(q => q.status === 'approved' && !q.metadata?.['approved_by'])
-      .map(q => q.id);
+    const approvedQuestions = questions.filter(q => q.status === 'approved' && !q.metadata?.['approved_by']);
+    if (approvedQuestions.length === 0) return;
 
-    if (missingIds.length === 0) return;
+    const missingIds = approvedQuestions.map(q => q.id);
+    const map: Record<string, { actor_name: string; created_at: string }> = {
+      ...this.approvalAuditMap()
+    };
 
+    // 1. Resolve top-level approved_by UUIDs via profiles table
+    const approverIds = Array.from(
+      new Set(approvedQuestions.map(q => q.approved_by).filter((id): id is string => !!id))
+    );
+    if (approverIds.length > 0) {
+      try {
+        const { data: profiles } = await this.supabaseService.db
+          .from('profiles')
+          .select('id, full_name, email')
+          .in('id', approverIds);
+        if (profiles && profiles.length > 0) {
+          const nextProfiles = { ...this.approverProfileMap() };
+          for (const p of profiles as any[]) {
+            if (p.id) {
+              nextProfiles[p.id] = p.full_name || p.email?.split('@')[0] || 'Admin';
+            }
+          }
+          this.approverProfileMap.set(nextProfiles);
+        }
+      } catch {
+        // Safe fallback
+      }
+    }
+
+    // 2. Check question_audit_logs for any transition into 'approved'
     try {
-      const map: Record<string, { actor_name: string; created_at: string }> = {
-        ...this.approvalAuditMap()
-      };
       const chunkSize = 200;
       for (let i = 0; i < missingIds.length; i += chunkSize) {
         const chunk = missingIds.slice(i, i + chunkSize);
@@ -1939,23 +1981,84 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
           .from('question_audit_logs')
           .select('question_id, actor_name, created_at')
           .in('question_id', chunk)
-          .eq('action', 'status_approved')
+          .eq('to_status', 'approved')
           .order('created_at', { ascending: false });
 
         if (error || !data) continue;
         for (const row of data as any[]) {
-          if (row.question_id && !map[row.question_id]) {
+          if (row.question_id && !map[row.question_id] && row.actor_name) {
             map[row.question_id] = {
-              actor_name: row.actor_name || 'Admin',
+              actor_name: row.actor_name,
               created_at: row.created_at
             };
           }
         }
       }
-      this.approvalAuditMap.set(map);
     } catch {
       // Safe fallback if question_audit_logs table is unavailable
     }
+
+    // 3. Check question_reviews for approved decisions on remaining questions
+    const afterAuditIds = missingIds.filter(id => !map[id]);
+    if (afterAuditIds.length > 0) {
+      try {
+        const chunkSize = 200;
+        for (let i = 0; i < afterAuditIds.length; i += chunkSize) {
+          const chunk = afterAuditIds.slice(i, i + chunkSize);
+          const { data, error } = await this.supabaseService.db
+            .from('question_reviews')
+            .select('question_id, reviewer_name, reviewed_at')
+            .in('question_id', chunk)
+            .eq('decision', 'approved')
+            .order('reviewed_at', { ascending: false });
+
+          if (error || !data) continue;
+          for (const row of data as any[]) {
+            if (row.question_id && !map[row.question_id] && row.reviewer_name) {
+              map[row.question_id] = {
+                actor_name: row.reviewer_name,
+                created_at: row.reviewed_at
+              };
+            }
+          }
+        }
+      } catch {
+        // Safe fallback if question_reviews table is unavailable
+      }
+    }
+
+    // 4. Fallback to historical question_approved notifications (covers approvals prior to audit logs)
+    const remainingSet = new Set(missingIds.filter(id => !map[id]));
+    if (remainingSet.size > 0) {
+      try {
+        const { data, error } = await this.supabaseService.db
+          .from('notifications')
+          .select('metadata, message, created_at')
+          .eq('type', 'question_approved')
+          .order('created_at', { ascending: false })
+          .limit(1000);
+
+        if (!error && data) {
+          for (const row of data as any[]) {
+            const qid = row.metadata?.question_id;
+            if (!qid || !remainingSet.has(qid) || map[qid]) continue;
+            const approver =
+              row.metadata?.reviewed_by ||
+              this.extractApproverFromNotificationMessage(row.message);
+            if (approver) {
+              map[qid] = {
+                actor_name: String(approver),
+                created_at: row.created_at
+              };
+            }
+          }
+        }
+      } catch {
+        // Safe fallback
+      }
+    }
+
+    this.approvalAuditMap.set(map);
   }
 
   // Table Pagination State (shared across Release, In Moodle, Sent back, Test pool, Teacher drafts)
